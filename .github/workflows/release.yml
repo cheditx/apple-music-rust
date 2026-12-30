@@ -88,6 +88,18 @@ jobs:
         if: steps.packages.outcome == 'failure'
         run: rm -f dist/*.deb dist/*.rpm
 
+      - name: Package as AppImage
+        id: appimage
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          bash scripts/package-appimage.sh "target/${{ matrix.target }}/release/apple-music-rust" "${{ matrix.name }}"
+          APPIMAGE_EXTRACT_AND_RUN=1 "dist/apple-music-rust-${{ matrix.name }}.AppImage" --version
+
+      - name: Drop AppImage that failed
+        if: steps.appimage.outcome == 'failure'
+        run: rm -f dist/*.AppImage
+
       - name: Package for macOS
         if: runner.os == 'macOS'
         run: |

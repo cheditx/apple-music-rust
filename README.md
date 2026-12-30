@@ -281,6 +281,7 @@ Take the file for your system from the [latest release](https://github.com/chedi
 | **Windows 11 on ARM**, such as Snapdragon laptops | `windows-arm64.exe` | The same |
 | **Ubuntu, Debian, Linux Mint, Pop!_OS** | `linux-x64.deb` | `sudo apt install ./apple-music-rust-linux-x64.deb`, then open it from your apps |
 | **Fedora** | `linux-x64.rpm` | `sudo dnf install ./apple-music-rust-linux-x64.rpm`, then open it from your apps |
+| **Any Linux (AppImage)** | `linux-x64.AppImage` | `chmod +x apple-music-rust-linux-x64.AppImage && ./apple-music-rust-linux-x64.AppImage` |
 | **Any other Linux** | `linux-x64.tar.gz` | `tar -xzf apple-music-rust-linux-x64.tar.gz && ./apple-music-rust` |
 | **Linux on ARM** | the same, with `linux-arm64` | The same |
 | **Mac** with an Apple processor | `macos-arm64.zip` | Open the zip and move the app to Applications |
@@ -290,6 +291,7 @@ Take the file for your system from the [latest release](https://github.com/chedi
 - **The font.** If San Francisco isn't on your computer, the app takes it from Apple's site the first time it starts, about 14 MB, and shows the system font until then. It isn't included in the downloads because Apple doesn't let others hand it out, and [its licence](https://developer.apple.com/fonts/) is Apple's own. Settings also has other fonts, or one from a file of yours.
 - **Emoji** are those of your system. If you have Apple's, as an installed font or as `AppleColorEmoji.ttf` among your downloads, the app finds and uses them by itself; Settings can take them from any other file.
 - **Linux** needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 and any recent Fedora or Arch, with a Vulkan driver, which desktop systems normally have.
+- **AppImage** still uses your system's glibc 2.35+, Vulkan, and xkbcommon; on NixOS, run it with `appimage-run`.
 
 ### Build it on Linux
 
