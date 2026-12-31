@@ -46,8 +46,7 @@ mod platform {
         let Some(img) = image::RgbaImage::from_raw(icon.width, icon.height, icon.rgba) else {
             return Vec::new();
         };
-        let resized =
-            image::imageops::resize(&img, 64, 64, image::imageops::FilterType::Lanczos3);
+        let resized = image::imageops::resize(&img, 64, 64, image::imageops::FilterType::Lanczos3);
         vec![Icon {
             width: 64,
             height: 64,
@@ -191,7 +190,9 @@ mod platform {
 #[cfg(any(windows, target_os = "macos"))]
 mod platform {
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-    use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+    use tray_icon::{
+        Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
+    };
 
     use super::{labels, Message, TrayCommand};
     use crate::lang::tr;
