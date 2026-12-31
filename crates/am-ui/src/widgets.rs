@@ -123,6 +123,9 @@ pub fn genre_tile(ui: &mut Ui, title: &str, color: Color, icon: Icon) -> Respons
     response
 }
 
+/// The two lines under the cover of a card, down to the next shelf.
+pub const CARD_WORDS: f32 = 48.5;
+
 pub fn album_card(
     ui: &mut Ui,
     title: &str,
@@ -131,11 +134,13 @@ pub fn album_card(
     dark: bool,
 ) -> Response {
     let width = ui.available_width();
-    let response = ui.allocate_response(vec2(width, width + 62.0), Sense::Click);
+    let response = ui.allocate_response(vec2(width, width + CARD_WORDS), Sense::Click);
     accessible(ui, &response, title, Corner::Radius(rounded::COVER));
     if !response.rect.intersects(&ui.clip) {
         return response;
     }
+    // The page of an album can be dark in a light window.
+    let dark = dark || on_dark(ui);
     let hover = ui.ctx.animate_bool(
         response.id.with("album-hover"),
         response.hovered,
@@ -153,16 +158,16 @@ pub fn album_card(
     text(
         ui,
         response.rect.min + vec2(0.0, width + 10.0),
-        &fitted(title, width, 15.0),
-        15.0,
-        Weight::Semibold,
+        &fitted(title, width, 12.0),
+        12.0,
+        Weight::Regular,
         colors::label(dark),
     );
     text(
         ui,
-        response.rect.min + vec2(0.0, width + 34.0),
-        &fitted(artist, width, 14.0),
-        14.0,
+        response.rect.min + vec2(0.0, width + 30.0),
+        &fitted(artist, width, 12.0),
+        12.0,
         Weight::Regular,
         colors::secondary(dark),
     );
@@ -174,6 +179,8 @@ pub struct TrackRow<'a> {
     pub show_added: bool,
     pub title: &'a str,
     pub artist: &'a str,
+    pub album: &'a str,
+    pub favourite: bool,
     pub duration: &'a str,
     pub info: &'a am_core::TrackInfo,
     /// The catalog badge, or the measured one of a local file.
@@ -184,7 +191,8 @@ pub struct TrackRow<'a> {
     pub downloaded: bool,
     /// Whether this is the current track and it is actually playing.
     pub playing: bool,
-    pub show_play: bool,
+    /// The button of the queue stands before the dots.
+    pub quick: bool,
 }
 
 /// The upload state of a local track, drawn where the duration sits.
@@ -199,14 +207,34 @@ pub enum UploadBadge {
 /// How much is left of a song that cannot be played.
 pub const UNAVAILABLE: f32 = 0.38;
 
-/// Height of a track row: the cover plus a hair of air, as in Apple Music.
-pub const TRACK_ROW: f32 = 48.0;
+/// Height of a row of songs with their cover, measured on Music for macOS 27.2.
+pub const TRACK_ROW: f32 = 55.0;
+/// The hairline between two of them.
+pub const TRACK_DIVIDER: f32 = 1.0;
+/// From the middle of a row to the middle of each of its two lines.
+pub const LINES: f32 = 10.7;
+/// The row of the song in the player, whose words are white.
+pub const ACTIVE_ROW: Color = Color::hex(0x3478F6);
+const STAR: Color = Color::hex(0xFFCC00);
+const TITLES: f32 = 58.5;
 
-/// Widths from which the genre column and the format name have room.
-const GENRE_FROM: f32 = 680.0;
-const FORMAT_NAME_FROM: f32 = 520.0;
+/// Width from which the date a song was added has a column of its own.
+const DATE_FROM: f32 = 680.0;
 
-/// Returns the row and whether the artist name was clicked.
+/// Whether the content under `ui` is dark, which the page of an album can be in
+/// a light window.
+pub fn on_dark(ui: &Ui) -> bool {
+    ui.surface.darkness() > 0.5
+}
+
+/// The mark of a favourite song, before its row.
+pub fn row_star(ui: &mut Ui, row: Rect) {
+    let center = vec2(row.min.x - 14.0, row.center().y);
+    ui.painter().icon(center, 14.0, Icon::Star, STAR);
+}
+
+/// Returns the row and whether the artist name was clicked. Its dots open the
+/// menu of the secondary button.
 pub fn track_row(
     ui: &mut Ui,
     row: &TrackRow<'_>,
@@ -215,163 +243,141 @@ pub fn track_row(
     dark: bool,
 ) -> (Response, bool) {
     let width = ui.available_width();
-    let response = ui.allocate_response(vec2(width, TRACK_ROW), Sense::Click);
-    accessible(ui, &response, row.title, Corner::Radius(8.0));
-    if !response.rect.intersects(&ui.clip) {
+    let mut response = ui.allocate_response(vec2(width, TRACK_ROW), Sense::Click);
+    accessible(ui, &response, row.title, Corner::Radius(6.0));
+    let area = response.rect;
+    if !area.intersects(&ui.clip) {
         return (response, false);
+    }
+    let (ink, soft) = match active {
+        true => (Color::WHITE, Color::white(0.8)),
+        false => (colors::label(dark), colors::secondary(dark)),
+    };
+    if row.favourite {
+        row_star(ui, area);
     }
     // Grey, and with nothing that invites a click.
     let unavailable = row.info.unavailable;
     let opacity = ui.opacity;
     if unavailable {
         ui.opacity = opacity * UNAVAILABLE;
-    } else if response.hovered {
-        ui.painter().fill(
-            response.rect,
-            Corner::Radius(8.0),
-            colors::label(dark).alpha(0.045),
-        );
     }
-    let artwork = rect(
-        response.rect.min.x + 4.0,
-        response.rect.min.y + 4.0,
-        40.0,
-        40.0,
-    );
+    if active {
+        ui.painter().fill(area, Corner::Radius(6.0), ACTIVE_ROW);
+    } else if response.hovered && !unavailable {
+        ui.painter()
+            .fill(area, Corner::Radius(6.0), ink.alpha(0.06));
+    }
+    let middle = area.center().y;
+    let artwork = rect(area.min.x + 6.0, middle - 20.0, 40.0, 40.0);
     cover(ui, artwork, image, rounded::SMALL_COVER, dark);
     if active {
         playing_cover(ui, artwork, row.playing);
     }
-    let secondary = colors::secondary(dark);
-    let accent = crate::song_tone::accent(colors::SYSTEM_BLUE);
-    let top = response.rect.min.y;
 
-    // Columns from the right: play, duration, format, genre.
-    let mut right = response.rect.max.x - 42.0;
-    if let Some(upload) = row.upload {
-        draw_upload_badge(ui, vec2(right - 18.0, top + 24.0), upload);
-    } else if !row.duration.is_empty() {
-        let layout = ui.layout_text(row.duration, &TextStyle::new(13.0));
-        ui.painter()
-            .text(vec2(right - layout.size.x, top + 16.0), &layout, secondary);
-        right -= 56.0;
+    // From the right: the dots, the button of the queue, the length or the
+    // state of an upload, the format and the date.
+    let dots = Rect::from_center_size(vec2(area.max.x - 25.5, middle), Vec2::splat(28.0));
+    let more = ui.interact(response.id.with("more"), dots, Sense::Click);
+    ui.ctx
+        .access_label(more.id, crate::lang::fill("Options for {0}", &[&row.title]));
+    if more.hovered {
+        ui.painter().fill(dots, Corner::Capsule, ink.alpha(0.12));
     }
-    let named = width >= FORMAT_NAME_FROM;
-    // Give the upload spinner/check more air before the audio label.
-    let upload_gap = if row.upload.is_some() { 24.0 } else { 0.0 };
-    right -= (if named { 96.0 } else { 30.0 }) + upload_gap;
+    ui.painter()
+        .icon(dots.center(), 16.0, Icon::Ellipsis, ink.alpha(0.8));
+    response.secondary_clicked |= more.clicked() || more.secondary_clicked;
+
+    let small = TextStyle::new(13.0);
+    let mut right = area.max.x - if row.quick { 84.0 } else { 48.0 };
+    if let Some(upload) = row.upload {
+        draw_upload_badge(ui, vec2(right - 12.0, middle), upload);
+        right -= 36.0;
+    } else if !row.duration.is_empty() {
+        let layout = ui.layout_text(row.duration, &small);
+        let at = vec2(right - layout.size.x, middle - layout.size.y * 0.5);
+        ui.painter().text(at, &layout, soft);
+        right -= 48.0;
+    }
     if let Some(audio) = row.audio {
         use am_core::AudioBadge;
-        let (glyph, name) = match audio {
-            AudioBadge::Lossless => (&crate::glyphs::LOSSLESS, "Lossless"),
-            AudioBadge::HiResLossless => (&crate::glyphs::LOSSLESS, "Hi-Res"),
-            AudioBadge::DolbyAtmos => (&crate::glyphs::DOLBY, "Atmos"),
+        let glyph = match audio {
+            AudioBadge::Lossless | AudioBadge::HiResLossless => &crate::glyphs::LOSSLESS,
+            AudioBadge::DolbyAtmos => &crate::glyphs::DOLBY,
         };
-        glyph.draw(ui, vec2(right, top + 19.0), 10.0, secondary);
-        if named {
-            let x = right + glyph.width(10.0) + 5.0;
-            text(
-                ui,
-                vec2(x, top + 16.0),
-                name,
-                12.0,
-                Weight::Regular,
-                secondary,
-            );
-        }
+        right -= glyph.width(9.0);
+        glyph.draw(ui, vec2(right, middle - 4.5), 9.0, soft);
+        right -= 14.0;
     }
-    let date = if row.show_added {
+    let date = row.show_added.then(|| {
         row.info
             .added_at
             .and_then(|n| chrono::DateTime::from_timestamp_millis(n.get()))
             .map(|d| d.with_timezone(&chrono::Local).date_naive().to_string())
-    } else {
-        None
-    };
-    if width >= GENRE_FROM {
-        right -= 132.0;
-        let field = if row.show_added {
-            Some(date.as_deref().unwrap_or("–"))
-        } else {
-            row.info.genre.as_deref()
-        };
-        if let Some(value) = field {
-            text(
-                ui,
-                vec2(right, top + 16.0),
-                &fitted(value, 120.0, 13.0),
-                13.0,
-                Weight::Regular,
-                secondary,
-            );
-        }
+            .unwrap_or_else(|| "–".into())
+    });
+    let own_column = width >= DATE_FROM;
+    if let Some(date) = date.as_deref().filter(|_| own_column) {
+        let layout = ui.layout_text(date, &small);
+        right -= 90.0;
+        let at = vec2(right, middle - layout.size.y * 0.5);
+        ui.painter().text(at, &layout, soft);
+        right -= 12.0;
     }
 
-    let left = response.rect.min.x + 56.0;
-    let text_width = (right - left - 12.0).max(40.0);
-    let explicit_badge = if row.info.explicit { 17.0 } else { 0.0 };
-    let download_badge = if row.downloaded { 17.0 } else { 0.0 };
-    let badge = explicit_badge + download_badge;
-    let title = fitted(row.title, text_width - badge, 15.0);
-    let layout = ui.layout_text(&title, &TextStyle::new(15.0).weight(Weight::Semibold));
-    ui.painter().text(
-        vec2(left, top + 6.0),
-        &layout,
-        if active { accent } else { colors::label(dark) },
-    );
+    let left = area.min.x + TITLES;
+    let room = (right - left).max(40.0);
+    let badge = 18.0 * (row.info.explicit as u8 + row.downloaded as u8) as f32;
+    let title = ui.layout_text(row.title, &small.truncate((room - badge).max(20.0)));
+    let line = middle - LINES;
+    let at = vec2(left, line - title.size.y * 0.5);
+    ui.painter().text(at, &title, ink);
+    let mut mark = left + title.size.x + 7.0;
     if row.info.explicit {
-        let at = vec2(left + layout.size.x + 6.0, top + 10.0);
-        crate::glyphs::EXPLICIT.draw(ui, at, 11.0, secondary);
+        crate::glyphs::EXPLICIT.draw(ui, vec2(mark, line - 5.5), 11.0, soft);
+        mark += 18.0;
     }
     if row.downloaded {
-        // `icon` takes the center, the mark above its top left corner.
-        let at = vec2(left + layout.size.x + explicit_badge + 11.5, top + 15.5);
-        ui.painter().icon(at, 11.0, Icon::Download, secondary);
+        let at = vec2(mark + 5.5, line);
+        ui.painter().icon(at, 11.0, Icon::Download, soft);
     }
 
-    let mut artist_clicked = false;
-    // Narrow lists have no genre column. Keep the date outside the
-    // artist link and give the song title the full width above both.
-    let mut artist_width = text_width;
-    if let Some(value) = date.filter(|_| width < GENRE_FROM) {
-        let stamp = ui.layout_text(&value, &TextStyle::new(11.5));
-        let room = text_width - stamp.size.x - 10.0;
-        if room >= 48.0 {
-            let at = vec2(left + text_width - stamp.size.x, top + 27.0);
-            ui.painter().text(at, &stamp, secondary);
-            artist_width = room;
+    // The album, then the artist, whose name is a link.
+    let line = middle + LINES;
+    let mut end = left + room;
+    if let Some(date) = date.as_deref().filter(|_| !own_column) {
+        let stamp = ui.layout_text(date, &small);
+        if room - stamp.size.x >= 60.0 {
+            end -= stamp.size.x + 10.0;
+            let at = vec2(left + room - stamp.size.x, line - stamp.size.y * 0.5);
+            ui.painter().text(at, &stamp, soft);
         }
     }
-    let artist = fitted(row.artist, artist_width, 13.0);
-    let layout = ui.layout_text(&artist, &TextStyle::new(13.0));
-    if !artist.is_empty() {
+    let mut x = left;
+    if !row.album.is_empty() && !row.artist.is_empty() {
+        let most = (end - left) * 0.62;
+        let album = ui.layout_text(row.album, &small.truncate(most));
+        let dash = ui.layout_text(" – ", &small);
+        let top = line - album.size.y * 0.5;
+        ui.painter().text(vec2(x, top), &album, soft);
+        x += album.size.x;
+        ui.painter().text(vec2(x, top), &dash, soft);
+        x += dash.size.x;
+    }
+    let mut artist_clicked = false;
+    if !row.artist.is_empty() && end > x {
+        let artist = ui.layout_text(row.artist, &small.truncate(end - x));
         // Registered after the row, so it takes the click over it.
-        let area = rect(left, top + 25.0, layout.size.x, 20.0);
+        let area = rect(x, line - artist.size.y * 0.5, artist.size.x, artist.size.y);
         let link = ui.interact(response.id.with("artist"), area, Sense::Click);
         ui.ctx.access_label(link.id, row.artist);
         artist_clicked = link.clicked;
-        let color = if link.hovered {
-            colors::label(dark)
-        } else {
-            secondary
-        };
-        ui.painter().text(vec2(left, top + 26.0), &layout, color);
+        let color = if link.hovered { ink } else { soft };
+        ui.painter().text(area.min, &artist, color);
         if link.hovered {
-            ui.painter().fill(
-                rect(left, top + 43.0, layout.size.x, 1.0),
-                Corner::Radius(0.0),
-                color,
-            );
+            let under = rect(x, area.max.y - 1.0, artist.size.x, 1.0);
+            ui.painter().fill(under, Corner::Radius(0.0), color);
         }
-    }
-
-    if row.show_play && !active && !unavailable {
-        ui.painter().icon(
-            vec2(response.rect.max.x - 22.0, response.rect.center().y),
-            20.0,
-            Icon::Play,
-            colors::label(dark),
-        );
     }
     ui.opacity = opacity;
     (response, artist_clicked)
@@ -443,7 +449,7 @@ pub fn speaker_button(ui: &mut Ui, playing: bool, volume: f32) -> Response {
     let color = crate::song_tone::text(ui.surface.text_color());
     let response = plain_icon(ui, Icon::Speaker);
     ui.ctx.access_label(response.id, tr("Volume"));
-    speaker_waves(ui, response.rect.center(), 17.0, playing, volume, color);
+    speaker_waves(ui, response.rect.center(), 21.0, playing, volume, color);
     response
 }
 
@@ -484,12 +490,15 @@ pub fn playing_cover(ui: &mut Ui, cover: Rect, playing: bool) {
 /// The hairline between track rows, with no space around it.
 pub fn track_divider(ui: &mut Ui) {
     let width = ui.available_width();
-    let area = ui.allocate(vec2(width, 1.0));
-    ui.painter().fill(
-        rect(area.min.x + 56.0, area.min.y, (width - 56.0).max(0.0), 1.0),
-        0.0,
-        colors::GLASS_DIVIDER,
+    let area = ui.allocate(vec2(width, TRACK_DIVIDER));
+    let line = rect(
+        area.min.x + TITLES,
+        area.min.y,
+        (width - TITLES - 5.0).max(0.0),
+        TRACK_DIVIDER,
     );
+    let ink = colors::label(on_dark(ui)).alpha(0.12);
+    ui.painter().fill(line, 0.0, ink);
 }
 
 pub fn divider(ui: &mut Ui) {
@@ -635,7 +644,7 @@ pub fn page_title(ui: &mut Ui, title: &str, subtitle: Option<&str>, dark: bool) 
             colors::secondary(dark),
         );
     }
-    ui.space(spacing::XL);
+    ui.space(16.0);
 }
 
 pub fn section_title(ui: &mut Ui, title: &str, dark: bool) {

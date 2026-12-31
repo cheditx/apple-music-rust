@@ -388,7 +388,7 @@ impl GlassApp {
                         zone: 0.0,
                         target: place,
                     });
-                } else if super::song_click::play(ui, app, &response, track, false) {
+                } else if super::song_click::play(ui, app, &response, track, None) {
                     self.send(Message::PlayQueued(app.queue_index + 1 + place));
                 }
             }

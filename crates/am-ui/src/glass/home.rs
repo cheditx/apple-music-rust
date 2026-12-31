@@ -8,13 +8,13 @@ use rust_glass::prelude::*;
 use super::GlassApp;
 use crate::theme::{colors, rounded, spacing, Metrics};
 use crate::widgets;
-use crate::{App, Message, Screen};
+use crate::{App, Message};
 
 /// Songs of a chart listed before "next".
 const SONG_ROWS: usize = 5;
 
 /// Reserved Home-page key for the local Stations shelf.
-const STATIONS_SHELF_PAGE: usize = usize::MAX - 1;
+pub(super) const STATIONS_SHELF_PAGE: usize = usize::MAX - 1;
 
 /// Keeps the pages of Browse apart from those of Home.
 const BROWSE_PAGES: usize = 1000;
@@ -123,7 +123,7 @@ impl GlassApp {
             let size = vec2(width, head + width / aspect + 52.0);
             self.strip(ui, index, cards.len(), size, |me, ui, card| {
                 let card = &cards[card];
-                me.draw_wide_card(ui, app, &card.label, &card.item, aspect);
+                me.draw_wide_card(ui, &card.label, &card.item, aspect);
             });
             return;
         }
@@ -140,7 +140,7 @@ impl GlassApp {
         }
         ui.grid(columns, spacing::XL, |ui, column| {
             if let Some(card) = cards.get(first + column) {
-                self.draw_wide_card(ui, app, &card.label, &card.item, aspect);
+                self.draw_wide_card(ui, &card.label, &card.item, aspect);
             }
         });
     }
@@ -148,11 +148,11 @@ impl GlassApp {
     pub(super) fn draw_wide_card(
         &mut self,
         ui: &mut Ui,
-        app: &App,
         label: &str,
         item: &HomeItem,
         aspect: f32,
     ) {
+        let dark = widgets::on_dark(ui);
         let width = ui.available_width();
         let head = if label.is_empty() { 0.0 } else { 18.0 };
         let height = width / aspect;
@@ -176,7 +176,7 @@ impl GlassApp {
                 &widgets::fitted(label, width, 11.0),
                 11.0,
                 Weight::Semibold,
-                colors::secondary(app.dark),
+                colors::secondary(dark),
             );
         }
         let area = rect(top.x, top.y + head, width, height);
@@ -189,7 +189,7 @@ impl GlassApp {
                 rect(0.0, 0.0, 1.0, 1.0),
                 Color::WHITE,
             ),
-            None => widgets::cover(ui, area, None, rounded::COVER, app.dark),
+            None => widgets::cover(ui, area, None, rounded::COVER, dark),
         }
         widgets::text(
             ui,
@@ -197,7 +197,7 @@ impl GlassApp {
             &widgets::fitted(&item.title, width, 15.0),
             15.0,
             Weight::Semibold,
-            colors::label(app.dark),
+            colors::label(dark),
         );
         widgets::text(
             ui,
@@ -205,7 +205,7 @@ impl GlassApp {
             &widgets::fitted(&subtitle(item), width, 14.0),
             14.0,
             Weight::Regular,
-            colors::secondary(app.dark),
+            colors::secondary(dark),
         );
     }
 
@@ -245,56 +245,25 @@ impl GlassApp {
         section: &HomeSection,
         videos: bool,
     ) {
-        if metrics.compact && !section.items.is_empty() {
-            widgets::section_title(ui, &section.title, app.dark);
-            self.draw_strip_shelf(ui, app, index, &section.items, section.hero, videos);
+        if !section.items.is_empty() {
+            self.draw_card_shelf(ui, app, metrics, index, section, videos);
             return;
         }
-        let columns = if section.hero {
-            metrics.album_columns().saturating_sub(1).max(2)
-        } else {
-            metrics.album_columns()
-        };
-        let songs = section.items.is_empty();
-        let (count, step) = if songs {
-            (section.tracks.len(), SONG_ROWS)
-        } else {
-            (section.items.len(), columns)
-        };
-        let first = app
-            .home
-            .pages
-            .get(&index)
-            .copied()
-            .unwrap_or(0)
-            .min(count.saturating_sub(1));
-
-        ui.horizontal(|ui| {
-            widgets::section_title(ui, &section.title, app.dark);
-            if count > step {
-                self.draw_pager(ui, index, first, count, step);
-            }
-        });
-
-        if songs {
-            let end = (first + SONG_ROWS).min(count);
-            self.draw_tracks(ui, &section.tracks[first..end], SONG_ROWS, app);
-            return;
+        let count = section.tracks.len();
+        let first = app.home.pages.get(&index).copied().unwrap_or(0);
+        let first = first.min(count.saturating_sub(1));
+        let spacing = std::mem::replace(&mut ui.spacing, 0.0);
+        let title = self.shelf_title(ui, &section.title, None);
+        ui.spacing = spacing;
+        if count > SONG_ROWS {
+            const PAGER: f32 = 100.0;
+            let area = rect(title.max.x - PAGER, title.min.y, PAGER, title.height());
+            ui.in_rect(("shelf-pager", index), area, |ui| {
+                ui.horizontal(|ui| self.draw_pager(ui, index, first, count, SONG_ROWS));
+            });
         }
-        let columns = if videos {
-            columns.saturating_sub(1).max(1)
-        } else {
-            columns
-        };
-        ui.grid(columns, spacing::XL, |ui, column| {
-            if let Some(item) = section.items.get(first + column) {
-                if videos {
-                    self.draw_wide_card(ui, app, "", item, 16.0 / 9.0);
-                } else {
-                    self.draw_home_card(ui, app, item);
-                }
-            }
-        });
+        let end = (first + SONG_ROWS).min(count);
+        self.draw_tracks(ui, &section.tracks[first..end], SONG_ROWS, app);
     }
 
     pub(super) fn draw_home_card(&mut self, ui: &mut Ui, app: &App, item: &HomeItem) {
@@ -320,54 +289,6 @@ impl GlassApp {
         }
     }
 
-    /// The user's stations are a local shelf, independent of Apple's Home
-    /// response. It is drawn even when Apple returned several shelves.
-    pub(super) fn draw_station_shelf(&mut self, ui: &mut Ui, app: &App, metrics: Metrics) {
-        let stations = app.stations();
-        let columns = metrics.album_columns().max(1);
-        let count = stations.len();
-        let first = app
-            .home
-            .pages
-            .get(&STATIONS_SHELF_PAGE)
-            .copied()
-            .unwrap_or(0)
-            .min(count.saturating_sub(1));
-        ui.horizontal(|ui| {
-            widgets::section_title(ui, tr("Stations"), app.dark);
-            if ui
-                .add(
-                    Button::new(if stations.is_empty() {
-                        tr("Open")
-                    } else {
-                        tr("See All")
-                    })
-                    .icon(Icon::ChevronRight),
-                )
-                .clicked()
-            {
-                self.send(Message::Navigate(Screen::Stations));
-            }
-            if count > columns && !metrics.compact {
-                self.draw_pager(ui, STATIONS_SHELF_PAGE, first, count, columns);
-            }
-        });
-        if metrics.compact && !stations.is_empty() {
-            // The cover, two lines and the button.
-            let card = vec2(super::phone::CARD, super::phone::CARD + 122.0);
-            self.strip(ui, STATIONS_SHELF_PAGE, count, card, |me, ui, index| {
-                me.station_card(ui, app, &stations[index]);
-            });
-        } else if !stations.is_empty() {
-            ui.grid(columns, spacing::XL, |ui, column| {
-                if let Some(station) = stations.get(first + column) {
-                    self.station_card(ui, app, station);
-                }
-            });
-        }
-        ui.space(spacing::XL);
-    }
-
     /// The complete Stations page, with every saved definition available to
     /// start again after a restart.
     pub(super) fn draw_stations(&mut self, ui: &mut Ui, app: &App, metrics: Metrics) {
@@ -389,15 +310,20 @@ impl GlassApp {
         let columns = metrics.album_columns().max(1);
         for row in app.stations().chunks(columns) {
             ui.grid(columns, spacing::XL, |ui, column| {
-                if let Some(station) = row.get(column) {
-                    self.station_card(ui, app, station);
+                let Some(station) = row.get(column) else {
+                    return;
+                };
+                self.station_card(ui, app, station);
+                let delete = Button::new(tr("Delete")).icon(Icon::Trash);
+                if ui.add(delete).clicked() {
+                    self.send(Message::DeleteStation(station.id.clone()));
                 }
             });
             ui.space(spacing::XL);
         }
     }
 
-    fn station_card(
+    pub(super) fn station_card(
         &mut self,
         ui: &mut Ui,
         app: &App,
@@ -415,12 +341,6 @@ impl GlassApp {
         self.request_card_artwork(visible, artwork);
         if response.clicked() {
             self.send(Message::PlaySavedStation(station.id.clone()));
-        }
-        if ui
-            .add(Button::new(tr("Delete")).icon(Icon::Trash))
-            .clicked()
-        {
-            self.send(Message::DeleteStation(station.id.clone()));
         }
     }
 }

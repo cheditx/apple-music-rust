@@ -102,22 +102,26 @@ pub(crate) struct GlassInst {
     pub face_slope: f32,
     pub across: f32,
     pub shadow_hollow: f32,
+    pub frost: f32,
+    pub frost_blur: f32,
+    pub frost_lo: f32,
+    pub frost_hi: f32,
     /// The inside of the body drawn at half resolution, in pixels. Set by the
     /// renderer; empty when the glass is drawn at full resolution.
     pub interior: [f32; 4],
 }
 
-/// What black and white turn into on fully tinted glass, and how much color
-/// it keeps on light and on dark glass. Measured on the settings page of
-/// iOS 27.
-const TINTED_LIGHT: (f32, f32) = (0.689, 0.998);
+/// What black and white turn into in the frost of tinted glass, on light and on
+/// dark glass. Measured on the settings page of iOS 27.
+const TINTED_LIGHT: (f32, f32) = (0.7, 0.998);
 const TINTED_DARK: (f32, f32) = (0.145, 0.42);
-const TINTED_COLOR: (f32, f32) = (0.556, 0.42);
+/// Blur radius of the frost, in points. Measured on Music for macOS 27.
+const FROST_BLUR: f32 = 20.0;
 
 const RRECT: u32 = 0;
 pub(crate) const GLYPH: u32 = 1;
 const SPRITE: u32 = 2;
-const IMAGE: u32 = 3;
+pub(crate) const IMAGE: u32 = 3;
 const ARC: u32 = 4;
 const LINE: u32 = 5;
 
@@ -352,6 +356,7 @@ impl Paint {
                     &mut g.outer_amount,
                     &mut g.outer_height,
                     &mut g.blur,
+                    &mut g.frost_blur,
                     &mut g.rim_width,
                     &mut g.pinch,
                     &mut g.pinch_width,
@@ -979,13 +984,11 @@ impl Painter<'_> {
     fn glass_inst(&mut self, g: &Glass) -> Option<GlassInst> {
         let s = self.paint.ppp;
         let m: &Material = &g.material;
-        // The setting runs from clear over the preset to fully tinted.
-        let setting = self.paint.glass_tint.clamp(0.0, 1.0);
-        let preset = crate::theme::Theme::DEFAULT_GLASS_TINT;
-        let frost = crate::theme::tint_amount(setting) * m.glass_tint_response;
-        let more_blur = ((setting - preset) / (1.0 - preset)).max(0.0) * m.glass_tint_response;
-        let clear = ((preset - setting) / preset).max(0.0) * m.glass_tint_response;
-        let solid_ui = if self.paint.reduce_transparency { m.glass_tint_response } else { 0.0 };
+        // As on macOS 27 the setting lays a wide frost over the bent backdrop,
+        // which stays as sharp as it was, until only the frost is left.
+        // Reduced transparency turns that into almost a solid surface.
+        let solid = if self.paint.reduce_transparency { m.glass_tint_response } else { 0.0 };
+        let frost = (self.paint.glass_tint.clamp(0.0, 1.0) * m.glass_tint_response).max(solid);
         let presence = g.presence * self.opacity;
         let start = self.paint.data.gshapes.len() as u32;
         let mut min_half = f32::MAX;
@@ -1014,28 +1017,13 @@ impl Painter<'_> {
         let refraction = m.refraction * k.max(0.35) * presence;
 
         let d = g.darkness.unwrap_or(self.paint.dark as u32 as f32);
-        let mut lo = lerp(m.light_range.0, m.dark_range.0, d);
-        let mut hi = lerp(m.light_range.1, m.dark_range.1, d);
-        let mut slope = lerp(m.range_slope.0, m.range_slope.1, d);
-        let (asked, gentle) = (slope, slope > 0.0 && slope < hi - lo);
-        let mut even = 0.0;
-        // The setting moves towards fully tinted, reduced transparency almost
-        // to a solid surface.
-        if m.tint.is_none() || m.tint_follow > 0.5 {
-            lo = lerp(lo, lerp(TINTED_LIGHT.0, TINTED_DARK.0, d), frost);
-            hi = lerp(hi, lerp(TINTED_LIGHT.1, TINTED_DARK.1, d), frost);
-            slope *= 1.0 - frost;
-            let solid = solid_ui * 0.9;
-            lo = lerp(lo, lerp(0.97, 0.13, d), solid);
-            hi = lerp(hi, lerp(1.0, 0.18, d), solid);
-            slope *= 1.0 - solid;
-            // A slope below the range evens out with the range.
-            even = frost.max(solid);
-        }
-        // 0 stands for an even rise. A steeper slope never falls below that.
-        let range = hi - lo;
-        let slope = if gentle { lerp(asked, range, even) } else { slope.max(range) };
-        let blur = m.blur * (1.0 + more_blur * 1.5) * (1.0 - 0.62 * clear) + 12.0 * solid_ui;
+        let lo = lerp(m.light_range.0, m.dark_range.0, d);
+        let hi = lerp(m.light_range.1, m.dark_range.1, d);
+        // 0 stands for an even rise.
+        let slope = lerp(m.range_slope.0, m.range_slope.1, d);
+        let slope = if slope > 0.0 { slope } else { hi - lo };
+        let frost_lo = lerp(TINTED_LIGHT.0, TINTED_DARK.0, d);
+        let frost_hi = lerp(TINTED_LIGHT.1, TINTED_DARK.1, d);
         let bounds = g.bounds();
         let grow = m.shadow_radius * 2.0 + m.shadow_y.abs() + 3.0;
         let shadow = (m.shadow * (1.0 + g.shadow_boost)).min(0.6);
@@ -1059,12 +1047,12 @@ impl Painter<'_> {
             outer_amount: m.outer_refraction * k * presence * s,
             outer_height: m.outer_depth * k * s,
             dispersion: m.dispersion,
-            blur: blur * s * presence.sqrt(),
+            blur: m.blur * s * presence.sqrt(),
             magnify: lerp(1.0, m.magnify, presence),
             opacity: presence,
             face_lo: lo,
             face_hi: hi,
-            saturation: m.saturation * lerp(1.0, lerp(TINTED_COLOR.0, TINTED_COLOR.1, d), frost),
+            saturation: m.saturation,
             light_bend: g.light_bend,
             rim: (m.rim * lerp(1.0, 0.72, d)).min(1.0),
             rim_width: m.rim_width * s.max(1.0),
@@ -1088,6 +1076,10 @@ impl Painter<'_> {
             face_slope: slope,
             across: m.across_dispersion,
             shadow_hollow: m.shadow_hollow,
+            frost,
+            frost_blur: FROST_BLUR.max(m.blur) * s,
+            frost_lo: lerp(frost_lo, lerp(0.97, 0.13, d), solid * 0.9),
+            frost_hi: lerp(frost_hi, lerp(1.0, 0.18, d), solid * 0.9),
             interior: [0.0; 4],
         };
         Some(inst)

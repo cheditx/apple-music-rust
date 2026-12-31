@@ -242,6 +242,41 @@ pub struct HomeItem {
     /// HLS master playlist of the animated cover, when there is one.
     #[serde(skip)]
     pub motion: Option<String>,
+    #[serde(default)]
+    pub pick: Box<Pick>,
+}
+
+/// What a large card of Home shows besides the cover, the title and who made it.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Pick {
+    /// Why Apple proposes it, as "Made for You" or "New Release".
+    pub reason: Option<String>,
+    pub notes: Option<String>,
+    /// The picture three by four, made to have the words over its lower part.
+    pub tall: Option<Artwork>,
+    /// Its animation, when it has one.
+    #[serde(skip)]
+    pub motion: Option<String>,
+}
+
+/// Pixels across the upright picture of a card.
+const TALL_WIDTH: u32 = 600;
+
+pub(crate) fn pick(resource: &Value) -> Pick {
+    let notes = [
+        "/attributes/editorialNotes/short",
+        "/attributes/plainEditorialNotes/short",
+        "/attributes/description/short",
+    ];
+    Pick {
+        reason: text(resource, "/meta/reason/stringForDisplay").map(str::to_string),
+        notes: notes
+            .iter()
+            .find_map(|path| text(resource, path))
+            .map(str::to_string),
+        tall: crate::motion::tall_picture(&resource["attributes"], TALL_WIDTH).map(|tall| tall.0),
+        motion: crate::motion::tall_video(&resource["attributes"]),
+    }
 }
 
 /// What the web player asks for when it opens Home.
@@ -446,6 +481,7 @@ pub(crate) fn text<'a>(value: &'a Value, pointer: &str) -> Option<&'a str> {
     value
         .pointer(pointer)
         .and_then(Value::as_str)
+        .map(str::trim)
         .filter(|text| !text.is_empty())
 }
 
@@ -507,7 +543,24 @@ pub(crate) fn item(resource: &Value) -> Option<HomeItem> {
         motion: resource
             .pointer("/attributes/editorialVideo")
             .and_then(crate::motion::square_of),
+        pick: Box::new(pick(resource)),
     })
+}
+
+/// A card of Home. A radio show has its poster there: the picture behind its
+/// page can have bars above and below.
+fn personal_item(resource: &Value) -> Option<HomeItem> {
+    let mut found = item(resource)?;
+    if let (ItemKind::Radio { .. }, Some(poster)) =
+        (&found.kind, text(resource, "/attributes/artwork/url"))
+    {
+        found.artwork = Some(Artwork {
+            url_template: crate::radio::cropped(poster),
+            width: None,
+            height: None,
+        });
+    }
+    Some(found)
 }
 
 fn personal_sections(body: &Value) -> Vec<HomeSection> {
@@ -516,7 +569,7 @@ fn personal_sections(body: &Value) -> Vec<HomeSection> {
         .filter_map(|shelf| {
             let items: Vec<HomeItem> = list(shelf, "/relationships/contents/data")
                 .iter()
-                .filter_map(item)
+                .filter_map(personal_item)
                 .collect();
             (!items.is_empty()).then(|| HomeSection {
                 title: text(shelf, "/attributes/title/stringForDisplay")
@@ -583,8 +636,12 @@ mod tests {
                 "relationships": {"contents": {"data": [
                     {"id": "pl.1", "type": "playlists", "attributes": {
                         "name": "Mix", "curatorName": "Apple Music",
-                        "artwork": {"url": "https://a/{w}x{h}{c}.{f}"}
-                    }},
+                        "description": {"short": "Mira Lane and more"},
+                        "artwork": {"url": "https://a/{w}x{h}{c}.{f}"},
+                        "editorialArtwork": {
+                            "superHeroTall": {"url": "https://t/{w}x{h}{c}.{f}"}
+                        }
+                    }, "meta": {"reason": {"stringForDisplay": "Made for You"}}},
                     {"id": "9", "type": "editorial-items", "attributes": {"name": "Guide"}},
                     {"id": "ra.live", "type": "stations",
                      "attributes": {"name": "Radio 1", "isLive": true}}
@@ -611,6 +668,36 @@ mod tests {
                 .map(|art| art.sized(256)),
             Some("https://a/256x256cc.jpg".to_string())
         );
+        let pick = &sections[0].items[0].pick;
+        assert_eq!(pick.reason.as_deref(), Some("Made for You"));
+        assert_eq!(pick.notes.as_deref(), Some("Mira Lane and more"));
+        assert_eq!(
+            pick.tall.as_ref().map(|art| art.sized(640)),
+            Some("https://t/600x800bb.jpg".to_string())
+        );
+    }
+
+    #[test]
+    fn a_radio_show_has_its_poster_and_titles_lose_their_spaces() {
+        let show = json!({
+            "id": "ra.1", "type": "stations",
+            "attributes": {
+                "name": "Night Show",
+                "playParams": {"format": "stream"},
+                "artwork": {"url": "https://a/poster.png/{w}x{h}bb.{f}"},
+                "editorialArtwork": {
+                    "backgroundStatic1x1": {"url": "https://a/behind.png/{w}x{h}bb.{f}"}
+                }
+            }
+        });
+        let body = json!({"data": [{
+            "attributes": {"title": {"stringForDisplay": " French Rap"}},
+            "relationships": {"contents": {"data": [show]}}
+        }]});
+        let sections = personal_sections(&body);
+        assert_eq!(sections[0].title, "French Rap");
+        let picture = sections[0].items[0].artwork.as_ref().expect("a picture");
+        assert_eq!(picture.url_template, "https://a/poster.png/{w}x{h}cc.jpg");
     }
 
     #[test]

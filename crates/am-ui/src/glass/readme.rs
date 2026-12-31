@@ -686,6 +686,7 @@ fn card(index: usize, kind: ItemKind, title: &str, subtitle: &str) -> HomeItem {
         subtitle: subtitle.into(),
         artwork: Some(art(index)),
         motion: Some(format!("film-{index}")),
+        pick: Default::default(),
     }
 }
 
@@ -1056,6 +1057,7 @@ async fn artist() {
         title: SONGS[index].2.into(),
         subtitle: "2026".into(),
         artwork: Some(art(index)),
+        explicit: false,
         link: CardLink::Album(index.to_string()),
     };
     let page = ArtistPage {
@@ -1065,6 +1067,7 @@ async fn artist() {
         favourite: Some(true),
         genre: Some("Electronic".into()),
         featured: Some(Featured {
+            heading: Heading::Latest,
             card: card(3),
             date: "2026-04-24".into(),
             tracks: Some(11),

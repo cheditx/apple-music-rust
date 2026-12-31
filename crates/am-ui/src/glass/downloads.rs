@@ -5,7 +5,7 @@ use crate::lang::{fill, tr};
 use am_db::DownloadStatus;
 use rust_glass::prelude::*;
 
-use super::album::{album_facts, album_footer, description, format_facts, line, song_by, Head};
+use super::album::{album_facts, album_footer, album_formats, format_facts, line, song_by, Head};
 use super::playlists::{plain_text, track_count};
 use super::{GlassApp, Metrics};
 use crate::collection_menu::ALBUM_DOWNLOAD;
@@ -152,6 +152,7 @@ impl GlassApp {
             widgets::empty_state(ui, tr("Nothing to Play"), text, app.dark);
             return;
         };
+        let songs = std::sync::Arc::new(songs);
         // No song of this page can be dragged elsewhere in it.
         self.drag_reorder = None;
         let album = group.album.as_ref();
@@ -171,7 +172,7 @@ impl GlassApp {
             if minutes > 0 {
                 written.push((None, fill("{0} min", &[&minutes])));
             }
-            written.extend(format_facts(app, None, &songs));
+            written.extend(format_facts(album_formats(app, None, &songs)));
             written
         };
         let head = Head {
@@ -187,26 +188,26 @@ impl GlassApp {
             tracks: &songs,
             addable: (catalog.is_some() && app.connected()).then_some("albums"),
             download: (missing > 0).then(|| (group.id.clone(), tr("Complete"))),
+            about: album
+                .and_then(|album| album.about.description.as_deref())
+                .or(group.description.as_deref())
+                .map(plain_text),
         };
         let page = self.draw_head(ui, app, metrics, &head);
         draw_playlist_progress(ui, app);
 
-        let about = album.and_then(|album| album.about.description.as_deref());
-        if let Some(text) = about.or(group.description.as_deref()) {
-            description(ui, page, &group.id, &plain_text(text));
-        }
         let mut more = vec![format_bytes(app.downloaded_size(&songs))];
         if missing > 0 {
             more.push(fill("{0} not downloaded", &[&missing]));
         }
         if group.is_album() {
-            self.album_tracks(ui, app, page, &songs, artist);
+            self.album_tracks(ui, app, page, &group.id, &songs, artist);
         } else {
             line(ui, page, 0.0);
             ui.space(spacing::SM);
             self.draw_tracks(ui, &songs, usize::MAX, app);
         }
-        album_footer(ui, page, album, &songs, &more);
+        album_footer(ui, page, album, &songs, &more, false);
     }
 }
 

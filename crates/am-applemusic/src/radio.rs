@@ -68,11 +68,12 @@ pub(crate) fn card(resource: &Value) -> Option<HomeItem> {
             height: None,
         }),
         motion: None,
+        pick: Box::new(crate::home::pick(resource)),
     })
 }
 
 /// Asks for a crop of the picture instead of a fitted or stretched one.
-fn cropped(url: &str) -> String {
+pub(crate) fn cropped(url: &str) -> String {
     let url = url.replace("{f}", "jpg");
     for fit in ["{h}{c}.", "{h}bb.", "{h}sr."] {
         if url.contains(fit) {

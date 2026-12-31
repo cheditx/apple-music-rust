@@ -79,6 +79,15 @@ pub(super) const LYRICS: Icon = Icon {
     path: "M18.53 62.724c1.764 0 3.115-.81 5.257-2.707l9.816-8.638h16.62c8.72 0 13.777-5.152 13.777-13.777V15.053c0-8.625-5.056-13.777-13.777-13.777H13.777C5.057 1.276 0 6.42 0 15.053v22.549c0 8.633 5.27 13.777 13.456 13.777h1.016v6.793c0 2.812 1.511 4.552 4.057 4.552zm1.57-7.16v-8.11c0-1.81-.805-2.485-2.486-2.485h-3.55c-5.165 0-7.654-2.603-7.654-7.654V15.34c0-5.033 2.489-7.632 7.654-7.632h35.872c5.149 0 7.654 2.599 7.654 7.632v21.975c0 5.051-2.505 7.654-7.654 7.654H33.188c-1.835 0-2.702.33-4.012 1.65zm-2.212-32.177c0 3.398 2.156 5.936 5.388 5.936 1.361 0 2.592-.302 3.372-1.263h.385c-.868 2.231-3 3.845-5.303 4.4-.95.243-1.327.737-1.327 1.425 0 .8.658 1.36 1.51 1.36 3.174 0 8.8-3.775 8.8-10.6 0-4.138-2.602-7.336-6.588-7.336-3.576 0-6.237 2.518-6.237 6.078m15.663 0c0 3.398 2.134 5.936 5.387 5.936 1.34 0 2.593-.302 3.373-1.263h.39c-.865 2.231-3.023 3.845-5.308 4.4-.947.243-1.327.737-1.327 1.425 0 .8.636 1.36 1.51 1.36 3.178 0 8.779-3.775 8.779-10.6 0-4.138-2.577-7.336-6.567-7.336-3.577 0-6.237 2.518-6.237 6.078",
 };
 
+/// The list of the queue: three lines, each after its dot.
+pub(super) const QUEUE: Icon = Icon {
+    name: "queue",
+    view: (16.0, 13.0),
+    width: 16.0,
+    mirrored: false,
+    path: "M0 1.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0ZM5.2 .75h10a.75 .75 0 0 1 0 1.5h-10a.75 .75 0 0 1 0-1.5ZM0 6.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0ZM5.2 5.75h10a.75 .75 0 0 1 0 1.5h-10a.75 .75 0 0 1 0-1.5ZM0 11.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0ZM5.2 10.75h10a.75 .75 0 0 1 0 1.5h-10a.75 .75 0 0 1 0-1.5Z",
+};
+
 impl Icon {
     /// White pixels whose alpha is the coverage of the path, `width` wide.
     fn rasterize(&self, width: u32) -> (u32, u32, Vec<u8>) {
@@ -104,10 +113,19 @@ impl Icon {
 
     /// Draws it centred on `center`, one texel to each pixel of the screen.
     pub(super) fn draw(&self, ui: &mut Ui, center: Vec2, color: Color) {
-        self.draw_width(ui, center, color, self.width);
+        self.place(ui, center, color, self.width, 1.0);
     }
 
     pub(super) fn draw_width(&self, ui: &mut Ui, center: Vec2, color: Color, width: f32) {
+        self.place(ui, center, color, width, 1.0);
+    }
+
+    /// Draws it on its way to its size, which it has at `grown` 1.
+    pub(super) fn draw_growing(&self, ui: &mut Ui, center: Vec2, color: Color, grown: f32) {
+        self.place(ui, center, color, self.width, grown);
+    }
+
+    fn place(&self, ui: &mut Ui, center: Vec2, color: Color, width: f32, grown: f32) {
         let density = ui.ctx.pixels_per_point.max(0.5);
         let wanted = (width * density).round().max(1.0) as u32;
         let key = crate::glyphs::image_key(("player-icon", self.name, wanted));
@@ -124,8 +142,9 @@ impl Icon {
         let corner = center - size * 0.5;
         let x = (corner.x * density).round() / density;
         let y = (corner.y * density).round() / density;
+        let full = rect(x, y, size.x, size.y);
         ui.painter().image(
-            rect(x, y, size.x, size.y),
+            Rect::from_center_size(full.center(), full.size() * grown),
             Corner::Radius(0.0),
             image,
             rect(0.0, 0.0, 1.0, 1.0),
@@ -142,7 +161,7 @@ mod tests {
     #[test]
     fn every_icon_covers_its_shape() {
         for icon in [
-            NEXT, PREVIOUS, PLAY, PAUSE, SHUFFLE, REPEAT, REPEAT_ONE, LYRICS,
+            NEXT, PREVIOUS, PLAY, PAUSE, SHUFFLE, REPEAT, REPEAT_ONE, LYRICS, QUEUE,
         ] {
             let (width, height, pixels) = icon.rasterize(128);
             let inked = |columns: std::ops::Range<u32>, rows: std::ops::Range<u32>| {

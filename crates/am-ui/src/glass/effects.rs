@@ -47,7 +47,8 @@ impl GlassApp {
     /// Lit while something is done to the songs. Opens the panel.
     pub(super) fn effects_button(&mut self, ui: &mut Ui, app: &App, key: &str) {
         let enabled = app.now.is_some();
-        let (area, color, clicked) = bare_button(ui, tr("Effects"), enabled);
+        let (button, color) = bare_button(ui, tr("Effects"), enabled);
+        let (area, clicked) = (button.rect, button.clicked);
         let id = Id::new("player-effects").with(key);
         let color = if app.effect().is_plain() || !enabled {
             color

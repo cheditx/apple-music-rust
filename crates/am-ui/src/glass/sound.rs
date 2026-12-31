@@ -267,9 +267,9 @@ impl GlassApp {
         done: f32,
         cover: Option<rust_glass::paint::ImageId>,
     ) {
-        const RADIUS: f32 = 8.0;
+        let radius = (area.width() * 0.15).min(8.0);
         if done >= 1.0 {
-            widgets::cover(ui, area, cover, RADIUS, app.dark);
+            widgets::cover(ui, area, cover, radius, app.dark);
             return;
         }
         let old = self
@@ -282,9 +282,9 @@ impl GlassApp {
         let mask = ui.mask;
         ui.mask = ui
             .painter()
-            .add_mask(area, Corner::Radius(RADIUS), false, Feather::default());
+            .add_mask(area, Corner::Radius(radius), false, Feather::default());
         for (shift, image) in [(from, old), (to, cover)] {
-            widgets::cover(ui, moved(area, shift), image, RADIUS, app.dark);
+            widgets::cover(ui, moved(area, shift), image, radius, app.dark);
         }
         ui.mask = mask;
     }

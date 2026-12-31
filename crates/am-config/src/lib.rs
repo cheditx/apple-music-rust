@@ -449,14 +449,27 @@ pub enum DesignStyle {
     Solid,
 }
 
-/// How much shows through the glass.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum GlassClarity {
-    Clear,
-    #[default]
-    Standard,
-    Tinted,
+/// How tinted the glass is at the middle notch of its slider.
+pub const GLASS_LEVEL: f32 = 0.5;
+
+fn usual_glass(level: &f32) -> bool {
+    *level == GLASS_LEVEL
+}
+
+/// A level from 0, clear, to 1, tinted. Earlier versions wrote one of three names.
+fn glass_level<'de, D: serde::Deserializer<'de>>(from: D) -> Result<f32, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Level(f32),
+        Name(String),
+    }
+    Ok(match Saved::deserialize(from)? {
+        Saved::Level(level) if level.is_finite() => level.clamp(0.0, 1.0),
+        Saved::Name(name) if name == "clear" => 0.0,
+        Saved::Name(name) if name == "tinted" => 1.0,
+        _ => GLASS_LEVEL,
+    })
 }
 
 /// The buttons that close, minimise and maximise the window.
@@ -556,6 +569,27 @@ impl Default for PlayerButtons {
             queue: true,
             lyrics: true,
         }
+    }
+}
+
+impl PlayerButtons {
+    /// What the bar at the bottom shows until something else is chosen. The menu
+    /// of the song has the others.
+    pub const BAR: Self = Self {
+        previous: true,
+        next: true,
+        shuffle: true,
+        repeat: true,
+        favourite: false,
+        quality: false,
+        volume: true,
+        effects: false,
+        queue: true,
+        lyrics: true,
+    };
+
+    fn is_bar(&self) -> bool {
+        *self == Self::BAR
     }
 }
 
@@ -695,7 +729,7 @@ pub struct UiConfig {
     pub show_remaining_time: bool,
     #[serde(skip_serializing_if = "is_default")]
     pub song_button: SongButton,
-    #[serde(skip_serializing_if = "is_default")]
+    #[serde(skip_serializing_if = "PlayerButtons::is_bar")]
     pub player_buttons: PlayerButtons,
     #[serde(skip_serializing_if = "is_default")]
     pub immersive_buttons: PlayerButtons,
@@ -705,14 +739,15 @@ pub struct UiConfig {
     /// versions without them can still read the file.
     #[serde(skip_serializing_if = "is_default")]
     pub design: DesignStyle,
-    #[serde(skip_serializing_if = "is_default")]
-    pub glass: GlassClarity,
+    /// How tinted the glass is, from 0 to 1.
+    #[serde(skip_serializing_if = "usual_glass", deserialize_with = "glass_level")]
+    pub glass: f32,
     #[serde(skip_serializing_if = "is_default")]
     pub window_buttons: WindowButtons,
     #[serde(skip_serializing_if = "is_default")]
     pub corners: Corners,
-    /// Show artwork beside album and playlist titles in wide windows.
-    #[serde(skip_serializing_if = "is_default")]
+    /// Show artwork beside album and playlist titles in wide windows, as on a Mac.
+    #[serde(skip_serializing_if = "is_true")]
     pub square_covers: bool,
     #[serde(skip_serializing_if = "is_default")]
     pub mouse_buttons: MouseButtons,
@@ -755,14 +790,14 @@ impl Default for UiConfig {
             player_style: (),
             show_remaining_time: false,
             song_button: SongButton::default(),
-            player_buttons: PlayerButtons::default(),
+            player_buttons: PlayerButtons::BAR,
             immersive_buttons: PlayerButtons::default(),
             immersive: ImmersiveConfig::default(),
             design: DesignStyle::default(),
-            glass: GlassClarity::default(),
+            glass: GLASS_LEVEL,
             window_buttons: WindowButtons::default(),
             corners: Corners::default(),
-            square_covers: false,
+            square_covers: true,
             mouse_buttons: MouseButtons::default(),
             wheel_speed: WheelSpeed::default(),
             double_click_songs: false,
@@ -1112,6 +1147,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_level_of_the_glass_is_kept_and_its_old_names_are_read() {
+        let read = |text: &str| {
+            toml::from_str::<Config>(&format!("[ui]\n{text}"))
+                .expect("config")
+                .ui
+                .glass
+        };
+        for (text, level) in [
+            ("", 0.5),
+            ("glass = 'clear'", 0.0),
+            ("glass = 'standard'", 0.5),
+            ("glass = 'tinted'", 1.0),
+            ("glass = 0.3", 0.3),
+            ("glass = 1", 1.0),
+            ("glass = 7.0", 1.0),
+            ("glass = nan", 0.5),
+        ] {
+            assert_eq!(read(text), level, "{text}");
+        }
+        let mut config = Config::default();
+        assert!(!toml::to_string(&config).unwrap().contains("glass"));
+        config.ui.glass = 0.8;
+        let saved = toml::to_string(&config).unwrap();
+        assert_eq!(toml::from_str::<Config>(&saved).unwrap().ui.glass, 0.8);
+    }
+
+    #[test]
     fn defaults_are_sane() {
         let cfg = Config::default();
         assert!(!cfg.audio.clone().normalized().1);
@@ -1393,15 +1455,19 @@ mod tests {
         assert!(!text.contains("fullscreen"));
         assert_eq!(toml::from_str::<Config>(&text).unwrap(), config);
         assert!(!text.contains("player_buttons") && !text.contains("immersive_buttons"));
+        // Every button on is a choice to keep, unlike in the immersive player.
+        config.ui.player_buttons = PlayerButtons::default();
+        let text = toml::to_string(&config).unwrap();
+        assert_eq!(toml::from_str::<Config>(&text).unwrap(), config);
         config.ui.player_buttons.lyrics = false;
         config.ui.immersive_buttons.shuffle = false;
         config.ui.immersive.fullscreen = true;
         assert!(!text.contains("square_covers"));
-        config.ui.square_covers = true;
+        config.ui.square_covers = false;
         config.ui.mouse_buttons = MouseButtons::Song;
         let text = toml::to_string(&config).unwrap();
         assert!(text.contains("fullscreen = true"));
-        assert!(text.contains("square_covers = true"));
+        assert!(text.contains("square_covers = false"));
         assert!(text.contains("mouse_buttons = \"song\""));
         assert_eq!(toml::from_str::<Config>(&text).unwrap(), config);
     }

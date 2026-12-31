@@ -4,10 +4,37 @@ use reqwest::Method;
 use serde_json::Value;
 
 use crate::browse::card;
-use crate::home::HomeItem;
+use crate::home::{self, HomeItem};
 use crate::link::Room;
 use crate::search::{self, Item};
 use crate::{AppleClient, Result};
+
+/// The shelves under the songs of an album of the catalog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlbumShelf {
+    OtherVersions,
+    Videos,
+    MoreByArtist,
+    FeaturedOn,
+    AlsoLike,
+}
+
+/// The name Apple gives each shelf, in the order of the web player.
+const ALBUM_SHELVES: [(AlbumShelf, &str); 5] = [
+    (AlbumShelf::OtherVersions, "other-versions"),
+    (AlbumShelf::Videos, "related-videos"),
+    (AlbumShelf::MoreByArtist, "more-by-artist"),
+    (AlbumShelf::FeaturedOn, "appears-on"),
+    (AlbumShelf::AlsoLike, "you-might-also-like"),
+];
+
+#[derive(Debug, Clone, Default)]
+pub struct AlbumShelves {
+    /// Who the album is credited to.
+    pub artist: String,
+    /// Without the empty ones.
+    pub shelves: Vec<(AlbumShelf, Vec<HomeItem>)>,
+}
 
 impl AppleClient {
     async fn catalog_json(&self, path: &str, query: &[(&str, &str)]) -> Result<Value> {
@@ -25,11 +52,11 @@ impl AppleClient {
         Ok(videos(&body["data"][0]["relationships"]["music-videos"]))
     }
 
-    /// The videos of the songs of an album.
-    pub async fn album_videos(&self, id: &str) -> Result<Vec<HomeItem>> {
-        let query = [("views", "related-videos")];
+    pub async fn album_shelves(&self, id: &str) -> Result<AlbumShelves> {
+        let views = ALBUM_SHELVES.map(|(_, view)| view).join(",");
+        let query = [("views", views.as_str())];
         let body = self.catalog_json(&format!("albums/{id}"), &query).await?;
-        Ok(videos(&body["data"][0]["views"]["related-videos"]))
+        Ok(shelves_of(&body["data"][0]))
     }
 
     pub async fn search_videos(&self, term: &str) -> Result<Vec<HomeItem>> {
@@ -68,6 +95,27 @@ impl AppleClient {
     }
 }
 
+fn shelves_of(album: &Value) -> AlbumShelves {
+    let read = |(shelf, view): (AlbumShelf, &str)| {
+        let list = &album["views"][view];
+        let items = match shelf {
+            AlbumShelf::Videos => videos(list),
+            _ => {
+                let list = list["data"].as_array();
+                list.into_iter().flatten().filter_map(home::item).collect()
+            }
+        };
+        (!items.is_empty()).then_some((shelf, items))
+    };
+    AlbumShelves {
+        artist: album["attributes"]["artistName"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string(),
+        shelves: ALBUM_SHELVES.into_iter().filter_map(read).collect(),
+    }
+}
+
 fn videos(list: &Value) -> Vec<HomeItem> {
     let list = list["data"].as_array();
     list.into_iter().flatten().filter_map(card).collect()
@@ -98,6 +146,33 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn an_album_has_only_the_shelves_with_something_to_open() {
+        let card = |id: &str, kind: &str| {
+            json!({"id": id, "type": kind, "attributes": {
+                "name": "N", "url": format!("https://music.apple.com/it/music-video/n/{id}")}})
+        };
+        let album = json!({"attributes": {"artistName": "Aurora"}, "views": {
+            "you-might-also-like": {"data": [card("1", "albums")]},
+            "appears-on": {"data": [card("pl.2", "playlists")]},
+            "more-by-artist": {"data": [card("3", "albums"), card("4", "albums")]},
+            "related-videos": {"data": [card("5", "music-videos")]},
+            "other-versions": {"data": []}}});
+        let read = shelves_of(&album);
+        assert_eq!(read.artist, "Aurora");
+        let counts: Vec<_> = read.shelves.iter().map(|(s, i)| (*s, i.len())).collect();
+        assert_eq!(
+            counts,
+            [
+                (AlbumShelf::Videos, 1),
+                (AlbumShelf::MoreByArtist, 2),
+                (AlbumShelf::FeaturedOn, 1),
+                (AlbumShelf::AlsoLike, 1),
+            ]
+        );
+        assert!(shelves_of(&json!({})).shelves.is_empty());
+    }
+
+    #[test]
     fn a_page_gives_each_thing_once() {
         let album = json!({"id": "1", "type": "albums", "attributes": {"name": "A"}});
         let page = json!({"tabs": {"data": [{"type": "editorial-elements", "id": "9",
@@ -123,11 +198,13 @@ mod tests {
         client.sign_in().await.expect("sign in");
         let (song, album, found) = tokio::join!(
             client.song_videos("1440887515"),
-            client.album_videos("1440887343"),
+            client.album_shelves("1440887343"),
             client.search_videos("Laugh Now Cry Later Drake")
         );
-        for list in [song, album, found] {
-            let list = list.expect("videos");
+        let shelves = album.expect("shelves").shelves;
+        let videos = shelves.into_iter().find(|(s, _)| *s == AlbumShelf::Videos);
+        let album = videos.expect("videos of the album").1;
+        for list in [song.expect("videos"), album, found.expect("videos")] {
             println!("{:?}", list.iter().map(|v| &v.title).collect::<Vec<_>>());
             assert!(!list.is_empty());
             assert!(list.iter().all(|video| matches!(

@@ -553,6 +553,20 @@ impl<'a> Ui<'a> {
         self.interact(id, r, sense)
     }
 
+    /// Takes the space of `count` rows out of sight, `height` points each, as
+    /// [`Self::allocate_response`] does for one, so that a list costs the same
+    /// however long it is. Returns `false`, and takes nothing, while one of
+    /// them may matter: something has the keyboard focus, a popup is open, or
+    /// a screen reader or a remote control goes through the list.
+    pub fn skip_rows(&mut self, count: usize, height: f32) -> bool {
+        if self.ctx.follows_widgets() {
+            return false;
+        }
+        self.allocate(vec2(self.available_width(), count as f32 * height));
+        self.auto += count as u64;
+        true
+    }
+
     /// Like [`Self::allocate_response`] for a widget that still works down
     /// to `min`, see [`Self::allocate_min`].
     pub fn allocate_response_min(&mut self, size: Vec2, min: Vec2, sense: Sense) -> Response {

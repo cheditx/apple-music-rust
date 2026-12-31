@@ -183,6 +183,7 @@ pub(crate) fn card(resource: &Value) -> Option<HomeItem> {
             .to_string(),
         artwork: text(resource, "/attributes/artwork/url").map(|url| sized(url, 640, height)),
         motion: None,
+        pick: Default::default(),
     })
 }
 

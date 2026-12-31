@@ -6,7 +6,7 @@
 
 use std::cell::Cell;
 
-use am_config::{DesignStyle, GlassClarity};
+use am_config::DesignStyle;
 use rust_glass::prelude::*;
 
 pub mod colors {
@@ -17,14 +17,11 @@ pub mod colors {
     /// The heart of a favourite: red whatever the cover of the song.
     pub const FAVOURITE: Color = Color::hex(0xFF3B30);
 
-    pub const GLASS_LIGHT: Color = Color::rgba(1.0, 1.0, 1.0, 0.55);
-    pub const GLASS_DARK: Color = Color::rgba(30.0 / 255.0, 30.0 / 255.0, 32.0 / 255.0, 0.45);
     pub const GLASS_CONTROL: Color = Color::rgba(120.0 / 255.0, 120.0 / 255.0, 128.0 / 255.0, 0.24);
-    pub const GLASS_LENS: Color = Color::rgba(1.0, 1.0, 1.0, 0.75);
     pub const GLASS_DIVIDER: Color = Color::rgba(60.0 / 255.0, 60.0 / 255.0, 67.0 / 255.0, 0.18);
 
     pub const CANVAS: Color = Color::hex(0xFFFFFF);
-    pub const CANVAS_DARK: Color = Color::hex(0x1C1C1E);
+    pub const CANVAS_DARK: Color = Color::hex(0x1E1E1E);
     pub const CANVAS_GROUPED: Color = Color::hex(0xF2F2F7);
     pub const CANVAS_GROUPED_DARK: Color = Color::hex(0x2C2C2E);
     pub const ACTION_BLACK: Color = Color::hex(0x000000);
@@ -36,12 +33,11 @@ pub mod colors {
     pub const LABEL_ON_COLOR: Color = Color::hex(0xFFFFFF);
 
     // Window frame and sidebar.
-    pub const SIDEBAR: Color = Color::hex(0xE8E8ED);
-    pub const SIDEBAR_DARK: Color = Color::hex(0x2A2A2E);
     pub const SEPARATOR: Color = Color::hex(0xD1D1D6);
     pub const SEPARATOR_DARK: Color = Color::hex(0x3A3A3E);
-    pub const SELECTION: Color = Color::hex(0xD6D6DC);
-    pub const SELECTION_DARK: Color = Color::hex(0x45454B);
+    /// Over the sidebar, whatever tints it.
+    pub const SELECTION: Color = Color::black(0.1);
+    pub const SELECTION_DARK: Color = Color::white(0.12);
     pub const TEXT: Color = Color::hex(0x202027);
     pub const TEXT_SECONDARY: Color = Color::hex(0x777780);
 
@@ -92,7 +88,7 @@ pub mod spacing {
 
 pub mod rounded {
     pub const TILE: f32 = 20.0;
-    pub const COVER: f32 = 10.0;
+    pub const COVER: f32 = 8.0;
     pub const SMALL_COVER: f32 = 6.0;
 }
 
@@ -119,19 +115,11 @@ pub fn solid() -> bool {
     STYLE.get() == DesignStyle::Solid
 }
 
-/// The setting of rust-glass for how much shows through, 0 clear and 1 tinted.
-pub fn glass_tint(clarity: GlassClarity) -> f32 {
-    match clarity {
-        GlassClarity::Clear => 0.05,
-        GlassClarity::Standard => Theme::DEFAULT_GLASS_TINT,
-        GlassClarity::Tinted => 0.95,
-    }
-}
-
-/// `glass` without the liquid look: flat edges for frosted glass, and no
-/// glass at all for the solid style.
+/// `glass` without the liquid look: flat edges and a wide blur for frosted
+/// glass, and no glass at all for the solid style.
 fn styled(glass: Material, dark: bool) -> Material {
     let flat = Material {
+        blur: glass.blur.max(24.0),
         refraction: 0.0,
         outer_refraction: 0.0,
         pinch: 0.0,
@@ -187,83 +175,91 @@ pub fn moving(glass: Material) -> Material {
     }
 }
 
+/// The glass of bars and buttons, fitted to the player of Music for macOS 27.2.
+/// Light glass is within five levels of 255 of it on average over the same
+/// picture, at each notch of the setting. Dark glass is less close: it was only
+/// seen in a video and on the page of an album.
+const GLASS: Material = Material {
+    refraction: 27.0,
+    outer_refraction: 0.0,
+    blur: 0.6,
+    dark_range: (0.18, 0.62),
+    range_slope: (0.34, 0.6),
+    dark_edge: 0.55,
+    ..Material::REGULAR
+};
+
+/// It has no color of its own: that of the song or the page comes through it.
 pub fn regular(dark: bool) -> Material {
-    styled(plain(dark), dark)
+    styled(glass(dark), dark)
 }
 
-fn plain(dark: bool) -> Material {
+/// Dark glass makes what is behind it more vivid.
+fn glass(dark: bool) -> Material {
+    let saturation = if dark { 1.35 } else { GLASS.saturation };
     Material {
-        blur: 24.0,
-        saturation: 1.8,
-        refraction: 24.0,
-        depth: 20.0,
-        shadow: 0.12,
-        shadow_radius: 32.0,
-        shadow_y: 8.0,
-        tint: Some(if dark {
-            colors::GLASS_DARK
-        } else {
-            colors::GLASS_LIGHT
-        }),
-        ..Material::REGULAR
+        saturation,
+        ..GLASS
     }
+}
+
+/// The light of the covers beside the sidebar reaches far into it: measured on
+/// a Mac, it fades like a blur of 56 points.
+const SIDEBAR_BLUR: f32 = 97.0;
+/// Over the lyrics it only softens what is under its words.
+const OPEN_BLUR: f32 = 40.0;
+/// At the edge of the window a blur takes from beyond it, where the ground of a
+/// page has to go on this far.
+pub const BEYOND: f32 = 64.0;
+
+/// The sidebar over what runs under it. A Mac lightens the page and keeps its
+/// color, wherever the slider of the glass is: white gives EDEDEC and the navy
+/// page of an album (9, 25, 62) gives (133, 148, 182).
+/// At `open` 1 nothing covers the light of the lyrics.
+pub fn sidebar(dark: bool, open: f32) -> Material {
+    let glass = Material {
+        light_range: (0.515, 0.929),
+        dark_range: (0.114, 0.516),
+        range_slope: (0.65, 0.25),
+        saturation: if dark { 0.6 } else { 0.92 },
+        ..Material::blur(SIDEBAR_BLUR)
+    };
+    styled(glass.lerp(&Material::blur(OPEN_BLUR), open), dark)
 }
 
 /// `regular` for buttons and the other controls, in the color of the song.
 pub fn button(dark: bool) -> Material {
-    let glass = plain(dark);
-    let tinted = Material {
-        tint: glass.tint.map(|tint| crate::song_tone::button(tint, dark)),
-        ..glass
-    };
-    styled(tinted, dark)
+    let tint = crate::song_tone::button(dark);
+    styled(
+        Material {
+            tint,
+            ..glass(dark)
+        },
+        dark,
+    )
 }
 
+/// Menus, dialogs, toasts and tooltips.
 pub fn raised(dark: bool) -> Material {
+    let tint = crate::song_tone::glass(dark);
     let glass = Material {
-        blur: 30.0,
-        saturation: 1.8,
-        refraction: 28.0,
-        depth: 24.0,
-        shadow: 0.12,
-        shadow_radius: 32.0,
-        shadow_y: 8.0,
-        // Menus, dialogs, toasts and tooltips take the color of the song.
-        tint: Some(crate::song_tone::glass(
-            if dark {
-                colors::GLASS_DARK
-            } else {
-                colors::GLASS_LIGHT
-            },
-            dark,
-        )),
+        tint,
         ..Material::THICK
     };
     styled(glass, dark)
 }
 
 pub fn control(dark: bool) -> Material {
+    let tint = Some(crate::song_tone::accent(colors::GLASS_CONTROL));
     let glass = Material {
-        blur: 20.0,
-        saturation: 1.8,
-        tint: Some(crate::song_tone::accent(colors::GLASS_CONTROL)),
+        tint,
         ..Material::CLEAR
     };
     styled(glass, dark)
 }
 
-pub fn lens() -> Material {
-    moving(Material {
-        blur: 24.0,
-        saturation: 1.8,
-        magnify: 1.08,
-        tint: Some(colors::GLASS_LENS),
-        ..Material::LENS
-    })
-}
-
 /// Width of the sidebar; its separator sits right after it.
-pub const SIDEBAR_WIDTH: f32 = 240.0;
+pub const SIDEBAR_WIDTH: f32 = 208.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Metrics {
@@ -284,17 +280,17 @@ impl Metrics {
         let compact = width < 900.0;
         let sidebar = !compact;
         let content_x = if sidebar {
-            SIDEBAR_WIDTH + 28.0
+            SIDEBAR_WIDTH + 34.0
         } else {
             spacing::XL
         };
-        let right = spacing::XL;
+        let right = if sidebar { 34.0 } else { spacing::XL };
         let content_width = (width - content_x - right).max(0.0);
-        let player_height = if compact { 54.0 } else { 72.0 };
+        let player_height = 54.0;
         let player_width = if compact {
             (width - 40.0).clamp(0.0, 640.0)
         } else {
-            content_width.min(1040.0)
+            content_width.min(700.0)
         };
         let player_x = if compact {
             (width - player_width) * 0.5
@@ -304,10 +300,10 @@ impl Metrics {
         let player_y = if compact {
             (height - 137.0).max(80.0)
         } else {
-            (height - player_height - spacing::LG).max(80.0)
+            (height - player_height - spacing::XL).max(80.0)
         };
         let tab_y = (height - 76.0).max(0.0);
-        let bottom_inset = if compact { 156.0 } else { 120.0 };
+        let bottom_inset = if compact { 156.0 } else { 104.0 };
         Self {
             compact,
             sidebar,
@@ -362,7 +358,7 @@ mod tests {
     fn wide_layout_centers_a_narrower_player() {
         let metrics = Metrics::new(1440.0, 900.0);
         assert!(metrics.sidebar);
-        assert!(metrics.player_width <= 1040.0);
+        assert_eq!(metrics.player_width, 700.0);
         assert!(metrics.player_x >= metrics.content_x);
         assert_eq!(metrics.album_columns(), 4);
     }

@@ -40,6 +40,7 @@ pub fn song(default: Color) -> Color {
 }
 
 /// How far the interface has moved from its default colors.
+#[cfg(test)]
 pub fn strength() -> f32 {
     TONE.get().strength
 }
@@ -153,6 +154,16 @@ pub fn paper(color: Color, dark: bool) -> Color {
     }
 }
 
+/// The page of an album on a Mac: the color of its cover itself, only kept away
+/// from the greys where neither white nor black would be read.
+pub fn page(color: Color) -> Color {
+    if color.luma() < 0.5 {
+        within(color, 0.0, 0.38)
+    } else {
+        within(color, 0.62, 0.97)
+    }
+}
+
 /// The page already gets a translucent image on top of the canvas. Use a
 /// tone in the right brightness range underneath it, not another raw tint.
 pub fn canvas(default: Color, dark: bool) -> Color {
@@ -192,28 +203,32 @@ pub fn text(default: Color) -> Color {
     mix(default, target, 0.4 * tone.strength)
 }
 
-/// For the tint of a glass panel: deep on dark glass and pale on light glass, so
-/// its text stays readable. It keeps the opacity of `default`.
-pub fn glass(default: Color, dark: bool) -> Color {
+/// For the tint of a glass panel, which has none without a song: deep on dark
+/// glass and pale on light glass, so its text stays readable.
+pub fn glass(dark: bool) -> Option<Color> {
     let tone = TONE.get();
     let target = if dark {
         within(tone.color, 0.12, 0.2)
     } else {
         within(tone.color, 0.82, 0.9)
     };
-    mix(default, target, 0.85 * tone.strength)
+    tinted(target, 0.45 * tone.strength)
 }
 
 /// For the glass of buttons: the song shows clearly, and a white label on dark
 /// glass or a black one on light glass stays readable.
-pub fn button(default: Color, dark: bool) -> Color {
+pub fn button(dark: bool) -> Option<Color> {
     let tone = TONE.get();
     let target = if dark {
         within(tone.color, 0.2, 0.32)
     } else {
         within(tone.color, 0.7, 0.8)
     };
-    default.lerp(target.alpha(0.72), tone.strength)
+    tinted(target, 0.72 * tone.strength)
+}
+
+fn tinted(color: Color, strength: f32) -> Option<Color> {
+    (strength > 0.0).then(|| color.alpha(strength))
 }
 
 /// For backgrounds, separators and highlights: a faint wash of the song.
@@ -261,32 +276,26 @@ mod tests {
     }
 
     #[test]
-    fn glass_takes_the_song_and_keeps_its_opacity() {
-        let default = Color::rgba(1.0, 1.0, 1.0, 0.55);
+    fn glass_takes_the_song_and_has_no_tint_without_one() {
         set(Color::rgb(0.0, 0.0, 1.0), 1.0, false);
-        let light = glass(default, false);
+        let light = glass(false).expect("tint");
         assert!(light.b > light.r && light.luma() > 0.7);
-        assert_eq!(light.a, default.a);
-        let dark = glass(default, true);
+        let dark = glass(true).expect("tint");
         assert!(dark.b > dark.r && dark.luma() < 0.4);
+        set(Color::rgb(0.0, 0.0, 1.0), 0.0, false);
+        assert!(glass(false).is_none() && button(true).is_none());
     }
 
     #[test]
     fn buttons_show_the_song_and_carry_their_label() {
         for rgb in [[0, 0, 255], [255, 255, 0], [255, 255, 255], [150, 60, 200]] {
             set(dominant(&cover(rgb)), 1.0, true);
-            assert!(button(Color::WHITE, true).luma() <= 0.33);
-            assert!(button(Color::BLACK, false).luma() >= 0.68);
+            assert!(button(true).expect("tint").luma() <= 0.33);
+            assert!(button(false).expect("tint").luma() >= 0.68);
         }
         set(Color::rgb(0.0, 0.0, 1.0), 1.0, true);
-        let blue = button(Color::gray(0.1), true);
+        let blue = button(true).expect("tint");
         assert!(blue.b > blue.r + 0.2);
-        set(Color::rgb(0.0, 0.0, 1.0), 0.0, true);
-        assert_eq!(
-            button(Color::WHITE, true).to_hex(),
-            Color::WHITE.to_hex(),
-            "without a song"
-        );
     }
 
     #[test]

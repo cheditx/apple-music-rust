@@ -215,6 +215,8 @@ fn run() -> Result<()> {
     startup::note("folders ready, app.log open");
 
     let (mut config, warnings) = Config::load(&paths.config_file);
+    // The first start looks like the system, until an appearance is chosen.
+    config.ui.follow_system_theme |= cfg!(windows) && !paths.config_file.exists();
     for warning in &warnings {
         tracing::warn!("{warning}");
     }

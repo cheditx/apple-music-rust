@@ -424,6 +424,17 @@ fn set_apart(db: &mut fontdb::Database, ids: &[fontdb::ID]) {
     }
 }
 
+/// Maps every font file once. For each new family or weight the fallback looks
+/// into all of them, and opening them again took a few milliseconds of a frame.
+fn keep_mapped(db: &mut fontdb::Database) {
+    let ids: Vec<_> = db.faces().map(|face| face.id).collect();
+    for id in ids {
+        // SAFETY: shaping maps the files of the fonts it uses the same way. They
+        // are installed fonts, which are replaced and not written to.
+        unsafe { db.make_shared_face_data(id) };
+    }
+}
+
 /// Gives the bold faces of San Francisco their weight. Their files say 600, the
 /// weight of its semibold, so bold text would find no face.
 fn name_bold_faces(db: &mut fontdb::Database) {
@@ -536,7 +547,8 @@ impl TextEngine {
         Self::with_fonts(fontdb::Database::new(), String::new(), String::new())
     }
 
-    fn with_fonts(db: fontdb::Database, sans: String, mono: String) -> Self {
+    fn with_fonts(mut db: fontdb::Database, sans: String, mono: String) -> Self {
+        keep_mapped(&mut db);
         let fonts = FontSystem::new_with_locale_and_db_and_fallback("en-US".into(), db, AppleFirst);
         let buffer = Buffer::new_empty(Metrics::new(16.0, 20.0));
         Self {
@@ -638,6 +650,7 @@ impl TextEngine {
 
     fn fonts_changed(&mut self) {
         name_bold_faces(self.fonts.db_mut());
+        keep_mapped(self.fonts.db_mut());
         self.weights.clear();
         self.layouts.clear();
     }

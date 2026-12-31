@@ -55,7 +55,13 @@ async fn square_covers_keep_the_actions_and_track_list_separate() {
             .id;
         let shuffle = find(&host, tr("Shuffle"));
         let menu = find(&host, tr("More Options"));
-        assert!(shuffle.max.x <= play.min.x && play.max.x <= menu.min.x);
+        assert!(shuffle.max.x <= play.min.x);
+        if w == 390 {
+            assert!(play.max.x <= menu.min.x);
+        } else {
+            // On a Mac the options are at the top of the window.
+            assert!(menu.max.y <= shuffle.min.y);
+        }
         assert!(menu.max.x <= w as f32);
         assert!(play.max.y < find(&host, &track(0).title).min.y);
         save_preview(&host, w, h, &format!("square-cover-{w}"));

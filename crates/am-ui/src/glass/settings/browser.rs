@@ -135,6 +135,7 @@ fn find(query: &str) -> Vec<Hit> {
                 "Sidebar",
                 "Font",
                 "Emoji",
+                "Account Name",
             ],
             Playback => &[
                 "Song Transitions",

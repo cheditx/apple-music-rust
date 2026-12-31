@@ -19,6 +19,8 @@ pub(super) struct Cover {
     /// The color the interface takes while its song is in the player.
     pub color: Option<Color>,
     pub light: crate::song_tone::BackdropLight,
+    /// The mean color of its middle, for the page of an artist.
+    pub middle: Option<Color>,
     bytes: usize,
     used: Cell<u64>,
 }
@@ -48,6 +50,7 @@ impl ArtworkCache {
             backdrop,
             color: None,
             light: crate::song_tone::BackdropLight::new(0., 1.),
+            middle: None,
             bytes: 0,
             used,
         };
@@ -64,6 +67,12 @@ impl ArtworkCache {
         if let Some(cover) = self.covers.get_mut(url) {
             cover.color = Some(color);
             cover.light = light;
+        }
+    }
+
+    pub fn set_middle(&mut self, url: &str, color: Color) {
+        if let Some(cover) = self.covers.get_mut(url) {
+            cover.middle = Some(color);
         }
     }
 

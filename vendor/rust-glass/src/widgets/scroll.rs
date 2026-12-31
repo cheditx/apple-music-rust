@@ -34,6 +34,7 @@ pub struct ScrollArea<'a> {
     inset_top: f32,
     inset_bottom: f32,
     bar_inset: f32,
+    bars: bool,
     id: &'static str,
     refresh: Option<&'a mut bool>,
 }
@@ -126,6 +127,7 @@ impl<'a> ScrollArea<'a> {
             inset_top: 0.0,
             inset_bottom: 0.0,
             bar_inset: 4.0,
+            bars: true,
             id: "scroll",
             refresh: None,
         }
@@ -175,6 +177,11 @@ impl<'a> ScrollArea<'a> {
     /// The default is 4.
     pub fn bar_inset(mut self, inset: f32) -> Self {
         self.bar_inset = inset.max(0.0);
+        self
+    }
+    /// Shows no scroll bars, for a row of cards that has its own arrows.
+    pub fn hide_bars(mut self) -> Self {
+        self.bars = false;
         self
     }
     /// Dissolve content over this distance at the top and bottom.
@@ -553,7 +560,7 @@ impl<'a> ScrollArea<'a> {
         let mut engaged = false;
         let mut bars = [None; 2];
         for a in 0..2 {
-            if !on[a] || max[a] <= 1.0 {
+            if !self.bars || !on[a] || max[a] <= 1.0 {
                 continue;
             }
             let (t0, t1) = if a == 1 {

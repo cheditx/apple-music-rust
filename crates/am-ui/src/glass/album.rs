@@ -3,7 +3,7 @@
 //! numbered songs below it. Every playlist opens with the same head.
 
 use crate::lang::{fill, tr};
-use am_applemusic::home::HomeSection;
+use am_applemusic::video::AlbumShelf;
 use am_core::{Album, AudioBadge};
 use chrono::Datelike;
 use rust_glass::accessibility::Role;
@@ -11,16 +11,21 @@ use rust_glass::paint::Feather;
 use rust_glass::prelude::*;
 
 use super::collection_menu::playlist_share_button;
-use super::playlists::{length, long_date, month_name, plain_text, track_count};
+use super::playlists::{month_name, plain_text};
 use super::{icons, GlassApp};
 use crate::chrome::TITLE_BAR;
 use crate::collection_menu::CollectionMessage;
+use crate::library_items::Membership;
 use crate::theme::{colors, spacing, Metrics, SIDEBAR_WIDTH};
 use crate::widgets;
 use crate::{glyphs, App, Message};
 
+pub(super) mod bar;
+mod footer;
 pub(super) mod navigation;
 mod square;
+
+pub(super) use footer::{album_footer, footer_lines};
 
 /// Metadata and actions share the same placement in both layouts.
 #[derive(Clone, Copy)]
@@ -39,9 +44,10 @@ impl Anchor {
 }
 
 /// Distance of the page from the top of the window, which the cover reaches.
-pub(super) const ABOVE: f32 = TITLE_BAR + spacing::SM;
-/// Where the page of the videos is kept, among those of the shelves.
-const VIDEOS_SHELF_PAGE: usize = usize::MAX - 2;
+pub(super) const ABOVE: f32 = TITLE_BAR + 10.0;
+/// Where the page of the first shelf is kept, among those of the Home. The next
+/// ones count down from it.
+const FIRST_SHELF_PAGE: usize = usize::MAX - 2;
 /// Share of the cover after which nothing of it is left.
 const MELTED: f32 = 0.92;
 /// How the sides of the cover go out of focus: the radius, where it starts and
@@ -55,6 +61,10 @@ const STRIP: f32 = 0.02;
 const TRIM: f32 = 0.006;
 pub(super) const BUTTON: f32 = 48.0;
 const PLAY_WIDTH: f32 = 168.0;
+/// The same buttons on a Mac, and the space between them.
+pub(super) const MAC_BUTTON: f32 = 36.0;
+const MAC_PLAY: f32 = 130.0;
+const MAC_GAP: f32 = 8.0;
 /// Rows with the artist under the title, and without.
 const TALL_ROW: f32 = 58.0;
 const SHORT_ROW: f32 = 46.0;
@@ -67,6 +77,8 @@ const META: f32 = 13.0;
 pub(super) struct Page {
     pub ink: Color,
     pub paper: Color,
+    /// Laid out as on a Mac, with its smaller texts and buttons.
+    pub mac: bool,
 }
 
 /// A mark, for the formats, and a text.
@@ -90,12 +102,34 @@ pub(super) struct Head<'a> {
     pub addable: Option<&'static str>,
     /// What the download button asks for, and what it is called.
     pub download: Option<(String, &'static str)>,
+    pub about: Option<String>,
 }
 
 impl Page {
     pub(super) fn soft(&self) -> Color {
         self.ink.alpha(0.62)
     }
+
+    pub(super) fn dark(&self) -> bool {
+        self.ink.luma() > 0.5
+    }
+
+    /// The one of the two values for the layout of the page.
+    fn of<T>(&self, mac: T, usual: T) -> T {
+        if self.mac {
+            mac
+        } else {
+            usual
+        }
+    }
+}
+
+/// Whether albums and playlists have their cover beside the title, as on a Mac.
+pub(super) fn square_layout(app: &App, metrics: Metrics) -> bool {
+    use crate::Screen::{Album, DownloadedGroup, Playlist};
+    metrics.sidebar
+        && matches!(app.screen, Album(_) | Playlist(_) | DownloadedGroup(_))
+        && app.services.config.lock().ui.square_covers
 }
 
 fn centered(
@@ -113,6 +147,17 @@ fn centered(
     layout.size
 }
 
+/// Makes a text of the page something to click.
+fn text_link(ui: &mut Ui, id: &str, area: Rect, name: &str) -> Response {
+    let link = ui.interact(ui.make_id(id), area, Sense::Click);
+    header_control(ui, &link, Role::Link, name);
+    ui.focus_ring(link.id, area, Corner::Radius(6.0));
+    if link.hovered {
+        ui.ctx.cursor = rust_glass::context::Cursor::Pointer;
+    }
+    link
+}
+
 fn header_control(ui: &mut Ui, response: &Response, role: Role, name: &str) {
     if let Some(node) = ui.access(response.id, role, response.rect) {
         node.label(name);
@@ -126,7 +171,12 @@ fn header_control(ui: &mut Ui, response: &Response, role: Role, name: &str) {
 
 /// A round button of the page. The caller draws what is inside.
 pub(super) fn round(ui: &mut Ui, page: Page, name: &str) -> Response {
-    let response = ui.allocate_response(vec2(BUTTON, BUTTON), Sense::Click);
+    round_of(ui, page, name, page.of(MAC_BUTTON, BUTTON), 0.12)
+}
+
+/// The same of another size, with this much of the ink in its disc.
+pub(super) fn round_of(ui: &mut Ui, page: Page, name: &str, side: f32, shade: f32) -> Response {
+    let response = ui.allocate_response(vec2(side, side), Sense::Click);
     header_control(ui, &response, Role::Button, name);
     if response.hovered {
         ui.ctx.cursor = rust_glass::context::Cursor::Pointer;
@@ -141,7 +191,7 @@ pub(super) fn round(ui: &mut Ui, page: Page, name: &str) -> Response {
     ui.painter().fill(
         response.rect.shrink(held * 2.0),
         Corner::Capsule,
-        page.ink.alpha(0.12 + 0.08 * hover),
+        page.ink.alpha(shade + 0.08 * hover),
     );
     ui.focus_ring(response.id, response.rect, Corner::Capsule);
     response
@@ -149,7 +199,8 @@ pub(super) fn round(ui: &mut Ui, page: Page, name: &str) -> Response {
 
 fn play_button(ui: &mut Ui, page: Page, shuffle: bool) -> Response {
     let name = if shuffle { tr("Shuffle") } else { tr("Play") };
-    let response = ui.allocate_response(vec2(PLAY_WIDTH, BUTTON), Sense::Click);
+    let size = page.of(vec2(MAC_PLAY, MAC_BUTTON), vec2(PLAY_WIDTH, BUTTON));
+    let response = ui.allocate_response(size, Sense::Click);
     header_control(ui, &response, Role::Button, name);
     if response.hovered {
         ui.ctx.cursor = rust_glass::context::Cursor::Pointer;
@@ -165,15 +216,21 @@ fn play_button(ui: &mut Ui, page: Page, shuffle: bool) -> Response {
         Corner::Capsule,
         page.ink.alpha(1.0 - 0.12 * hover),
     );
-    let label = ui.layout_text(name, &TextStyle::new(17.0).weight(Weight::Semibold));
-    let gap = if shuffle { 32.0 } else { 26.0 };
+    let (size, mark, gap) = page.of((14.0, 16.0, 17.0), (17.0, 20.0, 26.0));
+    let gap = if shuffle { gap + 6.0 } else { gap };
+    let label = ui.layout_text(name, &TextStyle::new(size).weight(Weight::Semibold));
     let left = response.rect.center().x - (label.size.x + gap) * 0.5;
     let middle = response.rect.center().y;
     if shuffle {
-        icons::SHUFFLE.draw(ui, vec2(left + 13.0, middle), page.paper);
+        let width = page.of(20.0, 26.0);
+        icons::SHUFFLE.draw_width(ui, vec2(left + width * 0.5, middle), page.paper, width);
     } else {
-        ui.painter()
-            .icon(vec2(left + 9.0, middle), 20.0, Icon::Play, page.paper);
+        ui.painter().icon(
+            vec2(left + mark * 0.45, middle),
+            mark,
+            Icon::Play,
+            page.paper,
+        );
     }
     ui.painter().text(
         vec2(left + gap, middle - label.size.y * 0.5),
@@ -189,6 +246,7 @@ impl GlassApp {
         let album = app.detail_album.as_ref();
         // Only an album of the catalog has an animation or enters the library.
         let catalog = id.bytes().all(|b| b.is_ascii_digit());
+        let there = app.library_membership(id) == Membership::In;
         let head = Head {
             id,
             title: &app.detail_title,
@@ -198,14 +256,13 @@ impl GlassApp {
             artist: album_artist_track(app),
             facts: album_facts(app, album, &app.detail_tracks),
             tracks: &app.detail_tracks,
-            addable: (catalog && app.connected()).then_some("albums"),
+            addable: (there || catalog && app.connected()).then_some("albums"),
             download: None,
+            about: album
+                .and_then(|album| album.about.description.as_deref())
+                .map(plain_text),
         };
         let page = self.draw_head(ui, app, metrics, &head);
-
-        if let Some(text) = album.and_then(|album| album.about.description.as_deref()) {
-            description(ui, page, id, &plain_text(text));
-        }
         if app.detail_tracks.is_empty() {
             let (title, subtitle) = if app.detail_loading {
                 (
@@ -215,28 +272,19 @@ impl GlassApp {
             } else {
                 (tr("No Songs"), tr("This album has no songs to show."))
             };
-            widgets::empty_state(ui, title, subtitle, app.dark);
+            widgets::empty_state(ui, title, subtitle, page.dark());
             return;
         }
         let artist = album.map(|album| album.artist.as_str());
-        self.album_tracks(ui, app, page, &app.detail_tracks, artist);
-        album_footer(ui, page, album, &app.detail_tracks, &[]);
-        self.album_videos(ui, app, metrics, id);
-    }
-
-    /// The videos of the songs of the album, paged like the shelves of the Home.
-    fn album_videos(&mut self, ui: &mut Ui, app: &App, metrics: Metrics, id: &str) {
-        let videos = app.album_videos(id);
-        if videos.is_empty() {
-            return;
+        self.album_tracks(ui, app, page, id, &app.detail_tracks, artist);
+        let asking = app.album_page.asking;
+        album_footer(ui, page, album, &app.detail_tracks, &[], asking);
+        self.rest_of_album(ui, app, page);
+        for (index, (shelf, section)) in app.album_shelves(id).iter().enumerate() {
+            ui.space(spacing::XL);
+            let videos = *shelf == AlbumShelf::Videos;
+            self.draw_shelf(ui, app, metrics, FIRST_SHELF_PAGE - index, section, videos);
         }
-        ui.space(spacing::XL);
-        let section = HomeSection {
-            title: tr("Music videos").to_string(),
-            items: videos.to_vec(),
-            ..Default::default()
-        };
-        self.draw_shelf(ui, app, metrics, VIDEOS_SHELF_PAGE, &section, true);
     }
 
     /// The cover melting into the page, then title, facts and buttons.
@@ -248,11 +296,25 @@ impl GlassApp {
         head: &Head<'_>,
     ) -> Page {
         let artwork = app.page_artwork();
-        let (page, loaded) = self.page_colors(app, artwork);
-        if metrics.sidebar
-            && ui.available_width() >= square::MIN_WIDTH
-            && app.services.config.lock().ui.square_covers
-        {
+        let (mut page, loaded) = self.page_colors(app, artwork);
+        if square_layout(app, metrics) && ui.available_width() >= square::MIN_WIDTH {
+            page.mac = true;
+            let color = artwork
+                .and_then(|artwork| self.cover(artwork))
+                .and_then(|cover| cover.color);
+            // A playlist of the listener keeps the color of the window.
+            if crate::collections::own_playlist(head.id) {
+                page.paper = colors::canvas(app.dark);
+            } else if let Some(color) = color.filter(|_| !app.dark) {
+                // A light window shows the color itself, even a dark one.
+                page.paper = crate::song_tone::page(color);
+                page.ink = match page.paper.luma() > 0.5 {
+                    true => Color::BLACK,
+                    false => Color::WHITE,
+                };
+            }
+            ui.surface = Surface::Content { dark: page.dark() };
+            self.page_dark = Some(page.dark());
             self.square_head(ui, app, head, page, loaded);
             return page;
         }
@@ -305,6 +367,9 @@ impl GlassApp {
         }
         ui.allocate(vec2(width, y - origin.y));
         ui.space(spacing::LG);
+        if let Some(about) = &head.about {
+            description(ui, page, head.id, about);
+        }
         page
     }
 
@@ -321,17 +386,24 @@ impl GlassApp {
                 crate::song_tone::paper(color, app.dark)
             });
         let ink = if app.dark { Color::WHITE } else { Color::BLACK };
-        (Page { ink, paper }, cover.is_some())
+        let mac = false;
+        (Page { ink, paper, mac }, cover.is_some())
     }
 
     pub(super) fn page_back(&self, ui: &mut Ui, app: &App, page: Page, origin: Vec2) {
         // A downloaded page reopened at start has no history, only the list.
         let listed = matches!(app.screen, crate::Screen::DownloadedGroup(_));
         if app.can_go_back() || listed {
-            let row = rect(origin.x, origin.y, BUTTON, BUTTON);
-            let back = ui.row_in_rect("album-back", row, |ui| {
-                navigation::button(ui, page, Icon::ChevronLeft, tr("Back"), None)
-            });
+            let side = page.of(MAC_BUTTON, BUTTON);
+            let row = rect(origin.x, origin.y, side, side);
+            let back = if page.mac {
+                bar::plate(ui, row);
+                bar::button(ui, row, Icon::ChevronLeft, tr("Back"))
+            } else {
+                ui.row_in_rect("album-back", row, |ui| {
+                    navigation::button(ui, page, Icon::ChevronLeft, tr("Back"), None)
+                })
+            };
             if back.clicked() {
                 self.send(if app.can_go_back() {
                     Message::Back
@@ -509,15 +581,12 @@ impl GlassApp {
         if name.is_empty() {
             return;
         }
-        let layout = ui.layout_text(name, &TextStyle::new(20.0));
+        let layout = ui.layout_text(name, &TextStyle::new(page.of(26.0, 20.0)));
         let area = rect(anchor.start(layout.size.x), y, layout.size.x, layout.size.y);
         let mut color = page.ink.alpha(0.9);
         if let Some(track) = track {
-            let link = ui.interact(ui.make_id("album-artist"), area, Sense::Click);
-            header_control(ui, &link, Role::Link, name);
-            ui.focus_ring(link.id, area, Corner::Radius(6.0));
+            let link = text_link(ui, "album-artist", area, name);
             if link.hovered {
-                ui.ctx.cursor = rust_glass::context::Cursor::Pointer;
                 color = page.soft();
             }
             if link.clicked() {
@@ -544,8 +613,11 @@ impl GlassApp {
         head: &Head<'_>,
     ) {
         let id = head.id;
-        let row_width = |circles: u8| PLAY_WIDTH + (BUTTON + spacing::MD) * circles as f32;
-        let mut circles = 2 + head.addable.is_some() as u8;
+        let (play, side) = page.of((MAC_PLAY, MAC_BUTTON), (PLAY_WIDTH, BUTTON));
+        let gap = page.of(MAC_GAP, spacing::MD);
+        let row_width = |circles: u8| play + (side + gap) * circles as f32;
+        // On a Mac the dots are at the top of the window.
+        let mut circles = page.of(1, 2) + head.addable.is_some() as u8;
         // Without room for it the download is only in the menu of the dots.
         let download = head
             .download
@@ -553,9 +625,10 @@ impl GlassApp {
             .filter(|_| row_width(circles + 1) <= ui.available_width());
         circles += download.is_some() as u8;
         let width = row_width(circles);
-        let row = rect(anchor.start(width), y, width, BUTTON);
+        let row = rect(anchor.start(width), y, width, side);
+        let mark = page.of(18.0, 22.0);
         ui.row_in_rect("album-actions", row, |ui| {
-            ui.spacing = spacing::MD;
+            ui.spacing = gap;
             // Keep tracks borrowed until a user action needs the whole list.
             let album = matches!(app.screen, crate::Screen::Album(_));
             let ready = if album {
@@ -574,15 +647,15 @@ impl GlassApp {
                 // Keep both choices. Only the primary action and the sidebar
                 // shortcut follow the stored preference.
                 let preferred = matches!(&app.screen, crate::Screen::Playlist(id) if app.shuffle_by_default(id));
-                let alternate = if preferred {
-                    let button = round(ui, page, tr("Play"));
-                    ui.painter().icon(button.rect.center(), 21.0, Icon::Play, page.ink);
-                    button
+                let name = if preferred { tr("Play") } else { tr("Shuffle") };
+                let alternate = round(ui, page, name);
+                let center = alternate.rect.center();
+                if preferred {
+                    ui.painter()
+                        .icon(center, page.of(17.0, 21.0), Icon::Play, page.ink);
                 } else {
-                    let button = round(ui, page, tr("Shuffle"));
-                    icons::SHUFFLE.draw(ui, button.rect.center(), page.ink);
-                    button
-                };
+                    icons::SHUFFLE.draw_width(ui, center, page.ink, page.of(35.0, 29.0));
+                }
                 let primary = play_button(ui, page, preferred);
                 if primary.clicked() || alternate.clicked() {
                     let shuffle = if primary.clicked() { preferred } else { !preferred };
@@ -602,14 +675,16 @@ impl GlassApp {
                 }
             });
             if let Some(kind) = head.addable {
-                let added = app.added_to_library(id);
+                // An album of the library is never offered again.
+                let added =
+                    app.added_to_library(id) || app.library_membership(id) == Membership::In;
                 let (name, icon) = if added {
                     (tr("Added to the library"), Icon::Check)
                 } else {
                     (tr("Add to Library"), Icon::Plus)
                 };
                 let add = round(ui, page, name);
-                ui.painter().icon(add.rect.center(), 22.0, icon, page.ink);
+                ui.painter().icon(add.rect.center(), mark, icon, page.ink);
                 if add.clicked() && !added {
                     self.send(Message::Collection(CollectionMessage::AddToLibrary {
                         kind,
@@ -623,11 +698,14 @@ impl GlassApp {
                     let name = if busy { tr("Downloading…") } else { label };
                     let response = round(ui, page, name);
                     ui.painter()
-                        .icon(response.rect.center(), 21.0, Icon::Download, page.ink);
+                        .icon(response.rect.center(), mark, Icon::Download, page.ink);
                     if response.clicked() {
                         self.send(Message::DownloadPlaylist(list.clone()));
                     }
                 });
+            }
+            if page.mac {
+                return;
             }
             let more = round(ui, page, tr("More Options"));
             ui.painter()
@@ -642,20 +720,37 @@ impl GlassApp {
         ui: &mut Ui,
         app: &App,
         page: Page,
-        tracks: &[am_core::Track],
+        id: &str,
+        tracks: &std::sync::Arc<Vec<am_core::Track>>,
         artist: Option<&str>,
     ) {
         // Nothing here can be reordered: a drag in flight ends without a move.
         self.track_drag = None;
+        // The songs found by the search at the top of the page.
+        let order = crate::playlist_view::PlaylistSort::default();
+        let (all, shown) = self.playlist_view.arrange(id, tracks, order);
+        let tracks = if page.mac { &shown } else { tracks };
+        if tracks.is_empty() {
+            let hint = tr("Try another title, artist or album.");
+            widgets::empty_state(ui, tr("No Results"), hint, page.dark());
+            return;
+        }
+        self.playlist_view.queue = page.mac.then_some(all);
         // One artist for the whole album is not repeated under every song.
         let named = tracks.iter().any(|t| Some(t.artist.as_str()) != artist);
-        let height = if named { TALL_ROW } else { SHORT_ROW };
+        let height = match named {
+            true => page.of(widgets::TRACK_ROW, TALL_ROW),
+            false => SHORT_ROW - page.of(1.0, 0.0),
+        };
         let discs = tracks.iter().any(|t| t.disc_number.unwrap_or(1) > 1);
         let reveal = super::locate::target(ui.ctx, app, tracks);
         let mut disc = None;
         let button = app.song_button();
         let spacing = std::mem::replace(&mut ui.spacing, 0.0);
-        line(ui, page, 0.0);
+        if !page.mac {
+            line(ui, page, 0.0);
+        }
+        let now = app.now.as_ref().map(|now| &now.id);
         for (index, track) in tracks.iter().enumerate() {
             if discs && disc != track.disc_number {
                 disc = track.disc_number;
@@ -675,11 +770,15 @@ impl GlassApp {
                 button,
                 reveal == Some(index),
             );
-            if index + 1 < tracks.len() {
-                line(ui, page, TITLES);
+            // The blue of the song in the player covers the lines around it.
+            if page.mac && now == Some(&track.id) {
+                ui.space(1.0);
+            } else {
+                line_within(ui, page, page.of(42.0, TITLES), page.of(6.0, 0.0));
             }
         }
         ui.spacing = spacing;
+        self.playlist_view.queue = None;
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -687,7 +786,7 @@ impl GlassApp {
         &mut self,
         ui: &mut Ui,
         app: &App,
-        page: Page,
+        mut page: Page,
         tracks: &[am_core::Track],
         index: usize,
         height: f32,
@@ -718,12 +817,21 @@ impl GlassApp {
             node.label(&track.title);
         }
         let unavailable = track.info.unavailable;
-        if menu_open || (row.hovered && !unavailable) {
-            ui.painter().fill(
-                row.rect.expand2(vec2(8.0, 0.0)),
-                Corner::Radius(10.0),
-                page.ink.alpha(0.07),
-            );
+        let active = app.now.as_ref().is_some_and(|now| now.id == track.id);
+        let favourite = app.favourite_ids.contains(&track.id.0);
+        if page.mac && favourite {
+            widgets::row_star(ui, row.rect);
+        }
+        // On a Mac the row ends where the lines do, and the song in the player
+        // has it blue from end to end.
+        let plate = row.rect.expand2(vec2(page.of(0.0, 8.0), 0.0));
+        let corner = Corner::Radius(page.of(6.0, 10.0));
+        if page.mac && active {
+            let over = plate.expand2(vec2(0.0, 1.0));
+            ui.painter().fill(over, corner, widgets::ACTIVE_ROW);
+            page.ink = Color::WHITE;
+        } else if menu_open || (row.hovered && !unavailable) {
+            ui.painter().fill(plate, corner, page.ink.alpha(0.07));
         }
         if app.is_linked_song(&track.id.0) && !row.hovered {
             ui.painter().fill(
@@ -740,20 +848,34 @@ impl GlassApp {
         let center = row.rect.center().y;
         let left = row.rect.min.x;
 
-        // Number, or the moving bars of the song in the player.
-        let active = app.now.as_ref().is_some_and(|now| now.id == track.id);
-        if active {
+        // Number, or the moving bars of the song in the player. On a Mac the
+        // pointer turns the number into what a click does.
+        let side = vec2(left + 19.5, center);
+        let number = page
+            .mac
+            .then(|| Rect::from_center_size(side, Vec2::splat(34.0)));
+        if page.mac && !active && row.hovered && !unavailable {
+            ui.painter().icon(side, 17.0, Icon::Play, page.ink);
+        } else if active {
             let playing = app.transport == am_audio::Transport::Playing;
-            widgets::playing_indicator(ui, vec2(left + 19.0, center), playing, page.ink);
+            if page.mac {
+                let icon = if playing { Icon::Pause } else { Icon::Play };
+                ui.painter().icon(side, 17.0, icon, page.ink);
+            } else {
+                widgets::playing_indicator(ui, vec2(left + 19.0, center), playing, page.ink);
+            }
         } else {
             let number = track.track_number.unwrap_or(index as u32 + 1).to_string();
-            let layout = ui.layout_text(&number, &TextStyle::new(16.0));
-            let at = vec2(left + 28.0 - layout.size.x, center - layout.size.y * 0.5);
+            let layout = ui.layout_text(&number, &TextStyle::new(page.of(13.0, 16.0)));
+            let start = page.of(side.x - layout.size.x * 0.5, left + 28.0 - layout.size.x);
+            let at = vec2(start, center - layout.size.y * 0.5);
             ui.painter().text(at, &layout, page.soft());
         }
 
         // From the right: the menu, then the length or the state of an upload.
-        let dots = rect(row.rect.max.x - 36.0, center - 18.0, 36.0, 36.0);
+        let side = page.of(28.0, 36.0);
+        let far = row.rect.max.x - page.of(41.0, 36.0);
+        let dots = rect(far, center - side * 0.5, side, side);
         let more = ui.interact(row.id.with("more"), dots, Sense::Click);
         ui.ctx.focusable(more.id);
         ui.ctx
@@ -764,9 +886,13 @@ impl GlassApp {
                 .fill(dots, Corner::Capsule, page.ink.alpha(0.12));
         }
         ui.focus_ring(more.id, dots, Corner::Capsule);
-        ui.painter()
-            .icon(dots.center(), 19.0, Icon::Ellipsis, page.ink.alpha(0.8));
-        let mut right = dots.min.x - 10.0;
+        ui.painter().icon(
+            dots.center(),
+            page.of(16.0, 19.0),
+            Icon::Ellipsis,
+            page.ink.alpha(0.8),
+        );
+        let mut right = dots.min.x - page.of(7.0, 10.0);
         if super::queue_button::available(button, track) {
             let side = 40.0_f32.min(row.rect.height());
             let area = rect(dots.min.x - side - 2.0, center - side * 0.5, side, side);
@@ -778,7 +904,7 @@ impl GlassApp {
             right -= 30.0;
         } else if !unavailable {
             let duration = am_platform::format_duration(track.duration_ms);
-            let layout = ui.layout_text(&duration, &TextStyle::new(14.0));
+            let layout = ui.layout_text(&duration, &TextStyle::new(page.of(13.0, 14.0)));
             let at = vec2(right - layout.size.x, center - layout.size.y * 0.5);
             ui.painter().text(at, &layout, page.soft());
             right -= layout.size.x + 12.0;
@@ -788,23 +914,28 @@ impl GlassApp {
         let downloaded = app.is_downloaded(&track.id.0);
         let badges = 18.0 * (track.info.explicit as u8 + downloaded as u8) as f32;
         let room = (right - text).max(40.0);
-        let title = widgets::fitted(&track.title, room - badges, 16.0);
-        let weight = if active {
+        let size = page.of(13.0, 16.0);
+        let title = widgets::fitted(&track.title, room - badges, size);
+        let weight = if active && !page.mac {
             Weight::Semibold
         } else {
             Weight::Regular
         };
-        let layout = ui.layout_text(&title, &TextStyle::new(16.0).weight(weight));
-        let top = if named {
+        let layout = ui.layout_text(&title, &TextStyle::new(size).weight(weight));
+        let top = if named && page.mac {
+            center - widgets::LINES - layout.size.y * 0.5
+        } else if named {
             row.rect.min.y + 9.0
         } else {
             center - layout.size.y * 0.5
         };
         ui.painter().text(vec2(text, top), &layout, page.ink);
-        let mut badge = text + layout.size.x + 7.0;
+        let mut badge = text + layout.size.x + page.of(6.0, 7.0);
         let badge_y = top + layout.size.y * 0.5;
         if track.info.explicit {
-            glyphs::EXPLICIT.draw(ui, vec2(badge, badge_y - 5.5), 11.0, page.soft());
+            let side = page.of(10.0, 11.0);
+            let at = vec2(badge, badge_y - side * 0.5);
+            glyphs::EXPLICIT.draw(ui, at, side, page.soft());
             badge += 18.0;
         }
         if downloaded {
@@ -818,7 +949,9 @@ impl GlassApp {
         if named && !track.artist.is_empty() {
             let artist = widgets::fitted(&track.artist, room, 13.0);
             let layout = ui.layout_text(&artist, &TextStyle::new(13.0));
-            let area = rect(text, row.rect.min.y + 32.0, layout.size.x, layout.size.y);
+            let under = center + widgets::LINES - layout.size.y * 0.5;
+            let top = page.of(under, row.rect.min.y + 32.0);
+            let area = rect(text, top, layout.size.x, layout.size.y);
             let link = ui.interact(row.id.with("artist"), area, Sense::Click);
             ui.ctx.access_label(link.id, &track.artist);
             let color = if link.hovered { page.ink } else { page.soft() };
@@ -830,11 +963,16 @@ impl GlassApp {
 
         ui.opacity = opacity;
 
-        if !unavailable && super::song_click::play(ui, app, &row, track, false) {
-            self.send(Message::PlayTracks {
-                tracks: tracks.to_vec(),
-                start: index,
-            });
+        if !unavailable && super::song_click::play(ui, app, &row, track, number) {
+            if page.mac && active {
+                self.send(Message::TogglePlay);
+            } else {
+                let (tracks, start) = self
+                    .playlist_view
+                    .queue_from(track, index)
+                    .unwrap_or_else(|| (tracks.to_vec(), index));
+                self.send(Message::PlayTracks { tracks, start });
+            }
         }
         // The dots open the same menu as the secondary button.
         row.secondary_clicked |= more.clicked() || more.secondary_clicked;
@@ -947,13 +1085,18 @@ fn release_badge(ui: &mut Ui, page: Page, anchor: Anchor, y: f32, label: &str) -
 }
 
 pub(super) fn line(ui: &mut Ui, page: Page, inset: f32) {
+    line_within(ui, page, inset, 0.0);
+}
+
+/// A thin line, `start` and `end` away from the edges of the page.
+fn line_within(ui: &mut Ui, page: Page, start: f32, end: f32) {
     let width = ui.available_width();
     let area = ui.allocate(vec2(width, 1.0));
     ui.painter().fill(
         rect(
-            area.min.x + inset,
+            area.min.x + start,
             area.min.y,
-            (width - inset).max(0.0),
+            (width - start - end).max(0.0),
             1.0,
         ),
         0.0,
@@ -962,7 +1105,11 @@ pub(super) fn line(ui: &mut Ui, page: Page, inset: f32) {
 }
 
 /// The formats of the catalog, or for a local album those of its files.
-fn album_formats(app: &App, album: Option<&Album>, tracks: &[am_core::Track]) -> Vec<AudioBadge> {
+pub(super) fn album_formats(
+    app: &App,
+    album: Option<&Album>,
+    tracks: &[am_core::Track],
+) -> Vec<AudioBadge> {
     let listed = album.map(|a| a.about.formats.clone());
     if let Some(formats) = listed.filter(|formats| !formats.is_empty()) {
         return formats;
@@ -987,18 +1134,12 @@ fn album_formats(app: &App, album: Option<&Album>, tracks: &[am_core::Track]) ->
 }
 
 /// The formats as facts, with their marks.
-pub(super) fn format_facts(
-    app: &App,
-    album: Option<&Album>,
-    tracks: &[am_core::Track],
-) -> impl Iterator<Item = Fact> {
-    album_formats(app, album, tracks)
-        .into_iter()
-        .map(|format| match format {
-            AudioBadge::DolbyAtmos => (Some(&glyphs::DOLBY), "Dolby Atmos".to_string()),
-            AudioBadge::HiResLossless => (Some(&glyphs::LOSSLESS), "Hi-Res Lossless".to_string()),
-            AudioBadge::Lossless => (Some(&glyphs::LOSSLESS), "Lossless".to_string()),
-        })
+pub(super) fn format_facts(formats: Vec<AudioBadge>) -> impl Iterator<Item = Fact> {
+    formats.into_iter().map(|format| match format {
+        AudioBadge::DolbyAtmos => (Some(&glyphs::DOLBY), "Dolby Atmos".to_string()),
+        AudioBadge::HiResLossless => (Some(&glyphs::LOSSLESS), "Hi-Res Lossless".to_string()),
+        AudioBadge::Lossless => (Some(&glyphs::LOSSLESS), "Lossless".to_string()),
+    })
 }
 
 /// "Dance · 2026 · Dolby Atmos · Lossless".
@@ -1015,7 +1156,8 @@ pub(super) fn album_facts(
         .and_then(|date| date.get(..4))
         .map(str::to_string);
     let written = [genre, year].into_iter().flatten().map(|text| (None, text));
-    written.chain(format_facts(app, album, tracks)).collect()
+    let formats = album_formats(app, album, tracks);
+    written.chain(format_facts(formats)).collect()
 }
 
 /// Keep the facts together when possible. On the right of a cover,
@@ -1023,7 +1165,7 @@ pub(super) fn album_facts(
 fn draw_facts(ui: &mut Ui, page: Page, anchor: Anchor, mut y: f32, parts: &[Fact]) -> f32 {
     const MARK: f32 = 9.0;
     const GAP: f32 = 4.0;
-    let style = TextStyle::new(META).weight(Weight::Semibold);
+    let style = TextStyle::new(page.of(12.0, META)).weight(Weight::Semibold);
     let dot = ui.layout_text(" · ", &style);
     let room = match anchor {
         Anchor::Center(_) => ui.available_width(),
@@ -1072,97 +1214,81 @@ fn draw_facts(ui: &mut Ui, page: Page, anchor: Anchor, mut y: f32, parts: &[Fact
 }
 
 /// Two lines of the editorial notes, the rest behind "MORE".
-pub(super) fn description(ui: &mut Ui, page: Page, id: &str, text: &str) {
+fn description(ui: &mut Ui, page: Page, id: &str, text: &str) {
     if text.is_empty() {
         return;
     }
-    let width = ui.available_width();
-    let color = page.ink.alpha(0.75);
-    let layout = ui.layout_text(text, &TextStyle::new(15.0).wrap(width));
-    let line = ui
-        .layout_text("A", &TextStyle::new(15.0).wrap(width))
-        .size
-        .y;
     let open_id = Id::new(("album-notes", id));
-    let open: bool = ui.ctx.get(open_id);
-    let long = layout.size.y > line * 2.5;
-    if open || !long {
+    if ui.ctx.get(open_id) {
+        let width = ui.available_width();
+        let layout = ui.layout_text(text, &TextStyle::new(15.0).wrap(width));
         let area = ui.allocate_response(vec2(width, layout.size.y), Sense::Click);
-        ui.painter().text(area.rect.min, &layout, color);
-        if open && area.clicked() {
+        ui.painter()
+            .text(area.rect.min, &layout, page.ink.alpha(0.75));
+        if area.clicked() {
             ui.ctx.set(open_id, false);
             ui.ctx.request_relayout();
         }
-    } else {
-        let response = ui.allocate_response(vec2(width, line * 2.0), Sense::Click);
-        ui.ctx.focusable(response.id);
-        ui.ctx
-            .access_label(response.id, tr("Show the whole description"));
-        let more = ui.layout_text(tr("MORE"), &TextStyle::new(13.0).weight(Weight::Bold));
-        let area = response.rect;
-        let first = rect(area.min.x, area.min.y, width, line);
-        let second = rect(
-            area.min.x,
-            area.min.y + line,
-            width - more.size.x - 10.0,
-            line,
-        );
-        let mut painter = ui.painter();
-        let fade = Feather {
-            right: 70.0,
-            ..Feather::default()
-        };
-        for (part, feather) in [(first, Feather::default()), (second, fade)] {
-            let mask = painter.add_mask(part, 0.0, false, feather);
-            painter.with_mask(mask, |p| p.text(area.min, &layout, color));
-        }
-        painter.text(
-            vec2(
-                area.max.x - more.size.x,
-                area.max.y - line * 0.5 - more.size.y * 0.5,
-            ),
-            &more,
-            page.ink,
-        );
-        if response.hovered {
-            ui.ctx.cursor = rust_glass::context::Cursor::Pointer;
-        }
-        ui.focus_ring(response.id, area, Corner::Radius(6.0));
-        if response.clicked() {
-            ui.ctx.set(open_id, true);
-            ui.ctx.request_relayout();
-        }
+    } else if clamped(ui, page, text, 15.0, 2) {
+        ui.ctx.set(open_id, true);
+        ui.ctx.request_relayout();
     }
     ui.space(spacing::MD);
 }
 
-/// Release date, size and rights, under the last song.
-/// `more` follows the count of the songs on its line.
-pub(super) fn album_footer(
-    ui: &mut Ui,
-    page: Page,
-    album: Option<&Album>,
-    tracks: &[am_core::Track],
-    more: &[String],
-) {
-    let mut lines = Vec::new();
-    if let Some(date) = album.and_then(|a| long_date(a.release_date.as_deref()?)) {
-        lines.push(date);
-    }
-    let millis: u64 = tracks.iter().filter_map(|t| t.duration_ms).sum();
-    let mut count = format!("{}, {}", track_count(tracks.len()), length(millis / 60_000));
-    for part in more {
-        count = format!("{count} · {part}");
-    }
-    lines.push(count);
-    if let Some(rights) = album.and_then(|a| a.about.copyright.clone()) {
-        lines.push(rights);
-    }
-    ui.space(spacing::LG);
+/// How tall `text` is in lines of `width`, and one of its lines.
+fn measured(ui: &mut Ui, text: &str, size: f32, width: f32) -> (f32, f32) {
+    let style = TextStyle::new(size).wrap(width);
+    let line = ui.layout_text("A", &style).size.y;
+    (ui.layout_text(text, &style).size.y, line)
+}
+
+/// The first `most` lines of `text`, the last one fading before a "MORE" when
+/// there are others. Returns whether they were asked for.
+fn clamped(ui: &mut Ui, page: Page, text: &str, size: f32, most: usize) -> bool {
     let width = ui.available_width();
-    let layout = ui.layout_text(&lines.join("\n"), &TextStyle::new(13.0).wrap(width));
-    let area = ui.allocate(vec2(width, layout.size.y));
-    ui.painter().text(area.min, &layout, page.soft());
+    let color = page.ink.alpha(0.75);
+    let layout = ui.layout_text(text, &TextStyle::new(size).wrap(width));
+    let (full, line) = measured(ui, text, size, width);
+    let height = line * most as f32;
+    if full < height + line * 0.5 {
+        let area = ui.allocate(vec2(width, full));
+        ui.painter().text(area.min, &layout, color);
+        return false;
+    }
+    let response = ui.allocate_response(vec2(width, height), Sense::Click);
+    ui.ctx.focusable(response.id);
+    ui.ctx
+        .access_label(response.id, tr("Show the whole description"));
+    let bold = TextStyle::new(size - 2.0).weight(Weight::Bold);
+    let more = ui.layout_text(tr("MORE"), &bold);
+    let area = response.rect;
+    let first = rect(area.min.x, area.min.y, width, height - line);
+    let last = rect(
+        area.min.x,
+        area.max.y - line,
+        width - more.size.x - 10.0,
+        line,
+    );
+    let mut painter = ui.painter();
+    let fade = Feather {
+        right: 70.0,
+        ..Feather::default()
+    };
+    for (part, feather) in [(first, Feather::default()), (last, fade)] {
+        let mask = painter.add_mask(part, 0.0, false, feather);
+        painter.with_mask(mask, |p| p.text(area.min, &layout, color));
+    }
+    let at = vec2(
+        area.max.x - more.size.x,
+        area.max.y - (line + more.size.y) * 0.5,
+    );
+    painter.text(at, &more, page.ink);
+    if response.hovered {
+        ui.ctx.cursor = rust_glass::context::Cursor::Pointer;
+    }
+    ui.focus_ring(response.id, area, Corner::Radius(6.0));
+    response.clicked()
 }
 
 #[cfg(test)]

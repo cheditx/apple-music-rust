@@ -55,6 +55,7 @@ impl Home {
             subtitle: track.artist.clone(),
             artwork: track.artwork.clone(),
             motion: None,
+            pick: Default::default(),
         };
         self.played.retain(|(_, other)| !same_album(other, &item));
         self.played.insert(0, (Instant::now(), item));
@@ -1140,6 +1141,7 @@ mod tests {
             subtitle: "Artist".into(),
             artwork: None,
             motion: None,
+            pick: Default::default(),
         }
     }
 

@@ -6,6 +6,7 @@ use rust_glass::input::{Event, SideButton};
 #[ignore = "requires a GPU; presses the side buttons of a simulated mouse"]
 async fn side_buttons_leave_alone_what_is_behind_a_menu_or_a_question() {
     let services = services().await;
+    services.config.lock().ui.player_buttons.effects = true;
     let mut app = preview_app(services.clone());
     let (tx, mut sent) = tokio::sync::mpsc::unbounded_channel();
     app.input = tx;

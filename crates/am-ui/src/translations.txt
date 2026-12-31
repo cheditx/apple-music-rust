@@ -3197,6 +3197,19 @@ pt MAIS
 ko 더 보기
 tr DAHA FAZLA
 
+Upcoming Concerts
+it Concerti in arrivo
+zh-Hans 即将举办的音乐会
+zh-Hant 即將舉辦的演唱會
+ja 今後のコンサート
+es Próximos conciertos
+fr Concerts à venir
+de Bevorstehende Konzerte
+ru Предстоящие концерты
+pt Próximos shows
+ko 예정된 콘서트
+tr Yaklaşan Konserler
+
 Share
 it Condividi
 zh-Hans 共享
@@ -5917,19 +5930,6 @@ ru Показать общую длительность
 pt Mostrar duração total
 ko 전체 재생 시간 보기
 tr Toplam Süreyi Göster
-
-My Playlists
-it Le mie playlist
-zh-Hans 我的歌单
-zh-Hant 我的播放列表
-ja マイプレイリスト
-es Mis playlists
-fr Mes playlists
-de Meine Playlists
-ru Мои плейлисты
-pt Minhas playlists
-ko 나의 플레이리스트
-tr Çalma Listelerim
 
 Created by You
 it Personalizzate
@@ -11591,19 +11591,6 @@ pt Singles e EPs
 ko 싱글 및 EP
 tr Tekliler ve EP'ler
 
-Top Videos
-it Top video
-zh-Hans 热门视频
-zh-Hant 熱門影片
-ja トップビデオ
-es Videos destacados
-fr Top des clips
-de Top-Videos
-ru Популярные видео
-pt Principais vídeos
-ko 인기 비디오
-tr En İyi Videolar
-
 Live Albums
 it Album live
 zh-Hans 现场专辑
@@ -12500,45 +12487,6 @@ ru Насколько сквозь стекло видно то, что под �
 pt Quanto se vê através do vidro.
 ko 유리 너머가 비치는 정도입니다.
 tr Camın arkasının ne kadar göründüğü.
-
-Clear|glass
-it Trasparente
-zh-Hans 通透
-zh-Hant 通透
-ja クリア
-es Transparente
-fr Transparent
-de Klar
-ru Прозрачное
-pt Transparente
-ko 맑게
-tr Şeffaf
-
-Standard
-it Standard
-zh-Hans 标准
-zh-Hant 標準
-ja 標準
-es Estándar
-fr Standard
-de Standard
-ru Стандартное
-pt Padrão
-ko 표준
-tr Standart
-
-Tinted
-it Colorato
-zh-Hans 着色
-zh-Hant 著色
-ja 色付き
-es Teñido
-fr Teinté
-de Getönt
-ru Тонированное
-pt Tingido
-ko 색조
-tr Renkli
 
 Window Buttons
 it Pulsanti della finestra
@@ -14037,6 +13985,214 @@ ru Совместные треки
 pt Colaborações
 ko 협업
 tr İş Birlikleri
+
+Time
+it Durata
+zh-Hans 时长
+zh-Hant 長度
+ja 再生時間
+es Duración
+fr Durée
+de Dauer
+ru Длительность
+pt Duração
+ko 재생 시간
+tr Süre
+
+Sort
+it Ordina
+zh-Hans 排序
+zh-Hant 排序
+ja 並べ替え
+es Ordenar
+fr Trier
+de Sortieren
+ru Сортировка
+pt Ordenar
+ko 정렬
+tr Sırala
+
+Pinned by {0}
+it In evidenza: {0}
+zh-Hans 由{0}置顶
+zh-Hant 由{0}釘選
+ja {0}がピン留め
+es Fijado por {0}
+fr Épinglé par {0}
+de Angepinnt von {0}
+ru Закрепил(а): {0}
+pt Fixado por {0}
+ko {0}에 의해 고정됨
+tr {0} tarafından sabitlendi
+
+Latest Release
+it Ultima uscita
+zh-Hans 最新发行
+zh-Hant 最新發行
+ja 最新リリース
+es Nuevo lanzamiento
+fr Dernière sortie
+de Neuerscheinung
+ru Последний релиз
+pt Último lançamento
+ko 최신 발매
+tr En Son Çıkan
+
+Music Videos
+it Video
+zh-Hans 音乐视频
+zh-Hant 音樂影片
+ja ミュージックビデオ
+es Videoclips
+fr Clips vidéo
+de Musikvideos
+ru Видеоклипы
+pt Videoclipes
+ko 뮤직비디오
+tr Müzik Videoları
+
+Artist Playlists
+it Playlist: artisti
+zh-Hans 艺人歌单
+zh-Hant 藝人歌單
+ja アーティストプレイリスト
+es Playlists
+fr Playlists de l’artiste
+de Künstler-Playlists
+ru Плейлисты
+pt Playlists
+ko 아티스트 플레이리스트
+tr Sanatçı Çalma Listeleri
+
+More To Hear
+it Di più da ascoltare
+zh-Hans 聆听更多内容
+zh-Hant 聆聽更多音樂
+ja さらに聴こう
+es Más para escuchar
+fr Plus à écouter
+de Mehr anhören
+ru Слушать еще
+pt Mais para ouvir
+ko 더 들을 만한 콘텐츠
+tr Dinleyecek Daha Çok Şey
+
+More To See
+it Di più da vedere
+zh-Hans 浏览更多内容
+zh-Hant 觀看更多內容
+ja もっと見る
+es Más para ver
+fr Plus à regarder
+de Mehr ansehen
+ru Смотреть еще
+pt Mais para ver
+ko 더 볼 만한 콘텐츠
+tr İzleyecek Daha Çok Şey
+
+Pins
+it In evidenza
+zh-Hans 置顶内容
+zh-Hant 釘選
+ja ピン留め
+es Fijados
+fr Éléments épinglés
+de Angepinnt
+ru Закрепленные
+pt Itens Fixados
+ko 고정 항목
+tr Sabitlenenler
+
+All Playlists
+it Tutte le playlist
+zh-Hans 所有歌单
+zh-Hant 所有播放列表
+ja すべてのプレイリスト
+es Todas las playlists
+fr Toutes les playlists
+de Alle Playlists
+ru Все плейлисты
+pt Todas as playlists
+ko 모든 플레이리스트
+tr Tüm Çalma Listeleri
+
+Account Name
+it Nome dell’account
+zh-Hans 账户名称
+zh-Hant 帳號名稱
+ja アカウント名
+es Nombre de la cuenta
+fr Nom du compte
+de Accountname
+ru Имя аккаунта
+pt Nome da conta
+ko 계정 이름
+tr Hesap Adı
+
+Next to your photo, at the bottom of the sidebar.
+it Accanto alla tua foto, in fondo alla barra laterale.
+zh-Hans 显示在边栏底部你的照片旁边。
+zh-Hant 顯示在側邊欄底部你的照片旁邊。
+ja サイドバーの下部、写真の横に表示します。
+es Junto a tu foto, al final de la barra lateral.
+fr À côté de votre photo, en bas de la barre latérale.
+de Neben deinem Foto, unten in der Seitenleiste.
+ru Рядом с фото внизу боковой панели.
+pt Ao lado da sua foto, na parte inferior da barra lateral.
+ko 사이드바 하단의 사진 옆에 표시됩니다.
+tr Kenar çubuğunun altında, fotoğrafınızın yanında.
+
+Other Versions
+it Altre versioni
+zh-Hans 其他版本
+zh-Hant 其他版本
+ja その他のバージョン
+es Otras versiones
+fr Autres versions
+de Andere Versionen
+ru Другие версии
+pt Outras versões
+ko 다른 버전
+tr Diğer Sürümler
+
+More By {0}
+it Altri brani di {0}
+zh-Hans 更多{0}的作品
+zh-Hant 更多{0}的作品
+ja {0}のその他の作品
+es Más de {0}
+fr Plus de titres par {0}
+de Mehr von {0}
+ru {0}: еще
+pt Mais de {0}
+ko {0}의 다른 앨범
+tr {0}: Daha Fazlası
+
+Featured On
+it Ascolta in
+zh-Hans 出现在以下内容中
+zh-Hant 收錄於以下內容
+ja おすすめコンテンツ
+es Aparece en
+fr Apparaît dans
+de Im Spotlight
+ru В составе
+pt Com participação em
+ko 연관 콘텐츠
+tr Yer Aldığı Albümler
+
+You Might Also Like
+it Ti potrebbe piacere
+zh-Hans 你可能也喜欢
+zh-Hant 你可能也會喜歡
+ja 他のおすすめ
+es También te puede gustar
+fr Vous aimerez peut-être aussi
+de Das gefällt dir vielleicht auch
+ru Вам может понравиться
+pt Talvez você goste
+ko 좋아할 만한 다른 항목
+tr Bunları da Beğenebilirsiniz
 
 Sync
 it Sincronizzazione

@@ -584,7 +584,7 @@ impl GlassApp {
         }
         self.request_visible_artwork(visible, item.artwork.as_ref());
         let open = match (&item.kind, &item.track) {
-            (Kind::Song, Some(track)) => super::song_click::play(ui, app, &response, track, false),
+            (Kind::Song, Some(track)) => super::song_click::play(ui, app, &response, track, None),
             _ => response.clicked(),
         };
         if open {

@@ -1,11 +1,15 @@
 use std::sync::Arc;
 
 use rust_glass::headless::Headless;
-use rust_glass::input::Event;
+use rust_glass::input::{Event, Key};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::super::preview_tests::{preview_app, services};
+use super::first_check::CHECK_LIMIT;
 use super::*;
+
+mod motion;
+mod theme;
 
 const FRAME: f64 = 1.0 / 60.0;
 
@@ -50,8 +54,12 @@ impl Stage {
                 Message::LoginCodeSubmit => sent.push("code".to_string()),
                 Message::LoginSendSms => sent.push("sms".to_string()),
                 Message::ConnectWeb(_) => sent.push("web".to_string()),
-                Message::SetLanguage(_)
-                | Message::LoginEmailChanged(_)
+                Message::SetLanguage(_) => {
+                    drop(self.app.app.lock().update(message));
+                    // It is one for the whole process: other tests run in English.
+                    crate::lang::set("en-US");
+                }
+                Message::LoginEmailChanged(_)
                 | Message::LoginPasswordChanged(_)
                 | Message::LoginCodeChanged(_)
                 | Message::SetAppearance(_)
@@ -169,10 +177,10 @@ async fn a_language_leads_to_the_sign_in_and_its_code() {
     stage.click("Sombre");
     stage.wait(0.6);
     assert!(stage.app.app.lock().dark);
-    stage.click("Automatique");
+    stage.click("Auto");
     let config = stage.app.app.lock().config();
     assert!(config.ui.follow_system_theme);
-    stage.click("Clair");
+    stage.click("Claire");
     let config = stage.app.app.lock().config();
     assert!(!config.ui.follow_system_theme && !config.ui.dark);
     stage.step(&[Event::Key(Key::Enter)]);
@@ -212,7 +220,10 @@ async fn a_language_leads_to_the_sign_in_and_its_code() {
     stage.wait(0.2);
     stage.save("welcome-code");
     // The code did not arrive: it can be asked by SMS.
-    assert_eq!(stage.click("Aucun code reçu ? Envoyer un SMS"), ["sms"]);
+    assert_eq!(
+        stage.click(LANGUAGES[stage.app.welcome.language].sms_button),
+        ["sms"]
+    );
     assert!(stage.app.welcome.code.is_empty());
     if let Some(pending) = stage.app.app.lock().pending_2fa.as_mut() {
         pending.sms = Some(am_auth::PhoneNumber {
@@ -419,13 +430,13 @@ async fn render_welcome_previews() {
         stage.app.welcome.step = Step::Theme;
         stage.wait(0.8);
         stage.save(&format!("{name}-theme-light"));
-        stage.click("Auto");
+        stage.click("Automatico");
         stage.wait(0.8);
         stage.save(&format!("{name}-theme-auto"));
-        stage.click("Dark");
+        stage.click("Scuro");
         stage.wait(0.8);
         stage.save(&format!("{name}-theme-dark"));
-        stage.click("Light");
+        stage.click("Chiaro");
         stage.step(&[Event::Key(Key::Enter)]);
         stage.wait(0.12);
         stage.save(&format!("{name}-6-turning"));
@@ -446,26 +457,6 @@ async fn render_welcome_previews() {
         stage.save(&format!("{name}-leaving"));
         stage.finish();
     }
-}
-
-#[tokio::test]
-#[ignore = "requires a GPU; writes visual previews under target/ui-previews"]
-async fn render_every_greeting() {
-    let mut stage = Stage::new(900, 600, 1.0).await;
-    for index in 0..GREETINGS.len() {
-        stage.app.welcome.greeting = index;
-        stage.app.welcome.ink = None;
-        stage.app.welcome.greeting_at = None;
-        // Fully written, before it starts to fade.
-        stage.app.welcome.greeting_at = None;
-        while stage.app.welcome.ink.is_none() {
-            stage.step(&[]);
-        }
-        let length = stage.app.welcome.ink.as_ref().map_or(0.0, |ink| ink.length);
-        stage.wait(f64::from((length / 480.0).clamp(1.7, 3.4)) + 0.5);
-        stage.save(&format!("welcome-greeting-{index:02}"));
-    }
-    stage.finish();
 }
 
 /// A finger swipes up from `from` to `to`, as the window reports it, with

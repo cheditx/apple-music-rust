@@ -18,7 +18,7 @@ use crate::{
     artwork_cache_key, App, CoverMessage, Message, Screen, Services, Task, ARTWORK_DETAIL_SIZE,
     ARTWORK_THUMBNAIL_SIZE,
 };
-use rust_glass::Waker;
+use rust_glass::{Picture, Waker};
 #[cfg(test)]
 pub(crate) use welcome::LANGUAGES;
 
@@ -114,6 +114,7 @@ mod glow;
 mod home;
 mod icons;
 mod immersive;
+mod invisible_ink;
 mod lastfm;
 mod library_tools;
 mod local_editor;
@@ -136,11 +137,14 @@ mod requests;
 mod search;
 mod settings;
 mod shell;
+mod shelves;
 mod side_buttons;
+mod sidebar_icons;
 mod smart_playlists;
 mod song_click;
 mod song_order;
 mod sound;
+mod traffic_lights;
 mod tray;
 mod video;
 mod welcome;
@@ -153,10 +157,20 @@ type PendingArtwork = Arc<Mutex<artwork_inbox::Inbox>>;
 struct DecodedArtwork {
     url: String,
     slot: Option<tokio::sync::OwnedSemaphorePermit>,
-    image: image::RgbaImage,
-    backdrop: image::RgbaImage,
+    image: Picture,
+    backdrop: Picture,
     color: Color,
     light: crate::song_tone::BackdropLight,
+    middle: Color,
+}
+
+/// How many rows of `step` points, the first at `top`, come before anything of
+/// `shown`, or all those after it.
+fn rows_away(top: f32, step: f32, shown: Rect) -> usize {
+    if top > shown.max.y {
+        return usize::MAX;
+    }
+    ((shown.min.y - top) / step).max(0.0) as usize
 }
 
 fn decode_artwork(url: String, bytes: &[u8]) -> Option<DecodedArtwork> {
@@ -165,7 +179,13 @@ fn decode_artwork(url: String, bytes: &[u8]) -> Option<DecodedArtwork> {
     // small covers.
     // An upright cover fills the height of the window.
     let tall = decoded.height() * 4 > decoded.width() * 5;
-    let limit = if tall { 1600 } else { ARTWORK_DETAIL_SIZE };
+    // One as wide as the page fills the head of an artist.
+    let wide = decoded.width() * 4 > decoded.height() * 5;
+    let limit = match (tall, wide) {
+        (true, _) => 1600,
+        (_, true) => 2400,
+        _ => ARTWORK_DETAIL_SIZE,
+    };
     let backdrop = lyrics::backdrop(&decoded);
     let image = if decoded.width() > limit || decoded.height() > limit {
         decoded.thumbnail(limit, limit).into_rgba8()
@@ -173,13 +193,19 @@ fn decode_artwork(url: String, bytes: &[u8]) -> Option<DecodedArtwork> {
         decoded.into_rgba8()
     };
     let (color, light) = crate::song_tone::analyse(&backdrop);
+    let middle = artist::middle(&backdrop);
+    let picture = |image: image::RgbaImage| {
+        let (width, height) = image.dimensions();
+        Picture::new(width, height, image.into_raw())
+    };
     Some(DecodedArtwork {
         url,
         slot: None,
-        image,
+        image: picture(image),
         color,
         light,
-        backdrop,
+        middle,
+        backdrop: picture(backdrop),
     })
 }
 
@@ -463,6 +489,11 @@ struct GlassApp {
     /// Recent requests for song artist and album IDs.
     links_requested: requests::Requests,
     playlist_view: crate::playlist_view::PlaylistView,
+    /// What the controls at the top of an album or a playlist take of the strip
+    /// that moves the window, from its left and from its right.
+    page_bar_insets: Option<(f32, f32)>,
+    /// Whether the page of the album on screen is dark, on a Mac.
+    page_dark: Option<bool>,
     library_tools: library_tools::LibraryTools,
     smart_page: Option<Box<smart_playlists::Page>>,
     /// The playlist folders open in the sidebar.
@@ -478,6 +509,8 @@ struct GlassApp {
     drag_rows: Vec<(usize, Rect)>,
     /// The page on screen, and how many are behind it.
     on_screen: Option<(Screen, usize)>,
+    /// When the page before this one was gone back to.
+    returned: Option<f64>,
     /// Where the pages left were scrolled to, for who goes back to them.
     left_at: Vec<(Screen, f32)>,
     /// Playlist waiting for the delete confirmation, if any.
@@ -658,12 +691,11 @@ impl GlassApp {
             if self.covers.contains(&artwork.url) {
                 continue;
             }
-            let (width, height) = artwork.image.dimensions();
+            let (width, height) = artwork.image.size();
             // Four bytes a pixel, and a third more for the smaller versions.
             let bytes = width as usize * height as usize * 16 / 3;
-            let id = ctx.add_image(width, height, artwork.image.into_raw());
-            let (width, height) = artwork.backdrop.dimensions();
-            let soft = ctx.add_image(width, height, artwork.backdrop.into_raw());
+            let id = ctx.add_picture(artwork.image);
+            let soft = ctx.add_picture(artwork.backdrop);
             let previous = self.covers.insert(artwork.url.clone(), id, Some(soft));
             if let Some(previous) = previous {
                 ctx.remove_image(previous.image);
@@ -673,6 +705,7 @@ impl GlassApp {
             }
             self.covers
                 .set_tone(&artwork.url, artwork.color, artwork.light);
+            self.covers.set_middle(&artwork.url, artwork.middle);
             self.covers.set_bytes(&artwork.url, bytes);
         }
     }
@@ -1009,8 +1042,26 @@ impl GlassApp {
         }
         // Rows touch each other: only the hairline separates them.
         let spacing = std::mem::replace(&mut ui.spacing, 0.0);
-        for (index, track) in tracks.iter().take(count).enumerate() {
-            let divider = index + 1 < count;
+        let step = widgets::TRACK_ROW + widgets::TRACK_DIVIDER;
+        let mut next = 0;
+        while next < count {
+            let index = next;
+            let top = ui.next_pos();
+            let away = rows_away(top.y, step, ui.clip.expand(192.0)).min(count - 1 - index);
+            if away > 0 && reveal.is_none() && ui.skip_rows(away, step) {
+                next += away;
+                if reorderable {
+                    let size = vec2(ui.available_width(), widgets::TRACK_ROW);
+                    let row =
+                        |at: usize| Rect::from_min_size(top + vec2(0.0, at as f32 * step), size);
+                    self.drag_rows
+                        .extend((0..away).map(|at| (index + at, row(at))));
+                }
+                continue;
+            }
+            next += 1;
+            let track = &tracks[index];
+            let divider = next < count;
             // A row far from the screen only takes its space. The margin keeps
             // the next rows reachable with the keyboard.
             let row = Rect::from_min_size(
@@ -1050,10 +1101,12 @@ impl GlassApp {
             let audio = self.track_audio(app, track);
             let quick = queue_button::available(button, track);
             let row = widgets::TrackRow {
-                show_play: !quick,
+                quick,
                 show_added,
                 title: &track.title,
                 artist: &track.artist,
+                album: &track.album,
+                favourite: app.favourite_ids.contains(&track.id.0),
                 duration: &duration,
                 info: &track.info,
                 audio,
@@ -1071,10 +1124,10 @@ impl GlassApp {
                 ui.opacity = opacity * 0.3;
             }
             let (mut response, artist_clicked) =
-                widgets::track_row(ui, &row, image, active, app.dark);
+                widgets::track_row(ui, &row, image, active, widgets::on_dark(ui));
             if quick && !carried && (response.rect.intersects(&ui.clip) || ui.ctx.accessibility()) {
-                let at = vec2(response.rect.max.x - 22., response.rect.center().y);
-                let area = Rect::from_center_size(at, vec2(42., 42.));
+                let at = vec2(response.rect.max.x - 62., response.rect.center().y);
+                let area = Rect::from_center_size(at, vec2(36., 36.));
                 self.queue_button(
                     ui,
                     &mut response,
@@ -1119,9 +1172,7 @@ impl GlassApp {
                 }
             }
             // A click that became a drag plays nothing.
-            if self.track_drag.is_none()
-                && song_click::play(ui, app, &response, track, row.show_play && !active)
-            {
+            if self.track_drag.is_none() && song_click::play(ui, app, &response, track, None) {
                 let (tracks, start) = if let Some((order, start)) = smart {
                     (crate::smart_playlists::queue(app, order), start)
                 } else {
@@ -1162,6 +1213,7 @@ impl GlassApp {
         if self.left_at.len() > 32 {
             self.left_at.remove(0);
         }
+        self.returned = (behind < depth).then_some(ui.ctx.time);
         let known = self
             .left_at
             .iter()
@@ -1304,10 +1356,12 @@ impl GlassApp {
         };
         let audio = self.track_audio(app, track);
         let view = widgets::TrackRow {
-            show_play: true,
+            quick: false,
             show_added: false,
             title: &track.title,
             artist: &track.artist,
+            album: &track.album,
+            favourite: false,
             duration: &duration,
             info: &track.info,
             audio,
@@ -1857,7 +1911,6 @@ impl AppTrait for GlassApp {
         ctx.theme.caption_size = typography::META;
         ctx.theme.control_height = 44.0;
         ctx.theme.spacing = spacing::MD;
-        ctx.theme.glass_tint = 0.35;
         // The player bar goes over the covers and the lyrics, dark even in the
         // light appearance: its icons have to stay readable there.
         ctx.theme.adaptive = true;
@@ -1871,7 +1924,6 @@ impl AppTrait for GlassApp {
         self.artwork_requested.get_mut().clear();
         self.card_motion.forget_images();
         self.big_player.motion.forget_image();
-        self.welcome.forget_images();
         self.send(Message::ArtworksEvicted(urls));
     }
 
@@ -1906,7 +1958,7 @@ impl AppTrait for GlassApp {
             }
         }
         theme::set_style(design);
-        ctx.theme.glass_tint = theme::glass_tint(glass);
+        ctx.theme.glass_tint = glass;
         // Opaque surfaces don't change their words with what is behind them.
         ctx.theme.adaptive = !theme::solid();
         self.follow_window_style(ctx, shell::window_style(buttons), corners);
@@ -1930,7 +1982,9 @@ impl AppTrait for GlassApp {
             self.handle_keyboard(ctx);
             return;
         }
-        let app = shared.lock();
+        let mut app = shared.lock();
+        let chosen = app.dark;
+        app.dark |= app.on_artist_page();
         // Read before a text field takes the words.
         let words = !ctx.input.text.is_empty();
         let pasted =
@@ -1961,11 +2015,8 @@ impl AppTrait for GlassApp {
         ctx.theme.regular = theme::button(app.dark);
         ctx.theme.thick = theme::raised(app.dark);
         ctx.theme.clear = theme::control(app.dark);
-        ctx.theme.lens = theme::lens();
-        ctx.theme.blob = theme::moving(Material {
-            tint: Some(colors::GLASS_LENS),
-            ..Material::BLOB
-        });
+        ctx.theme.lens = theme::moving(Material::LENS);
+        ctx.theme.blob = theme::moving(Material::BLOB);
         ctx.clear_color = colors::canvas(app.dark);
 
         if self.draw_welcome(ctx, &app) {
@@ -1974,6 +2025,7 @@ impl AppTrait for GlassApp {
             self.draw_window_buttons(ctx, app.dark);
             let (left, right) = shell::title_insets(self.window_buttons);
             chrome::set_title_bar_insets(left, right);
+            app.dark = chosen;
             return;
         }
 
@@ -1983,31 +2035,45 @@ impl AppTrait for GlassApp {
         } else if matches!(app.screen, Screen::Lyrics) {
             self.draw_lyrics(ctx, &app, metrics);
         } else {
+            let room = height - TITLE_BAR;
+            let page = rect(metrics.content_x, TITLE_BAR, metrics.content_width, room);
+            // As wide as the window: the shelves run out of both its edges.
             region(
                 ctx,
                 "page-content",
-                rect(
-                    metrics.content_x,
-                    TITLE_BAR,
-                    metrics.content_width,
-                    height - TITLE_BAR,
-                ),
+                rect(0.0, TITLE_BAR, ctx.screen.width(), room),
                 |ui| {
                     // While a row is carried to an edge, the page scrolls by
                     // itself: it moves the page this frame is drawn with.
                     self.scroll_for_drag(ui, &app, height, metrics);
                     self.start_page(ui, &app);
+                    // A page opens at once and is gone back to in a short fade.
+                    if let Some(at) = self.returned.filter(|_| !ui.ctx.theme.reduce_motion) {
+                        let there = ((ui.ctx.time - at) / 0.23).min(1.0) as f32;
+                        ui.opacity *= there;
+                        if there < 1.0 {
+                            ui.ctx.request_repaint();
+                        }
+                    }
                     locate::queue_top(ui, &app);
                     if app.screen == Screen::Settings {
-                        self.settings_page(ui, &app, metrics.bottom_inset);
+                        ui.in_rect("settings", page, |ui| {
+                            self.settings_page(ui, &app, metrics.bottom_inset);
+                        });
                         return;
                     }
                     search::back_to_top(ui, &app);
-                    let content_width = ui.available_width().min(1280.0);
+                    let shelves = matches!(
+                        app.screen,
+                        Screen::Home | Screen::Browse | Screen::Radio | Screen::Artist(_)
+                    );
+                    let most = if shelves { f32::MAX } else { 1280.0 };
+                    let mac = album::square_layout(&app, metrics);
+                    let most = if mac { page.width() - 13.0 } else { most };
+                    let side = ((page.width() - most) * 0.5).max(0.0);
                     ScrollArea::new()
                         .id("apple-music-page")
-                        .content_width(content_width)
-                        .insets(spacing::SM, metrics.bottom_inset)
+                        .insets(album::ABOVE - TITLE_BAR, metrics.bottom_inset)
                         // These covers run behind the title bar.
                         .fade(
                             if matches!(
@@ -2018,9 +2084,17 @@ impl AppTrait for GlassApp {
                             } else {
                                 0.0
                             },
-                            24.0,
+                            // On a Mac the page ends with the window.
+                            if metrics.sidebar { 0.0 } else { 24.0 },
                         )
-                        .show(ui, |ui| self.draw_page(ui, &app, metrics));
+                        .show(ui, |ui| {
+                            let mut column = page.shrink2(vec2(side, 0.0));
+                            column.min.y = ui.next_pos().y;
+                            column.max.y = column.min.y + 1.0e5;
+                            let draw = |ui: &mut Ui| self.draw_page(ui, &app, metrics);
+                            let (_, used) = ui.in_rect_sized("page", column, draw);
+                            ui.allocate(vec2(ui.available_width(), used.y));
+                        });
                 },
             );
         }
@@ -2046,11 +2120,13 @@ impl AppTrait for GlassApp {
         self.draw_window_buttons(ctx, app.dark || lyrics);
         let (left, right) = shell::title_insets(self.window_buttons);
         let left = left.max(phone::back_inset(&app, metrics, self.window_buttons));
-        chrome::set_title_bar_insets(left, right);
+        let bar = self.page_bar_insets.take().unwrap_or_default();
+        chrome::set_title_bar_insets(left.max(bar.0), right.max(bar.1));
         // A carried row keeps the hand closed wherever the pointer goes.
         if self.track_drag.is_some() {
             ctx.cursor = rust_glass::context::Cursor::Grab;
         }
+        app.dark = chosen;
         drop(app);
         let confirming_playlist_delete = self.draw_confirmation(ctx)
             | self.draw_playlist_deletion_confirmation(ctx)
@@ -2196,6 +2272,8 @@ pub fn run(services: Arc<Services>, link: Option<String>) -> Result<(), String> 
             lastfm_form: None,
             links_requested: Default::default(),
             playlist_view: Default::default(),
+            page_bar_insets: None,
+            page_dark: None,
             library_tools: Default::default(),
             smart_page: None,
             open_folders: Default::default(),
@@ -2205,6 +2283,7 @@ pub fn run(services: Arc<Services>, link: Option<String>) -> Result<(), String> 
             track_drag: None,
             drag_rows: Vec::new(),
             on_screen: None,
+            returned: None,
             left_at: Vec::new(),
             playlist_deletion: None,
             folder_question: None,
@@ -2235,14 +2314,20 @@ pub fn run(services: Arc<Services>, link: Option<String>) -> Result<(), String> 
 
 #[cfg(test)]
 pub(crate) mod preview_tests {
+    mod album_pages;
     mod artists;
     mod artwork_contrast;
+    mod glass_levels;
+    mod home;
+    mod home_parts;
     mod narrow_player;
+    mod player_bar;
     mod preferences;
     mod selected_label;
     mod side_buttons;
     mod smart_playlist_pages;
     mod square_covers;
+    mod window_buttons;
     use super::*;
     use rust_glass::headless::Headless;
 
@@ -2361,7 +2446,7 @@ pub(crate) mod preview_tests {
             .write_to(&mut png, image::ImageFormat::Png)
             .expect("png");
         let cover = decode_artwork("small".into(), png.get_ref()).expect("decoded");
-        assert_eq!(cover.image.dimensions(), (256, 256));
+        assert_eq!(cover.image.size(), (256, 256));
         assert!(decode_artwork("broken".into(), b"not an image").is_none());
     }
 
@@ -2561,6 +2646,8 @@ pub(crate) mod preview_tests {
             lastfm_form: None,
             links_requested: Default::default(),
             playlist_view: Default::default(),
+            page_bar_insets: None,
+            page_dark: None,
             library_tools: Default::default(),
             smart_page: None,
             open_folders: Default::default(),
@@ -2570,6 +2657,7 @@ pub(crate) mod preview_tests {
             track_drag: None,
             drag_rows: Vec::new(),
             on_screen: None,
+            returned: None,
             left_at: Vec::new(),
             playlist_deletion: None,
             folder_question: None,
@@ -2671,6 +2759,7 @@ pub(crate) mod preview_tests {
                     subtitle: "Studio Aurora, Mira Lane and more".into(),
                     artwork: Some(artwork()),
                     motion: None,
+                    pick: Default::default(),
                 })
                 .collect(),
             tracks: Vec::new(),
@@ -2829,8 +2918,8 @@ pub(crate) mod preview_tests {
         // The end of "Recently Added", over the fading picture.
         let words = |pixels: &[u8]| {
             let mut bright = 0;
-            for y in 242..258 {
-                for x in 130..172 {
+            for y in 222..238 {
+                for x in 110..152 {
                     let at = (y * 1280 + x) * 4;
                     bright += usize::from(pixels[at + 1] > 150);
                 }
@@ -2840,11 +2929,12 @@ pub(crate) mod preview_tests {
         for pixels in &shots {
             // No edge where the sidebar ends.
             let red = |x: usize| pixels[(660 * 1280 + x) * 4];
+            let inside = theme::SIDEBAR_WIDTH as usize - 8;
             assert!(
-                red(232).abs_diff(red(248)) < 30,
+                red(inside).abs_diff(red(inside + 16)) < 30,
                 "{} {}",
-                red(232),
-                red(248)
+                red(inside),
+                red(inside + 16)
             );
         }
         let (at_once, after) = (words(&shots[0]), words(&shots[1]));
@@ -2935,7 +3025,7 @@ pub(crate) mod preview_tests {
         for _ in 0..120 {
             headless.step(&mut app, 1.0 / 60.0, &[]);
         }
-        let at = (300 * 1194 + 249) * 4;
+        let at = (300 * 1194 + theme::SIDEBAR_WIDTH as usize + 9) * 4;
         let pixel = headless.pixels()[at..at + 3].to_vec();
         assert!(
             pixel[0] > 150 && pixel[1] < 80,
@@ -2948,6 +3038,8 @@ pub(crate) mod preview_tests {
     async fn a_favourite_has_a_red_heart_that_says_what_it_does() {
         use rust_glass::input::Event;
         let services = services().await;
+        // The bar at the bottom has it only when asked.
+        services.config.lock().ui.player_buttons.favourite = true;
         for (screen, dark, name) in [
             (Screen::Home, true, "player"),
             (Screen::Home, false, "player-light"),
@@ -3128,7 +3220,9 @@ pub(crate) mod preview_tests {
         let client = am_applemusic::AppleClient::new(Default::default()).expect("client");
         *services.apple.write() = Some(Arc::new(client));
         {
-            let audio = &mut services.config.lock().audio;
+            let config = &mut services.config.lock();
+            config.ui.player_buttons.effects = true;
+            let audio = &mut config.audio;
             audio.effect = Effect::new(0.8, 0.62);
             audio.effects = vec![SavedEffect {
                 name: "Night Drive".into(),
@@ -3385,6 +3479,7 @@ pub(crate) mod preview_tests {
             title: title.into(),
             subtitle: "1982".into(),
             artwork: Some(artwork()),
+            explicit: false,
             link,
         };
         let album = |index: u32| card("Chromatic Studies", CardLink::Album(index.to_string()));
@@ -3398,6 +3493,7 @@ pub(crate) mod preview_tests {
             origin: Some("Turin, Italy".into()),
             genre: Some("Electronic".into()),
             featured: Some(Featured {
+                heading: Heading::Latest,
                 card: card("Songs From The Motion Picture", CardLink::Album("1".into())),
                 date: "2026-04-24".into(),
                 tracks: Some(13),
@@ -3433,7 +3529,7 @@ pub(crate) mod preview_tests {
         let mut headless = Headless::new(1207, 787, 1.0).expect("GPU headless renderer");
         app.setup(&mut headless.ctx);
         app.covers = Default::default();
-        let at = vec2(1163.0, 70.0);
+        let at = vec2(1181.0, 26.0);
         headless.step(&mut app, 1.0 / 60.0, &[Event::PointerMoved(at)]);
         headless.step(&mut app, 1.0 / 60.0, &[Event::PointerDown]);
         headless.step(&mut app, 1.0 / 60.0, &[Event::PointerUp]);
@@ -3448,7 +3544,7 @@ pub(crate) mod preview_tests {
         app.app.lock().artists.info = None;
         let mut headless = Headless::new(1207, 1100, 1.0).expect("GPU headless renderer");
         app.setup(&mut headless.ctx);
-        let plus = vec2(1145.0, 659.0);
+        let plus = vec2(432.0, 559.0);
         headless.step(&mut app, 1.0 / 60.0, &[Event::PointerMoved(plus)]);
         headless.step(&mut app, 1.0 / 60.0, &[Event::PointerDown]);
         headless.step(&mut app, 1.0 / 60.0, &[Event::PointerUp]);
@@ -3535,9 +3631,11 @@ pub(crate) mod preview_tests {
                 subtitle: "Various Artists".into(),
                 artwork: Some(artwork()),
                 motion: None,
+                pick: Default::default(),
             };
-            let videos = (0..5).map(video).collect();
-            state.video.album = Some(("album-preview".into(), videos));
+            let shelf = am_applemusic::video::AlbumShelf::Videos;
+            let videos = crate::album_page::section(shelf, "", (0..5).map(video).collect());
+            state.album_page.shelves = Some(("album-preview".into(), vec![(shelf, videos)]));
             state.mixing = Some(std::time::Duration::ZERO);
             state.expect_mix(150.0);
         }
@@ -3639,9 +3737,8 @@ pub(crate) mod preview_tests {
                 .insert("preview://cover/800/800".into(), cover, Some(soft));
             app.covers.set_color("preview://cover/800/800", color);
             let metrics = Metrics::new(1280.0, 800.0);
-            let side = metrics.player_height - 28.0;
             let over_cover = vec2(
-                metrics.player_x + 214.0 + side * 0.5,
+                metrics.player_x + 201.0,
                 metrics.player_y + metrics.player_height * 0.5,
             );
             let theme = if dark { "dark" } else { "light" };
@@ -4088,8 +4185,7 @@ pub(crate) mod preview_tests {
                 let Some(decoded) = decode_artwork(url.clone(), &bytes) else {
                     continue;
                 };
-                let (w, h) = decoded.image.dimensions();
-                let id = headless.ctx.add_image(w, h, decoded.image.into_raw());
+                let id = headless.ctx.add_picture(decoded.image);
                 let _ = app.covers.insert(url, id, None);
             }
             app.app.lock().home.sections = sections.clone();
@@ -4215,6 +4311,8 @@ pub(crate) mod preview_tests {
             lastfm_form: None,
             links_requested: Default::default(),
             playlist_view: Default::default(),
+            page_bar_insets: None,
+            page_dark: None,
             library_tools: Default::default(),
             smart_page: None,
             open_folders: Default::default(),
@@ -4224,6 +4322,7 @@ pub(crate) mod preview_tests {
             track_drag: None,
             drag_rows: Vec::new(),
             on_screen: None,
+            returned: None,
             left_at: Vec::new(),
             playlist_deletion: None,
             folder_question: None,
@@ -4246,13 +4345,17 @@ pub(crate) mod preview_tests {
         assert_eq!(rows.len(), 30, "the rows of the playlist are measured");
 
         // Another key is chosen; the one in use turns the order around.
-        for (at, sort) in [
-            (vec2(1261.0, 680.0), "title:asc"),
-            (vec2(1155.0, 680.0), "added:desc"),
-        ] {
-            headless.step(&mut app, 1.0 / 60.0, &[Event::PointerMoved(at)]);
-            headless.step(&mut app, 1.0 / 60.0, &[Event::PointerDown]);
-            headless.step(&mut app, 1.0 / 60.0, &[Event::PointerUp]);
+        headless.ctx.set_accessibility(true);
+        for (key, sort) in [(tr("Title"), "title:asc"), (tr("Added"), "added:desc")] {
+            for label in [tr("Sort"), key] {
+                headless.settle(&mut app, 0.5);
+                let nodes = headless.ctx.access_nodes();
+                let node = nodes.iter().rev().find(|node| node.label == label);
+                let at = node.expect(label).rect.center();
+                headless.step(&mut app, 1.0 / 60.0, &[Event::PointerMoved(at)]);
+                headless.step(&mut app, 1.0 / 60.0, &[Event::PointerDown]);
+                headless.step(&mut app, 1.0 / 60.0, &[Event::PointerUp]);
+            }
             let chosen =
                 std::iter::from_fn(|| messages.try_recv().ok()).find_map(|message| match message {
                     Message::SetPlaylistSort(_, chosen) => Some(chosen.encode()),
@@ -4261,6 +4364,7 @@ pub(crate) mod preview_tests {
             assert_eq!(chosen.as_deref(), Some(sort));
         }
 
+        headless.settle(&mut app, 0.5);
         // The third row is pressed and carried onto the sixth one.
         let picked = rows[2].1.center();
         headless.step(&mut app, 1.0 / 60.0, &[Event::PointerMoved(picked)]);
@@ -4308,6 +4412,13 @@ pub(crate) mod preview_tests {
         let items = db.playlist_items(playlist_row).await.expect("items");
         assert_eq!(items[5].1, "preview-2");
 
+        // The rows out of sight, taken together, are measured all the same.
+        headless.settle(&mut app, 0.5);
+        let one_by_one = app.drag_rows.clone();
+        headless.ctx.set_accessibility(false);
+        headless.settle(&mut app, 0.5);
+        assert_eq!(app.drag_rows, one_by_one);
+
         // The same row again, held on the bottom edge: the page scrolls by
         // itself, faster and faster.
         headless.step(
@@ -4334,7 +4445,22 @@ pub(crate) mod preview_tests {
             "the page scrolled by itself: {before} -> {after}"
         );
         save_preview(&headless, 1440, 1300, "desktop-playlist-drag-scroll");
+
+        // It can be let go once its own row is far out of sight.
+        for _ in 0..240 {
+            headless.step(&mut app, 1.0 / 60.0, &[]);
+        }
+        let own = app.drag_rows[2].1;
+        assert!(own.max.y < -192.0, "still near: {own:?}");
+        while messages.try_recv().is_ok() {}
+        let place = app.drag_rows[20].1.center();
+        headless.step(&mut app, 1.0 / 60.0, &[Event::PointerMoved(place)]);
         headless.step(&mut app, 1.0 / 60.0, &[Event::PointerUp]);
+        let moved = std::iter::from_fn(|| messages.try_recv().ok()).any(|message| {
+            use crate::playlist_edit::PlaylistEdit::Reorder;
+            matches!(message, Message::PlaylistEdit(Reorder { from: 2, to, .. }) if to > 10)
+        });
+        assert!(moved, "the row that was let go has not moved");
         services.engine.shutdown();
     }
 
@@ -4729,9 +4855,9 @@ pub(crate) mod preview_tests {
                         + if metrics.player_width < 616.0 {
                             90.0
                         } else {
-                            metrics.player_width * 0.5
+                            250.0
                         },
-                    metrics.player_y + 21.0,
+                    metrics.player_y + 18.0,
                 );
                 host.step(&mut app, 1.0 / 60.0, &[Event::PointerMoved(title)]);
                 host.step(&mut app, 1.0 / 60.0, &[Event::SecondaryDown]);

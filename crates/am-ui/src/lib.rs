@@ -13,6 +13,7 @@
 //! mini player float above it. Wide windows use a glass sidebar; compact windows
 //! use the native liquid tab bar and keep the mini player above it.
 
+mod album_page;
 mod app_icon;
 mod apple_fonts;
 mod artist;
@@ -68,6 +69,7 @@ mod system_theme;
 mod task;
 mod taskbar;
 mod theme;
+mod top_albums;
 mod track_drag;
 mod track_edits;
 mod track_menu;
@@ -590,12 +592,8 @@ pub enum Message {
         name: String,
         result: Result<Box<am_applemusic::artist::ArtistPage>, String>,
     },
-    /// First card shown of one row of an artist page.
-    ArtistRow {
-        artist: String,
-        row: usize,
-        first: usize,
-    },
+    /// Shows the whole of a row of the page of an artist, or its start again.
+    UnfoldArtistRow(String, usize),
     /// Shows or hides what the "i" of an artist page tells.
     ArtistInfo(String),
     /// The star of an artist page.
@@ -615,6 +613,7 @@ pub enum Message {
         result: Result<String, String>,
     },
     Video(video::VideoMsg),
+    AlbumPage(album_page::AlbumPageMsg),
     Sound(song_sound::SoundMsg),
     OpenArtistPage {
         id: String,
@@ -857,7 +856,7 @@ pub enum Message {
         buttons: am_config::PlayerButtons,
     },
     SetDesign(am_config::DesignStyle),
-    SetGlassClarity(am_config::GlassClarity),
+    SetGlassLevel(f32),
     SetWindowButtons(am_config::WindowButtons),
     SetMouseButtons(am_config::MouseButtons),
     SetWheelSpeed(am_config::WheelSpeed),
@@ -918,6 +917,7 @@ pub enum Message {
     PlaylistEdit(playlist_edit::PlaylistEdit),
     PlaylistFolder(playlist_folders::FolderMessage),
     ArtistPictures(artist_pictures::ArtistPicturesMessage),
+    TopAlbums(top_albums::TopAlbumsMessage),
     ArtistCredits(library_artists::CreditsMessage),
 }
 
@@ -1257,6 +1257,7 @@ pub struct App {
     downloads_matched: bool,
     download_groups_asked: bool,
     video: video::VideoState,
+    album_page: album_page::AlbumPage,
     /// The song the link of the open album was about.
     linked_song: Option<String>,
     upcoming_song: Option<transition::Upcoming>,
@@ -1352,6 +1353,7 @@ pub struct App {
     /// What is known to be in the library of the account.
     library_items: library_items::LibraryItems,
     artist_pictures: artist_pictures::ArtistPictures,
+    top_albums: top_albums::TopAlbums,
     credits: library_artists::Credits,
     /// Catalog ids behind the names of the current track.
     track_links: HashMap<String, am_applemusic::client::SongLinks>,
@@ -1610,6 +1612,7 @@ impl App {
             mix: None,
             heard: Default::default(),
             video: Default::default(),
+            album_page: Default::default(),
             sound: Default::default(),
             linked_song: None,
             upcoming_song: None,
@@ -1664,6 +1667,7 @@ impl App {
             detail_album: None,
             library_items: Default::default(),
             artist_pictures: Default::default(),
+            top_albums: Default::default(),
             credits: Default::default(),
             track_links: HashMap::new(),
             profile: None,
@@ -2708,6 +2712,7 @@ impl App {
             Message::PlaylistEdit(message) => return self.update_playlist_edit(message),
             Message::PlaylistFolder(message) => return self.update_playlist_folders(message),
             Message::ArtistPictures(message) => return self.update_artist_pictures(message),
+            Message::TopAlbums(message) => return self.update_top_albums(message),
             Message::ArtistCredits(message) => return self.update_artist_credits(message),
             Message::TrackMenu(message) => return self.update_track_menu(message),
             Message::Collection(message) => return self.update_collection_menu(message),
@@ -2765,6 +2770,7 @@ impl App {
                 Err(error) => self.error = Some(error),
             },
             Message::Video(message) => return self.update_video(message),
+            Message::AlbumPage(message) => self.update_album_page(message),
             Message::Sound(message) => return self.update_sound(message),
             Message::HomePage { index, first } => {
                 self.home.pages.insert(index, first);
@@ -3250,9 +3256,7 @@ impl App {
                 self.artist_loaded(name.clone(), result);
                 return self.look_up_release(&name);
             }
-            Message::ArtistRow { artist, row, first } => {
-                self.artists.first.insert((artist, row), first);
-            }
+            Message::UnfoldArtistRow(artist, row) => self.artists.unfold(artist, row),
             Message::ArtistInfo(name) => {
                 let open = self.artists.info.as_ref() != Some(&name);
                 self.artists.info = open.then_some(name);
@@ -3276,7 +3280,7 @@ impl App {
                 let result_id = id.clone();
                 return Task::batch([
                     self.navigate(Screen::Album(id.clone())),
-                    self.load_album_videos(&id),
+                    self.load_album_shelves(&id),
                     self.look_up_library("albums", id.clone()),
                     Task::perform(
                         async move {
@@ -3337,7 +3341,7 @@ impl App {
                         self.detail_artwork = album.artwork.clone();
                         let task = self.load_artwork(album.artwork.as_ref());
                         self.detail_album = Some(album);
-                        return task;
+                        return Task::batch([task, self.load_whole_album()]);
                     }
                     Err(e) => {
                         self.detail_loading = false;
@@ -3858,7 +3862,7 @@ impl App {
                 }
             }
             Message::SetDesign(design) => self.services.config.lock().ui.design = design,
-            Message::SetGlassClarity(glass) => self.services.config.lock().ui.glass = glass,
+            Message::SetGlassLevel(glass) => self.services.config.lock().ui.glass = glass,
             Message::SetWindowButtons(buttons) => {
                 self.services.config.lock().ui.window_buttons = buttons;
             }

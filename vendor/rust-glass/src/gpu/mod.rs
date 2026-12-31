@@ -18,11 +18,14 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use bytemuck::{Pod, Zeroable};
 
-use crate::paint::{Cmd, DrawData, GShapeInst, GlassInst, ImageId, MaskInst, ShapeInst};
+use crate::paint::{Cmd, DrawData, GShapeInst, GlassInst, IMAGE, ImageId, MaskInst, ShapeInst};
+use crate::picture::Picture;
 use crate::text::{ATLAS_SIZE, SPRITE_ATLAS_SIZE, TextEngine};
 
 const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
-const MIPS: u32 = 6;
+const MIPS: u32 = 8;
+/// The last level of all but the widest blur, which alone reads further.
+const USUAL_LEVEL: f32 = 5.0;
 const PAD: u32 = 32;
 /// Adaptive glass measured per frame before the buffers for it grow.
 const FIRST_PROBES: u64 = 512;
@@ -52,6 +55,8 @@ const HALF_MIN: f32 = 64.0;
 const KEEP_LEVEL: u32 = 600;
 /// Drawn in place of an image that was removed or never had pixels: nothing.
 const NO_IMAGE: ImageId = ImageId(u32::MAX - 1);
+
+type Images = HashMap<u32, (wgpu::Texture, wgpu::BindGroup)>;
 /// Shape kind of the inside of glass drawn at half resolution.
 const HALF_SHAPE: u32 = 6;
 
@@ -612,6 +617,9 @@ fn glass_reach(g: &GlassInst, b: &Px, probe: bool, ppp: f32) -> (u32, f32) {
     // rainbow of dispersion.
     let bend = (g.outer_amount + g.inner_amount + 1.6 * g.pinch) * (1.0 + g.dispersion.abs());
     let mut r = g.blur;
+    if g.frost > 0.0 {
+        r = r.max(g.frost_blur * 1.6);
+    }
     if bend > 0.0 {
         // Where the lens bends steeply the shader blurs by up to 6 pixels
         // more, so the rim of clear glass does not alias.
@@ -626,7 +634,9 @@ fn glass_reach(g: &GlassInst, b: &Px, probe: bool, ppp: f32) -> (u32, f32) {
     if g.dark_edge > 0.0 {
         r = r.max((half * 0.85).max(6.0 * ppp));
     }
-    let mut lod = (1.0 + r * 0.75).log2().ceil();
+    let level = |r: f32| (1.0 + r * 0.75).log2().ceil();
+    let wide = if g.frost > 0.0 { g.blur.max(g.frost_blur) } else { g.blur };
+    let mut lod = level(r).min(USUAL_LEVEL).max(level(wide));
     if probe {
         lod = lod.max(((b.x1 - b.x0).max(b.y1 - b.y0) / 8.0).log2().ceil().min(4.0));
     }
@@ -840,14 +850,13 @@ impl Damage {
 
     /// Returns what to draw again, which is empty when nothing changed. The
     /// first frame, and any after [`Self::valid`] was cleared, is drawn in full.
-    fn find(&mut self, data: &DrawData, plan: &Plan, screen: Px) -> Areas {
+    fn find(&mut self, data: &DrawData, plan: &Plan, images: &Images, screen: Px) -> Areas {
         let (w, h) = ((screen.x1 / DAMAGE_TILE).ceil() as usize, (screen.y1 / DAMAGE_TILE).ceil() as usize);
         if (w, h) != (self.w, self.h) {
             (self.w, self.h) = (w, h);
             self.valid = false;
         }
         let mut gh = hash_bytes(0, bytemuck::cast_slice(&data.clear));
-        gh = hash_bytes(gh, bytemuck::cast_slice(&data.light));
         gh = hash_bytes(gh, bytemuck::bytes_of(&data.ppp));
         if gh != self.globals {
             self.globals = gh;
@@ -862,6 +871,8 @@ impl Damage {
         }
         let mask =
             |masks: &[u64], i: u32| if i == 0 { 0 } else { masks.get(i as usize - 1).copied().unwrap_or(1) };
+        // Only glass shows the light.
+        let light = hash_bytes(0, bytemuck::cast_slice(&data.light));
         self.inputs.clear();
         let mut dirty = std::mem::take(&mut self.dirty);
         let mut looks = std::mem::take(&mut self.looks);
@@ -876,7 +887,7 @@ impl Damage {
             for u in &pass.glass {
                 let g = &data.glasses[u.index as usize];
                 let shapes = &data.gshapes[g.shape_start as usize..(g.shape_start + g.shape_count) as usize];
-                let look = hash_bytes(mask(&self.masks, g.mask), bytemuck::bytes_of(g));
+                let look = hash_bytes(mask(&self.masks, g.mask) ^ light, bytemuck::bytes_of(g));
                 let look = hash_bytes(look, bytemuck::cast_slice(shapes));
                 let key = (look, self.read(&u.reads), level as u32);
                 let i = self.inputs.len();
@@ -897,13 +908,14 @@ impl Damage {
             for item in &pass.items {
                 match *item {
                     Item::Shapes { start, end, image } => {
+                        // Shapes without a picture share the call of one that has it.
+                        let image = if images.contains_key(&image.0) { image.0 as u64 } else { 0 };
                         for s in &plan.shapes[start as usize..end as usize] {
                             let r = shape_extent(s).intersect(&Px::new(s.clip)).intersect(&screen);
                             if !r.empty() {
-                                let item = hash_bytes(
-                                    mask(&self.masks, s.mask) ^ image.0 as u64,
-                                    bytemuck::bytes_of(s),
-                                );
+                                let image = if s.kind == IMAGE { image } else { 0 };
+                                let item =
+                                    hash_bytes(mask(&self.masks, s.mask) ^ image, bytemuck::bytes_of(s));
                                 self.mark(&r, item);
                             }
                         }
@@ -1191,7 +1203,7 @@ pub struct Renderer {
     sprites: wgpu::Texture,
     atlas_layout: wgpu::BindGroupLayout,
     atlas_group: wgpu::BindGroup,
-    images: HashMap<u32, (wgpu::Texture, wgpu::BindGroup)>,
+    images: Images,
     targets: Option<Targets>,
     probes: wgpu::Buffer,
     stats: wgpu::Buffer,
@@ -1512,8 +1524,8 @@ impl Renderer {
             auto: AutoQuality::default(),
             frame_stats: FrameStats::default(),
         };
-        r.add_image(ImageId(0), 1, 1, &[255; 4]);
-        r.add_image(NO_IMAGE, 1, 1, &[0; 4]);
+        r.add_image(ImageId(0), &Picture::new(1, 1, vec![255; 4]));
+        r.add_image(NO_IMAGE, &Picture::new(1, 1, vec![0; 4]));
         r
     }
 
@@ -1559,37 +1571,26 @@ impl Renderer {
         device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout, entries: &entries })
     }
 
-    /// Uploads an RGBA8 image (not premultiplied) as `id`. One larger than
-    /// the GPU takes is stored at a smaller size.
-    pub fn add_image(&mut self, id: ImageId, w: u32, h: u32, rgba: &[u8]) {
+    /// Uploads a picture (not premultiplied) as `id`. One larger than the GPU
+    /// takes is stored at a smaller size.
+    pub fn add_image(&mut self, id: ImageId, picture: &Picture) {
         let max = self.device.limits().max_texture_dimension_2d;
-        let mut smaller = None;
-        let (mut w, mut h) = (w, h);
-        while w > max || h > max {
-            let next = halve(smaller.as_deref().unwrap_or(rgba), w, h);
-            (w, h, smaller) = (next.0, next.1, Some(next.2));
-        }
-        let rgba = smaller.as_deref().unwrap_or(rgba);
-        let levels = 32 - w.max(h).max(1).leading_zeros();
+        let fits = |level: &&(u32, u32, Vec<u8>)| level.0 <= max && level.1 <= max;
+        let first = picture.levels.iter().take_while(|level| !fits(level)).count();
+        let levels = &picture.levels[first..];
+        let Some(&(w, h, _)) = levels.first() else { return };
         let t = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("image"),
             size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-            mip_level_count: levels,
+            mip_level_count: levels.len() as u32,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        self.write_texture(&t, 0, 0, 0, w, h, 4, rgba);
-        // Smaller versions, so scaled down images stay smooth.
-        let (mut lw, mut lh) = (w, h);
-        let mut level: Vec<u8> = Vec::new();
-        for m in 1..levels {
-            let src: &[u8] = if m == 1 { rgba } else { &level };
-            let (nw, nh, next) = halve(src, lw, lh);
-            self.write_texture(&t, m, 0, 0, nw, nh, 4, &next);
-            (lw, lh, level) = (nw, nh, next);
+        for (m, (w, h, rgba)) in levels.iter().enumerate() {
+            self.write_texture(&t, m as u32, 0, 0, *w, *h, 4, rgba);
         }
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("image"),
@@ -1599,8 +1600,10 @@ impl Renderer {
                 resource: wgpu::BindingResource::TextureView(&t.create_view(&Default::default())),
             }],
         });
-        self.images.insert(id.0, (t, group));
-        self.damage.valid = false;
+        // A new image shows up where it is drawn, by its id.
+        if self.images.insert(id.0, (t, group)).is_some() {
+            self.damage.valid = false;
+        }
     }
 
     /// Sends what was uploaded when no frame is drawn. Until then the GPU
@@ -1611,8 +1614,8 @@ impl Renderer {
     }
 
     pub fn remove_image(&mut self, id: ImageId) {
-        if id.0 != 0 && self.images.remove(&id.0).is_some() {
-            self.damage.valid = false;
+        if id.0 != 0 {
+            self.images.remove(&id.0);
         }
     }
 
@@ -1697,7 +1700,9 @@ impl Renderer {
         if self.targets.as_ref().is_some_and(|t| t.size == (w, h)) {
             return;
         }
-        let tex = (w.next_multiple_of(PAD), h.next_multiple_of(PAD));
+        // Whole texels down to the last level, so that all levels line up.
+        let whole = 1 << (MIPS - 1);
+        let tex = (w.next_multiple_of(whole), h.next_multiple_of(whole));
         let scene = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("scene"),
             size: wgpu::Extent3d { width: tex.0, height: tex.1, depth_or_array_layers: 1 },
@@ -2109,7 +2114,7 @@ impl Renderer {
         if self.full_redraw {
             self.damage.valid = false;
         }
-        let areas = self.damage.find(data, &plan, screen);
+        let areas = self.damage.find(data, &plan, &self.images, screen);
         // Around all areas. Everything drawn is cut to each area in turn.
         let area = areas.bounds();
         let dirty = std::mem::take(&mut self.damage.dirty);
@@ -2558,23 +2563,6 @@ impl Renderer {
     }
 }
 
-/// Box filtered half size image.
-fn halve(src: &[u8], w: u32, h: u32) -> (u32, u32, Vec<u8>) {
-    let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-    let mut out = Vec::with_capacity(nw as usize * nh as usize * 4);
-    for y in 0..nh {
-        for x in 0..nw {
-            let (x0, y0) = ((x * 2).min(w - 1), (y * 2).min(h - 1));
-            let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(h - 1));
-            for c in 0..4 {
-                let at = |x: u32, y: u32| src[(y as usize * w as usize + x as usize) * 4 + c] as u32;
-                out.push(((at(x0, y0) + at(x1, y0) + at(x0, y1) + at(x1, y1) + 2) / 4) as u8);
-            }
-        }
-    }
-    (nw, nh, out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2624,22 +2612,16 @@ mod tests {
         let held = || gpu.device.generate_allocator_report().map(|r| r.total_allocated_bytes);
         let Some(before) = held() else { return };
         let mut renderer = Renderer::new(&gpu, wgpu::TextureFormat::Rgba8Unorm);
-        let pixels = vec![255; 256 * 256 * 4];
+        let pixels = Picture::new(256, 256, vec![255; 256 * 256 * 4]);
         // An animated cover: each frame replaces the one before.
         for frame in 1..=200 {
-            renderer.add_image(ImageId(frame + 1), 256, 256, &pixels);
+            renderer.add_image(ImageId(frame + 1), &pixels);
             renderer.remove_image(ImageId(frame));
             renderer.flush();
             let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
         }
         let grown = held().unwrap().saturating_sub(before);
         assert!(grown < 16 << 20, "{} MiB still held", grown >> 20);
-    }
-
-    #[test]
-    fn halving_keeps_the_average() {
-        let (w, h, out) = halve(&[0, 0, 0, 255, 200, 100, 0, 255], 2, 1);
-        assert_eq!((w, h, out), (1, 1, vec![100, 50, 0, 255]));
     }
 
     fn glass_at(data: &mut DrawData, x: f32, probe: bool) {
@@ -2753,13 +2735,6 @@ mod tests {
     }
 
     #[test]
-    fn halving_averages_and_stops_at_one_pixel() {
-        let (w, h, px) = halve(&[0, 0, 0, 255, 200, 100, 50, 255], 2, 1);
-        assert_eq!((w, h), (1, 1));
-        assert_eq!(px, [100, 50, 25, 255]);
-    }
-
-    #[test]
     fn separate_glass_shares_one_capture() {
         let mut d = DrawData { ppp: 1.0, ..Default::default() };
         glass_at(&mut d, 50.0, true);
@@ -2840,7 +2815,8 @@ mod tests {
         };
         let mut damage = Damage::default();
         let mut find = |d: &DrawData| {
-            let found = damage.find(d, &Renderer::plan(d, screen, &mut Grid::default()), screen);
+            let found =
+                damage.find(d, &Renderer::plan(d, screen, &mut Grid::default()), &Images::new(), screen);
             (!found.is_empty()).then(|| Seen { area: found.bounds(), dirty: damage.dirty.clone() })
         };
         // The first frame is drawn in full.
@@ -2871,8 +2847,9 @@ mod tests {
             d
         };
         let mut damage = Damage::default();
-        let mut find =
-            |d: &DrawData| damage.find(d, &Renderer::plan(d, screen, &mut Grid::default()), screen);
+        let mut find = |d: &DrawData| {
+            damage.find(d, &Renderer::plan(d, screen, &mut Grid::default()), &Images::new(), screen)
+        };
         find(&frame(0.0));
         let areas = find(&frame(5.0));
         assert_eq!(areas.iter().count(), 2, "{areas:?}");
@@ -2922,7 +2899,8 @@ mod tests {
         };
         let mut damage = Damage::default();
         let mut find = |d: &DrawData| {
-            let found = damage.find(d, &Renderer::plan(d, screen, &mut Grid::default()), screen);
+            let found =
+                damage.find(d, &Renderer::plan(d, screen, &mut Grid::default()), &Images::new(), screen);
             (!found.is_empty()).then(|| Seen { area: found.bounds(), dirty: damage.dirty.clone() })
         };
         find(&frame(0.0));
@@ -2938,8 +2916,8 @@ mod tests {
         // Every texel of a level reads only texels of the level before that
         // were filled from the capture.
         for lod in 1..MIPS {
-            let (lo, hi) = level_span(64, 256, 320, lod);
-            let (plo, phi) = level_span(64, 256, 320, lod - 1);
+            let (lo, hi) = level_span(256, 1024, 1280, lod);
+            let (plo, phi) = level_span(256, 1024, 1280, lod - 1);
             assert!(2 * lo > plo && 2 * (hi - 1) + 2 < phi, "level {lod}: {lo}..{hi} in {plo}..{phi}");
         }
         // The sampler clamps at the edges of the texture, so levels run up to them.

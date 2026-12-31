@@ -10,11 +10,13 @@ use rust_glass::input::Key;
 use rust_glass::prelude::*;
 
 use super::super::GlassApp;
-use super::{
-    account_badge, appearance as look, column, paragraph, proceed_button, text_button, COLUMN,
+use super::appearance as look;
+use super::badge::account_badge;
+use super::parts::{
+    back_button, column, failure, field, footer, link, paragraph, proceed_button, COLUMN, FIELD,
+    FOOTER,
 };
 use crate::chrome::TITLE_BAR;
-use crate::theme::colors;
 use crate::{App, Message};
 
 const WEB_PLAYER: &str = "https://music.apple.com/";
@@ -45,55 +47,42 @@ impl GlassApp {
         let busy = self.welcome_busy(ui.ctx, app);
         let paste = !page::AVAILABLE || self.welcome.no_browser;
         let (mut open, mut connect) = (false, false);
-        column(ui, area, "welcome-web", COLUMN, |ui| {
-            ui.space(((area.height() - 620.0) * 0.4).clamp(4.0, 90.0));
+        column(ui, area, "welcome-web", COLUMN, FOOTER, |ui| {
             account_badge(ui);
-            ui.space(18.0);
-            paragraph(ui, texts.web_title, 28.0, Weight::Bold, look::text());
-            ui.space(12.0);
-            paragraph(ui, texts.web_text, 16.0, Weight::Regular, look::text());
-            ui.space(22.0);
-            if let Some(error) = app
-                .error
-                .as_deref()
-                .filter(|_| self.welcome.attempted && !busy)
-            {
-                paragraph(ui, error, 14.0, Weight::Medium, colors::DANGER);
-                ui.space(12.0);
+            ui.space(30.0);
+            paragraph(ui, texts.web_title, 22.0, Weight::Bold, look::text());
+            ui.space(4.0);
+            let color = look::secondary();
+            paragraph(ui, texts.web_text, 17.0, Weight::Regular, color);
+            let failed = self.welcome.attempted && !busy;
+            if let Some(error) = app.error.as_deref().filter(|_| failed) {
+                ui.space(14.0);
+                failure(ui, error);
             }
             if paste {
-                paragraph(
-                    ui,
-                    texts.web_paste,
-                    14.0,
-                    Weight::Regular,
-                    look::secondary(),
-                );
-                ui.space(6.0);
-                if text_button(ui, "music.apple.com", 15.0) {
-                    ui.ctx
-                        .host_commands
-                        .push(HostCommand::OpenUrl(WEB_PLAYER.into()));
-                }
-                ui.space(10.0);
-                let width = ui.available_width();
-                ui.add(
-                    TextEdit::new(&mut self.welcome.token)
-                        .hint("media-user-token")
-                        .password()
-                        .width(width)
-                        .flat(13.0, look::cell()),
-                );
                 ui.space(16.0);
-                let ready = !self.welcome.token.trim().is_empty();
-                connect = proceed_button(ui, texts.proceed, ready && !busy, busy);
-                connect |= ready && !busy && active && ui.ctx.input.take_key(Key::Enter);
+                paragraph(ui, texts.web_paste, 15.0, Weight::Regular, color);
+                if link(ui, "music.apple.com", 15.0) {
+                    let page = HostCommand::OpenUrl(WEB_PLAYER.into());
+                    ui.ctx.host_commands.push(page);
+                }
+                ui.space(8.0);
+                let line = ui.allocate(vec2(ui.available_width(), FIELD));
+                ui.painter().fill(line, Corner::Capsule, look::cell());
+                let edit = TextEdit::new(&mut self.welcome.token).hint("media-user-token");
+                field(ui, "token", line, edit.password());
+            }
+        });
+        footer(ui, area, |ui| {
+            if paste {
+                let ready = !busy && !self.welcome.token.trim().is_empty();
+                connect = proceed_button(ui, texts.proceed, ready, busy);
+                connect |= ready && active && ui.ctx.input.take_key(Key::Enter);
             } else {
                 open = proceed_button(ui, texts.web_open, !busy, busy);
             }
-            ui.space(20.0);
         });
-        let back = self.back_button(ui, area);
+        let back = back_button(ui, area, texts.back);
         if !active || busy {
             return;
         }
@@ -118,7 +107,7 @@ impl GlassApp {
 
     /// The strip with the way back, and Apple's page below it.
     fn draw_browser(&mut self, ui: &mut Ui, app: &App, area: Rect, active: bool) {
-        if self.back_button(ui, area) && active {
+        if back_button(ui, area, self.welcome.texts().back) && active {
             self.welcome.browser = false;
             self.web_signin = None;
             return;

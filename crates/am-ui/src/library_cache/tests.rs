@@ -486,6 +486,7 @@ async fn restore_home_before_refresh_without_saving_stream_addresses_or_external
         subtitle: "Demo".into(),
         artwork: None,
         motion: Some("private-demo-address".into()),
+        pick: Default::default(),
     };
     let link = HomeItem {
         kind: ItemKind::Link,

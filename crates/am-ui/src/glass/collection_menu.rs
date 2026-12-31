@@ -6,6 +6,7 @@ use rust_glass::prelude::*;
 use super::album::{album_artist_track, album_songs, song_by};
 use super::collections::back_item;
 use super::{Confirm, GlassApp, PlaylistDeletion};
+use crate::album_page::complete_album;
 use crate::collection_menu::{CollectionMessage, ALBUM_DOWNLOAD};
 use crate::collections::local_playlist_row;
 use crate::library_items::{LibraryMessage, Membership};
@@ -81,22 +82,6 @@ fn public_link(app: &App) -> Option<String> {
         ),
         Screen::Playlist(_) => playlist_share_id(&app.screen, app.detail_playlist.as_ref())
             .map(|id| playlist_link(app, id)),
-        _ => None,
-    }
-}
-
-/// Only a link supplied for the open library album can lead to its full release.
-fn complete_album(app: &App) -> Option<String> {
-    let Screen::Album(id) = &app.screen else {
-        return None;
-    };
-    let album = app.detail_album.as_ref()?;
-    if !id.starts_with("l.") || album.id.as_str() != id {
-        return None;
-    }
-    use am_applemusic::link::AppleLink;
-    match AppleLink::parse(album.about.url.as_deref()?)? {
-        AppleLink::Album { id, song: None } => Some(id),
         _ => None,
     }
 }

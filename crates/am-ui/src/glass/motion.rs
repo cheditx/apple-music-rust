@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
-use rust_glass::Waker;
+use rust_glass::{Picture, Waker};
 
 /// Wait before an interrupted cover is started again, doubled up to the last.
 const FIRST_RETRY: Duration = Duration::from_millis(250);
@@ -21,7 +21,7 @@ pub(super) struct Frame {
 
 /// Decoding stops when this is dropped.
 pub(super) struct MotionPlayer {
-    frame: Arc<Mutex<Option<Frame>>>,
+    frame: Arc<Mutex<Option<Picture>>>,
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -34,6 +34,7 @@ impl MotionPlayer {
         let thread = std::thread::spawn(move || {
             am_output::priority::last();
             let publish = |next: Frame| {
+                let next = Picture::new(next.width, next.height, next.rgba);
                 *out.lock() = Some(next);
                 if let Some(waker) = &waker {
                     waker.wake();
@@ -78,7 +79,7 @@ impl MotionPlayer {
     }
 
     /// The frame decoded since the last call, if any.
-    pub fn take_frame(&self) -> Option<Frame> {
+    pub fn take_frame(&self) -> Option<Picture> {
         self.frame.lock().take()
     }
 }
@@ -583,10 +584,10 @@ mod tests {
             assert!(Instant::now() < deadline, "no picture");
             std::thread::sleep(Duration::from_millis(10));
         };
-        assert_eq!((frame.width, frame.height), (1080, 1080));
+        assert_eq!(frame.size(), (1080, 1080));
         // Red on the left and blue on the right, from the top to the bottom.
         for row in [0, 1, 67, 540, 1079] {
-            let pixel = |column: usize| &frame.rgba[(row * 1080 + column) * 4..][..3];
+            let pixel = |column: usize| &frame.rgba()[(row * 1080 + column) * 4..][..3];
             for (column, red) in [(2, true), (530, true), (550, false), (1077, false)] {
                 let [r, _, b] = pixel(column) else {
                     unreachable!()

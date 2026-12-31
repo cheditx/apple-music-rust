@@ -212,13 +212,14 @@ impl GlassApp {
             if let Some(old) = motion.image.take() {
                 ctx.remove_image(old);
             }
+            let (width, height) = frame.size();
             if film == Film::Clip {
-                if let Some(band) = black_band(frame.width, frame.height, &frame.rgba) {
+                if let Some(band) = black_band(width, height, frame.rgba()) {
                     motion.bands = Some(motion.bands.map_or(band, |old| old.min(band)));
                 }
             }
-            motion.size = vec2(frame.width as f32, frame.height as f32);
-            motion.image = Some(ctx.add_image(frame.width, frame.height, frame.rgba));
+            motion.size = vec2(width as f32, height as f32);
+            motion.image = Some(ctx.add_picture(frame));
         }
     }
 

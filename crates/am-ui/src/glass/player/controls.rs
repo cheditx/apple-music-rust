@@ -13,22 +13,23 @@ pub(in crate::glass) fn transport_width(show: PlayerButtons, modes: bool) -> f32
     CONTROL + (CONTROL + 4.0) * optional.into_iter().filter(|v| *v).count() as f32
 }
 
-pub(super) fn trailing_width(show: PlayerButtons, roomy: bool) -> f32 {
-    let icons = [show.effects, show.queue, show.lyrics]
-        .into_iter()
-        .filter(|v| *v)
-        .count();
-    let volume = if !show.volume {
-        0.0
-    } else if roomy {
-        128.0
-    } else {
-        36.0
-    };
-    (volume + icons as f32 * (CONTROL + 4.0) - 4.0).max(0.0)
+/// How many buttons follow the song.
+pub(super) fn trailing_count(show: PlayerButtons) -> f32 {
+    [
+        show.quality,
+        show.favourite,
+        show.effects,
+        show.lyrics,
+        show.queue,
+        show.volume,
+    ]
+    .into_iter()
+    .filter(|v| *v)
+    .count() as f32
 }
 
-/// Hide the controls that do not fit without changing the saved choice.
+/// Hide the controls that do not fit without changing the saved choice. From
+/// 600 points on, the bar has room for all of them.
 pub(super) fn narrow(mut show: PlayerButtons, width: f32) -> (PlayerButtons, f32) {
     let full = width >= 430.;
     show.favourite &= full;
@@ -38,20 +39,8 @@ pub(super) fn narrow(mut show: PlayerButtons, width: f32) -> (PlayerButtons, f32
     show.lyrics &= full;
     show.shuffle &= width >= 520.;
     show.repeat &= width >= 520.;
-    show.effects &= width >= 600.;
-    let mut total = transport_width(show, true) + 4.;
-    for visible in [
-        show.volume,
-        show.favourite,
-        show.quality,
-        show.queue,
-        show.lyrics,
-        show.effects,
-    ] {
-        if visible {
-            total += CONTROL + 4.;
-        }
-    }
+    show.effects = false;
+    let total = transport_width(show, true) + 4. + trailing_count(show) * (CONTROL + 4.);
     (show, total)
 }
 
@@ -126,7 +115,11 @@ impl GlassApp {
                             }
                             widgets::divider(ui);
                             if ui.add(MenuItem::new(tr("Restore"))).clicked() {
-                                buttons = PlayerButtons::default();
+                                buttons = if immersive {
+                                    PlayerButtons::default()
+                                } else {
+                                    PlayerButtons::BAR
+                                };
                             }
                         });
                 });
@@ -150,8 +143,8 @@ mod tests {
     fn all_combinations_fit_and_leave_room_for_play() {
         let defaults = PlayerButtons::default();
         assert_eq!(transport_width(defaults, true), 176.);
-        assert_eq!(trailing_width(defaults, true), 232.);
-        assert_eq!(trailing_width(defaults, false), 140.);
+        assert_eq!(trailing_count(defaults), 6.);
+        assert_eq!(trailing_count(PlayerButtons::BAR), 3.);
         for mask in 0..1024 {
             let on = |i: u32| mask & (1 << i) != 0;
             let show = PlayerButtons {
@@ -168,13 +161,10 @@ mod tests {
             };
             let left = transport_width(show, true);
             assert!((CONTROL..=176.).contains(&left));
-            for (width, roomy) in [(600., false), (860., true)] {
-                let right = trailing_width(show, roomy);
-                assert!(right >= 0. && width - left - right - 40. >= 244.);
-            }
-            for width in [264., 429., 430., 519., 520., 599., 600., 624.] {
+            assert!(bar::song_area(rect(0., 0., 616., 54.), show).width() >= 200.);
+            for width in [264., 429., 430., 519., 520., 599.] {
                 let (visible, controls) = narrow(show, width);
-                assert_eq!(visible.effects, width >= 600. && show.effects);
+                assert!(!visible.effects);
                 assert_eq!(visible.next, show.next);
                 assert!(controls >= 36. && width - controls - 62. >= 40.);
             }
@@ -212,7 +202,7 @@ mod tests {
                 state.repeat = Repeat::One;
                 let _ = state.open_settings(Some(section), Some("Player Controls"));
                 let mut cfg = state.services.config.lock();
-                cfg.ui.player_buttons = PlayerButtons::default();
+                cfg.ui.player_buttons = PlayerButtons::BAR;
                 cfg.ui.immersive_buttons = PlayerButtons::default();
             }
             let mut host = Headless::new(width, height, 1.).unwrap();
@@ -340,9 +330,14 @@ mod tests {
             } else {
                 click(&mut host, &mut app, tr("Restore"), Role::MenuItem);
             }
+            let wanted = if immersive {
+                PlayerButtons::default()
+            } else {
+                PlayerButtons::BAR
+            };
             assert!(matches!(events.next(), Some(Message::SetPlayerButtons {
                 immersive: target, buttons: restored,
-            }) if target == immersive && restored == PlayerButtons::default()));
+            }) if target == immersive && restored == wanted));
             assert!(events.next().is_none());
         }
         services.engine.shutdown();

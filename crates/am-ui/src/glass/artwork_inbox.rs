@@ -196,15 +196,16 @@ mod tests {
         preview_tests::{preview_app, services, track},
     };
     use crate::ARTWORK_DETAIL_SIZE;
-    use rust_glass::{prelude::Context, App as _};
+    use rust_glass::{prelude::Context, App as _, Picture};
 
     fn cover(key: &str) -> DecodedArtwork {
-        let image = image::RgbaImage::new(4, 4);
+        let image = Picture::new(4, 4, vec![0; 64]);
         DecodedArtwork {
             url: key.to_string(),
             slot: None,
             color: rust_glass::prelude::Color::WHITE,
             light: crate::song_tone::BackdropLight::new(0.0, 1.0),
+            middle: rust_glass::prelude::Color::WHITE,
             backdrop: image.clone(),
             image,
         }

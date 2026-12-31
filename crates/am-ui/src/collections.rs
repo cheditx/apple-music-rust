@@ -103,6 +103,11 @@ pub fn local_playlist_row(id: &str) -> Option<i64> {
     id.strip_prefix(PLAYLIST_PREFIX)?.parse().ok()
 }
 
+/// Whether the listener made this playlist, in their library or only here.
+pub fn own_playlist(id: &str) -> bool {
+    id.starts_with("p.") || id.starts_with("pl.u-") || local_playlist_row(id).is_some()
+}
+
 pub(crate) async fn remember(db: &Db, track: &Track) -> Result<(), String> {
     let json = serde_json::to_string(track).map_err(|e| e.to_string())?;
     db.set_kv(&track_metadata_key(&track.id.0), &json)

@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::sync::{Arc, Weak};
 
-use am_core::Track;
+use am_core::{AudioBadge, Track};
 
 /// What a playlist is ordered by. `Added` is the order of the playlist itself,
 /// where a new track goes to the end.
@@ -104,6 +104,13 @@ impl crate::App {
     }
 }
 
+/// What takes a look at every song to tell.
+#[derive(Clone)]
+pub(crate) struct Totals {
+    pub millis: u64,
+    pub formats: Vec<AudioBadge>,
+}
+
 /// What the open playlist page shows, rebuilt only when its inputs change.
 #[derive(Default)]
 pub(crate) struct PlaylistView {
@@ -113,6 +120,7 @@ pub(crate) struct PlaylistView {
     /// A write through Arc::make_mut detaches this observer without
     /// cloning the songs. A replacement list also has its own identity.
     source: Weak<Vec<Track>>,
+    totals: Option<Totals>,
     /// Source row of each song in the sorted queue.
     order: Vec<usize>,
     filter: String,
@@ -123,6 +131,11 @@ pub(crate) struct PlaylistView {
 }
 
 impl PlaylistView {
+    /// Counted once for each list `arrange` was given.
+    pub fn totals(&mut self, count: impl FnOnce() -> Totals) -> Totals {
+        self.totals.get_or_insert_with(count).clone()
+    }
+
     /// The whole playlist in order, and the rows matching the search.
     pub fn arrange(
         &mut self,
@@ -142,6 +155,9 @@ impl PlaylistView {
         let source = Arc::downgrade(tracks);
         let same = self.source.ptr_eq(&source);
         self.source = source;
+        if !same {
+            self.totals = None;
+        }
         let changed = self.sort != Some(sort) || (!same && !self.matches_source(tracks));
         if changed {
             self.order = order(tracks, sort);

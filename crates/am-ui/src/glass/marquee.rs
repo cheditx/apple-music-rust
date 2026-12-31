@@ -45,6 +45,13 @@ struct Scroll {
     seen: f64,
 }
 
+impl Scroll {
+    /// Seconds left before the line moves, in a round of `cycle` seconds.
+    fn rest(&self, cycle: f64) -> f64 {
+        (REST - self.elapsed % cycle).max(0.0)
+    }
+}
+
 /// Draws the segments on one line inside `area`, centred when they fit and
 /// `centred` is set. Returns the index of the clicked segment.
 pub(super) fn line(
@@ -77,23 +84,25 @@ pub(super) fn line(
             seen: now,
         };
     }
+    let travel = width + GAP;
+    let cycle = REST + f64::from(travel) / SPEED;
     if !hovered {
-        scroll.elapsed += (now - scroll.seen).clamp(0.0, 0.1);
+        let longest = scroll.rest(cycle).max(0.1);
+        scroll.elapsed += (now - scroll.seen).clamp(0.0, longest);
     }
     scroll.seen = now;
 
-    let travel = width + GAP;
     let offset = if overflows {
-        let cycle = REST + f64::from(travel) / SPEED;
         ((scroll.elapsed % cycle - REST).max(0.0) * SPEED) as f32
     } else {
         0.0
     };
-    ui.ctx.set(id, scroll);
     if overflows && !hovered {
+        let wait = scroll.rest(cycle).max(0.033);
         ui.ctx
-            .request_repaint_after(std::time::Duration::from_millis(33));
+            .request_repaint_after(std::time::Duration::from_secs_f64(wait));
     }
+    ui.ctx.set(id, scroll);
 
     // Room above and below for the glow and the growth.
     let visible = rect(

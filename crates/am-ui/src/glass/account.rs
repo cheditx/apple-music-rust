@@ -254,7 +254,7 @@ impl GlassApp {
                     let at = at - vec2(0.0, layout.size.y * 0.5);
                     ui.painter().text(at, &layout, soft);
                 });
-                if super::song_click::play(ui, app, &response, track, false) {
+                if super::song_click::play(ui, app, &response, track, None) {
                     self.send(Message::PlayTrack(Box::new(track.clone())));
                 }
                 if ui.ctx.shows_focus(response.id) {

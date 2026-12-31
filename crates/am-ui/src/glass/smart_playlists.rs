@@ -1,4 +1,4 @@
-//! A local Smart Playlist and its rule editor, reached from My Playlists
+//! A local Smart Playlist and its rule editor, reached from All Playlists
 //! or the sidebar. They share the same live result.
 
 use super::{form, playlists::track_count, GlassApp};
@@ -74,7 +74,7 @@ impl GlassApp {
         let saved = app.smart.lists.iter().find(|list| Some(list.id) == id);
         if !app.smart.available() || (id.is_some() && saved.is_none()) {
             widgets::page_title(ui, tr("Smart Playlist Unavailable"), None, app.dark);
-            if ui.button(tr("My Playlists")).clicked() {
+            if ui.button(tr("All Playlists")).clicked() {
                 self.send(Message::Navigate(Screen::Playlists));
             }
             return;

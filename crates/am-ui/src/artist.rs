@@ -1,7 +1,7 @@
 //! Loading the page of a catalog artist.
 
 use crate::lang::fill;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use am_applemusic::artist::{ArtistPage, CardLink};
 use rust_glass::icon::Icon;
@@ -16,8 +16,8 @@ pub(crate) struct Artists {
     /// By name, which is what `Screen::Artist` carries.
     pub pages: HashMap<String, ArtistPage>,
     pub loading: Option<String>,
-    /// First card shown, per artist and row.
-    pub first: HashMap<(String, usize), usize>,
+    /// The rows shown whole, by artist.
+    pub unfolded: HashSet<(String, usize)>,
     /// Whose "i" panel is open.
     pub info: Option<String>,
     /// Whose favourite state is on its way to Apple.
@@ -35,10 +35,17 @@ impl Artists {
         self.order.push(name.to_string());
     }
 
+    pub(crate) fn unfold(&mut self, artist: String, row: usize) {
+        let key = (artist, row);
+        if !self.unfolded.remove(&key) {
+            self.unfolded.insert(key);
+        }
+    }
+
     pub(crate) fn remove_page(&mut self, name: &str) {
         self.pages.remove(name);
         self.order.retain(|entry| entry != name);
-        self.first.retain(|(artist, _), _| artist != name);
+        self.unfolded.retain(|(artist, _)| artist != name);
     }
 
     pub(crate) fn remove_route(&mut self, name: &str) {
@@ -62,6 +69,12 @@ impl Artists {
 }
 
 impl App {
+    /// Apple draws the page of an artist dark in both appearances, and the
+    /// sidebar with it.
+    pub(crate) fn on_artist_page(&self) -> bool {
+        matches!(&self.screen, Screen::Artist(name) if self.artists.pages.contains_key(name))
+    }
+
     pub(crate) fn open_artist_route(&mut self, name: String) -> Task<Message> {
         match self.artists.ids.get(&name).cloned() {
             Some(id) => self.open_artist_page(id, name),

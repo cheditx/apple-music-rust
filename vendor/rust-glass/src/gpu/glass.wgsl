@@ -61,6 +61,11 @@ struct Glass {
     across: f32,        // part of the dispersion that runs along the outline
     shadow_hollow: f32, // 1: only the edge casts the shadow, also inside
 
+    frost: f32,         // how much of the body is a widely blurred layer
+    frost_blur: f32,
+    frost_lo: f32,      // brightness black and white turn into there
+    frost_hi: f32,
+
     // The inside of the body that is drawn at half resolution, in pixels.
     // Empty (zero size) when the whole element is drawn here.
     interior: vec4f,
@@ -224,7 +229,7 @@ fn sample_bg(p: vec2f, r: f32) -> vec3f {
     if (r < 0.35) {
         return textureSampleLevel(backdrop, samp, uv, 0.0).rgb;
     }
-    let lod = clamp(log2(1.0 + r * 0.75), 0.0, 5.0);
+    let lod = clamp(log2(1.0 + r * 0.75), 0.0, 7.0);
     if (G.quality > 1.5) {
         return textureSampleLevel(backdrop, samp, uv, lod).rgb;
     }
@@ -237,7 +242,7 @@ fn sample_bg(p: vec2f, r: f32) -> vec3f {
     if (l0 < 0.5) {
         first = textureSampleLevel(backdrop, samp, uv, 0.0).rgb;
     }
-    return mix(first, bicubic(uv, min(l0 + 1.0, 5.0)), lod - l0);
+    return mix(first, bicubic(uv, min(l0 + 1.0, 7.0)), lod - l0);
 }
 
 // Cheaper version for very soft lookups: one level only.
@@ -248,6 +253,13 @@ fn sample_wide(p: vec2f, r: f32) -> vec3f {
         return textureSampleLevel(backdrop, samp, q / G.tex_size, lod).rgb;
     }
     return bicubic(q / G.tex_size, lod);
+}
+
+// The backdrop of the frost, spread wider than the last level of the blur.
+fn sample_frost(p: vec2f, r: f32) -> vec3f {
+    let o = 0.6 * r;
+    return 0.25 * (sample_bg(p + vec2f(-o, -o), r) + sample_bg(p + vec2f(o, -o), r)
+        + sample_bg(p + vec2f(-o, o), r) + sample_bg(p + vec2f(o, o), r));
 }
 
 // Brightness of the glass over a backdrop of brightness `l`: it rises from
@@ -343,9 +355,10 @@ fn shade(g: Glass, p: vec2f) -> vec4f {
         }
         under = vec4f(rgb * a, a);
     }
-    // The dark line of iOS 27, just outside the outline. It takes a fixed
-    // amount of light from what is behind it: most on the left and right, a
-    // third at the top and bottom of light glass, none there on dark glass.
+    // The dark line of iOS 27, just outside the outline. It takes a share of
+    // the light behind it, the same over white as over a dark picture: most on
+    // the left and right, a third at the top and bottom of light glass, none
+    // there on dark glass.
     if (cov < 1.0 && g.edge_sides > 0.0 && g.dark_edge > 0.0) {
         // Two of the three pixels of a point. On coarser screens it keeps a
         // whole pixel, or it would fade away between two of them.
@@ -353,11 +366,7 @@ fn shade(g: Glass, p: vec2f) -> vec4f {
         let sides = mix(0.35 * (1.0 - g.tint.z), 1.0, n.x * n.x);
         let amount = g.dark_edge * mix(0.50, 0.19, g.tint.z) * sides * line * g.opacity * g.edge_sides;
         if (amount > 0.002) {
-            // The backdrop is only there below the glass, so it is read a
-            // little inside.
-            let behind = sample_bg(p - n * (max(d, 0.0) + 2.0 * G.ppp), 2.0);
-            let k = min(amount / max(luma(behind), 0.02), 0.95);
-            under = vec4f(under.rgb * (1.0 - k), 1.0 - (1.0 - under.a) * (1.0 - k));
+            under = vec4f(under.rgb * (1.0 - amount), 1.0 - (1.0 - under.a) * (1.0 - amount));
         }
     }
 
@@ -451,7 +460,13 @@ fn shade(g: Glass, p: vec2f) -> vec4f {
         // Face: only the brightness is remapped, so color passes through at
         // full strength. Then the tint.
         let lum = luma(c);
-        let face = colored(tone(lum, g.face_lo, g.face_hi, g.face_slope), (c - vec3f(lum)) * g.saturation);
+        var face = colored(tone(lum, g.face_lo, g.face_hi, g.face_slope), (c - vec3f(lum)) * g.saturation);
+        if (g.frost > 0.0) {
+            let wide = sample_frost(p, g.frost_blur);
+            let l = luma(wide);
+            let chroma = (wide - vec3f(l)) * g.saturation * mix(0.556, 0.42, g.tint.z);
+            face = mix(face, colored(mix(g.frost_lo, g.frost_hi, l), chroma), g.frost);
+        }
         c = mix(c, face, op);
 
         let ta = f.tint.a * op;
@@ -494,9 +509,9 @@ fn shade(g: Glass, p: vec2f) -> vec4f {
         let halo = exp(-depth / max(2.0 * G.ppp, 0.8)) * min(g.inner_glow * 2.4, 0.6) * smoothstep(0.0, 0.5, far);
         let dir = min((1.0 - 0.9 * g.dark_edge) * pow(near, 1.6) + pow(far, 1.2), 1.0);
         let by_light = (g.rim_base + (1.0 - g.rim_base) * dir) * line + dir * halo;
-        // With the dark line on the sides, the light sits evenly on the top
-        // and bottom edges and reaches a little into the body.
-        let level = n.y * n.y;
+        // With the dark line on the sides, the light sits on the top and bottom
+        // edges, a third stronger below, and reaches a little into the body.
+        let level = n.y * n.y * (1.0 + 0.35 * max(n.y, 0.0));
         let by_level = level * (line + g.inner_glow * exp(-depth / max(2.7 * G.ppp, 1.0)));
         let rim_rgb = mix(vec3f(1.0), min(vibrance(c, 1.4) * 1.5 + 0.15, vec3f(1.0)), 0.25);
         c = mix(c, rim_rgb, clamp(g.rim * by_light * (1.0 - g.edge_sides), 0.0, 1.0) * op);

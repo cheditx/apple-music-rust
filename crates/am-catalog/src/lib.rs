@@ -718,13 +718,13 @@ impl Catalog {
         Ok(video_of(track, found))
     }
 
-    /// The videos of the songs of an album.
-    pub async fn album_videos(
+    /// What the catalog shows under the songs of an album.
+    pub async fn album_shelves(
         &self,
         id: &str,
-    ) -> Result<Vec<am_applemusic::home::HomeItem>, CatalogError> {
+    ) -> Result<am_applemusic::video::AlbumShelves, CatalogError> {
         let apple = self.apple().ok_or(CatalogError::NotConnected)?;
-        Ok(apple.album_videos(id).await?)
+        Ok(apple.album_shelves(id).await?)
     }
 
     /// A page of Apple's editors: its name and what is on it.
@@ -2355,6 +2355,7 @@ mod tests {
             subtitle: artist.into(),
             artwork: None,
             motion: None,
+            pick: Default::default(),
         };
         let found = vec![
             video("Laugh Now Cry Later (Lyric Video)", "Drake"),

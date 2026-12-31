@@ -67,7 +67,7 @@ impl App {
                         immersive: false,
                         buttons: ui.player_buttons,
                     }),
-                    self.update(Message::SetGlassClarity(ui.glass)),
+                    self.update(Message::SetGlassLevel(ui.glass)),
                     self.update(Message::SetWindowButtons(ui.window_buttons)),
                     self.update(Message::SetCorners(ui.corners)),
                     self.update(Message::SetSquareCovers(ui.square_covers)),
@@ -317,7 +317,7 @@ mod tests {
             config.audio.resume_last_queue = false;
             config.ui.close_to_tray = true;
             config.ui.minimise_to_tray = true;
-            config.ui.square_covers = true;
+            config.ui.square_covers = false;
             config.ui.player_buttons.volume = false;
             config.ui.immersive_buttons.shuffle = false;
             config.ui.immersive.clock = false;
@@ -339,7 +339,7 @@ mod tests {
             (ui.scale, ui.font, ui.design),
             (1.0, None, DesignStyle::default())
         );
-        assert!(!ui.square_covers);
+        assert!(ui.square_covers);
         assert!(!ui.immersive.clock);
         assert!(ui.player_buttons.volume && !ui.immersive_buttons.shuffle);
         assert_eq!(ui.language.as_deref(), Some("it"));

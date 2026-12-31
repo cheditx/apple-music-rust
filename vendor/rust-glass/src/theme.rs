@@ -139,7 +139,7 @@ impl Default for Theme {
 
 impl Theme {
     /// The default of [`Theme::glass_tint`], between clear and tinted.
-    pub const DEFAULT_GLASS_TINT: f32 = 0.35;
+    pub const DEFAULT_GLASS_TINT: f32 = 0.5;
     /// The default of [`Theme::long_press`]: the 0.5 seconds of
     /// `UILongPressGestureRecognizer`, also used by Flutter.
     pub const DEFAULT_LONG_PRESS: f32 = 0.5;

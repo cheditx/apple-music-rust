@@ -102,7 +102,7 @@ impl GlassApp {
             if let Some(old) = cover.image.take() {
                 ctx.remove_image(old);
             }
-            cover.image = Some(ctx.add_image(next.width, next.height, next.rgba));
+            cover.image = Some(ctx.add_picture(next));
         }
         cover.image
     }

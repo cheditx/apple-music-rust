@@ -51,6 +51,7 @@ pub mod material;
 #[cfg(any(target_os = "android", target_os = "tvos"))]
 mod no_clipboard;
 pub mod paint;
+pub mod picture;
 pub mod platform;
 mod remote_keyboard;
 pub mod text;
@@ -70,6 +71,7 @@ pub use geometry::{Rect, Vec2, rect, vec2};
 pub use icon::Icon;
 pub use material::{Corner, Glass, GlassShape, GlassShapes, Material};
 pub use paint::{ImageId, Painter, Tilt};
+pub use picture::Picture;
 pub use platform::{ButtonOrder, Idiom, Platform};
 pub use theme::{Surface, Theme, Typography};
 pub use ui::{Ui, Widget};

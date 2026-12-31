@@ -8,7 +8,7 @@ struct Choices(usize);
 impl rust_glass::App for Choices {
     fn update(&mut self, ctx: &mut Context, _: &FrameInfo) {
         ctx.theme.dark = true;
-        ctx.theme.lens = theme::lens();
+        ctx.theme.lens = theme::moving(Material::LENS);
         ctx.clear_color = Color::rgb(0.3, 0.1, 0.13);
         let area = Rect::from_min_size(vec2(10.0, 10.0), vec2(300.0, 34.0));
         rust_glass::widgets::panel::region(ctx, "choices", area, |ui| {

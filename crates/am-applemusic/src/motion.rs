@@ -48,32 +48,46 @@ pub struct TallCover {
     pub video: Option<String>,
 }
 
+/// The upright picture among the attributes of an album, a playlist or a
+/// station, `width` pixels wide, and whether it is the cover extended.
+pub(crate) fn tall_picture(attributes: &Value, width: u32) -> Option<(Artwork, bool)> {
+    let height = width * 4 / 3;
+    TALL_PICTURES.iter().find_map(|key| {
+        let made = attributes.pointer(&format!("/editorialArtwork/{key}"))?;
+        // Those of some stations are square: their sides would be cut off.
+        if made["width"].as_u64() >= made["height"].as_u64() && made["width"].is_u64() {
+            return None;
+        }
+        let url = made["url"].as_str()?;
+        let picture = Artwork {
+            url_template: url
+                .replace("{w}x{h}", &format!("{width}x{height}"))
+                .replace("{c}", "bb")
+                .replace("{f}", "jpg"),
+            width: Some(width),
+            height: Some(height),
+        };
+        Some((picture, *key == TALL_PICTURES[1]))
+    })
+}
+
+/// The upright animation among the same attributes.
+pub(crate) fn tall_video(attributes: &Value) -> Option<String> {
+    TALL_KEYS.iter().find_map(|key| {
+        let video = attributes.pointer(&format!("/editorialVideo/{key}/video"))?;
+        video.as_str().map(str::to_string)
+    })
+}
+
 impl TallCover {
     fn of(album: &Value) -> Self {
-        let found = TALL_PICTURES.iter().find_map(|key| {
-            let url = album
-                .pointer(&format!("/editorialArtwork/{key}/url"))?
-                .as_str()?;
-            let picture = Artwork {
-                url_template: url
-                    .replace("{w}x{h}", "1200x1600")
-                    .replace("{c}", "bb")
-                    .replace("{f}", "jpg"),
-                width: Some(1200),
-                height: Some(1600),
-            };
-            Some((picture, *key == TALL_PICTURES[1]))
-        });
+        let found = tall_picture(album, 1200);
         let extended = found.as_ref().is_some_and(|found| found.1);
         let picture = found.map(|found| found.0);
-        let video = TALL_KEYS.iter().find_map(|key| {
-            let video = album.pointer(&format!("/editorialVideo/{key}/video"))?;
-            video.as_str().map(str::to_string)
-        });
         Self {
             picture,
             extended,
-            video,
+            video: tall_video(album),
         }
     }
 }
@@ -334,6 +348,17 @@ mod tests {
             Some("https://v/a.m3u8")
         );
         assert_eq!(TallCover::of(&json!({})), TallCover::default());
+    }
+
+    #[test]
+    fn a_square_picture_is_not_an_upright_one() {
+        let station = |width: u32, height: u32| {
+            serde_json::json!({ "editorialArtwork": { "superHeroTall": {
+                "url": "https://a/{w}x{h}{c}.{f}", "width": width, "height": height,
+            } } })
+        };
+        assert!(tall_picture(&station(4320, 4320), 600).is_none());
+        assert!(tall_picture(&station(1680, 2240), 600).is_some());
     }
 
     #[test]

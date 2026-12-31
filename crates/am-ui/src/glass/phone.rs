@@ -1,18 +1,16 @@
 //! Narrow windows, laid out like Music on an iPhone: five tabs, rows of covers
 //! that scroll sideways and a library made of a list of pages.
 
-use am_applemusic::home::HomeItem;
 use am_config::WindowButtons;
 use rust_glass::accessibility::Action;
 use rust_glass::input::Key;
 use rust_glass::prelude::*;
-use rust_glass::widgets::scroll::{scroll_offset, scroll_to};
 use rust_glass::widgets::tab_bar::TabBar;
 
 use super::GlassApp;
 use crate::chrome::TITLE_BAR;
 use crate::lang::tr;
-use crate::theme::{colors, rounded, spacing, Metrics};
+use crate::theme::{colors, spacing, Metrics};
 use crate::{widgets, App, Message, Screen};
 
 pub(super) const TABS: [(Icon, &str, Screen); 5] = [
@@ -39,11 +37,8 @@ const LIBRARY: [(Icon, &str, Screen); 11] = [
 ];
 
 pub(super) const CARD: f32 = 156.0;
-const GAP: f32 = 12.0;
 const ROW: f32 = 50.0;
 const AVATAR: f32 = 36.0;
-/// The cards at the top of Home: the cover, and the words below it.
-const HERO: Vec2 = vec2(240.0, 324.0);
 const BACK: f32 = 32.0;
 
 /// The tab a page belongs to. The others keep the tab they were opened from.
@@ -175,169 +170,6 @@ impl GlassApp {
         if response.clicked {
             self.send(Message::Navigate(Screen::Account));
         }
-    }
-
-    /// A row of cards that scrolls sideways out of both edges of the window.
-    /// With a mouse two arrows show over it.
-    pub(super) fn strip(
-        &mut self,
-        ui: &mut Ui,
-        key: usize,
-        count: usize,
-        card: Vec2,
-        mut draw: impl FnMut(&mut Self, &mut Ui, usize),
-    ) {
-        const ID: &str = "strip";
-        let start = ui.next_pos();
-        let width = ui.available_width();
-        let view = rect(
-            start.x - spacing::XL,
-            start.y,
-            width + 2.0 * spacing::XL,
-            card.y,
-        );
-        let total = count as f32 * (card.x + GAP) - GAP + 2.0 * spacing::XL;
-        ui.in_rect(("strip", key), view, |ui| {
-            let most = (total - view.width()).max(0.0);
-            let offset = scroll_offset(ui, ID).x.clamp(0.0, most);
-            ScrollArea::horizontal()
-                .id(ID)
-                .width(view.width())
-                .height(card.y)
-                .show(ui, |ui| {
-                    ui.spacing = 0.0;
-                    let row = ui.allocate(vec2(total, card.y));
-                    for index in 0..count {
-                        let x = row.min.x + spacing::XL + index as f32 * (card.x + GAP);
-                        let area = rect(x, row.min.y, card.x, card.y);
-                        if area.max.x > view.min.x && area.min.x < view.max.x {
-                            ui.in_rect(("card", index), area, |ui| draw(self, ui, index));
-                        }
-                    }
-                });
-            let over = ui.ctx.input.pointer.is_some_and(|at| view.contains(at));
-            if most < 1.0 || !over || !view.intersects(&ui.clip) {
-                return;
-            }
-            let step = ((view.width() - spacing::XL) / (card.x + GAP)).floor();
-            let step = step.max(1.0) * (card.x + GAP);
-            let middle = view.min.y + card.x.min(card.y) * 0.5;
-            for (x, icon, name, to, shown) in [
-                (
-                    view.min.x + 24.0,
-                    Icon::ChevronLeft,
-                    tr("Previous"),
-                    offset - step,
-                    offset > 1.0,
-                ),
-                (
-                    view.max.x - 24.0,
-                    Icon::ChevronRight,
-                    tr("Next"),
-                    offset + step,
-                    offset < most - 1.0,
-                ),
-            ] {
-                if !shown {
-                    continue;
-                }
-                let area = Rect::from_center_size(vec2(x, middle), vec2(32.0, 32.0));
-                let id = ui.make_id(("strip-arrow", name));
-                let response = ui.interact(id, area, Sense::Click);
-                ui.ctx.access_label(id, name);
-                let fill = if response.hovered { 0.72 } else { 0.5 };
-                ui.painter().fill(area, Corner::Capsule, Color::black(fill));
-                ui.painter().icon(area.center(), 16.0, icon, Color::WHITE);
-                if response.clicked {
-                    scroll_to(ui, ID, vec2(to.clamp(0.0, most), 0.0));
-                    ui.ctx.request_repaint();
-                }
-            }
-        });
-        ui.allocate(vec2(width, card.y));
-    }
-
-    /// A shelf of Home, New or Radio as a strip.
-    pub(super) fn draw_strip_shelf(
-        &mut self,
-        ui: &mut Ui,
-        app: &App,
-        key: usize,
-        items: &[HomeItem],
-        hero: bool,
-        videos: bool,
-    ) {
-        let width = ui.available_width();
-        if hero {
-            self.strip(ui, key, items.len(), HERO, |me, ui, index| {
-                me.hero_card(ui, app, &items[index]);
-            });
-        } else if videos {
-            let card = (width * 0.8).min(300.0);
-            let size = vec2(card, card * 9.0 / 16.0 + 52.0);
-            self.strip(ui, key, items.len(), size, |me, ui, index| {
-                me.draw_wide_card(ui, app, "", &items[index], 16.0 / 9.0);
-            });
-        } else {
-            let size = vec2(CARD, CARD + 62.0);
-            self.strip(ui, key, items.len(), size, |me, ui, index| {
-                me.draw_home_card(ui, app, &items[index]);
-            });
-        }
-    }
-
-    /// The cover runs on under the words, darker.
-    fn hero_card(&mut self, ui: &mut Ui, app: &App, item: &HomeItem) {
-        let response = ui.allocate_response(HERO, Sense::Click);
-        let area = response.rect;
-        let corner = Corner::Radius(rounded::COVER + 4.0);
-        ui.ctx.focusable(response.id);
-        ui.ctx.access_label(response.id, &item.title);
-        let visible = area.intersects(&ui.clip);
-        self.request_card_artwork(visible, item.artwork.as_ref());
-        if response.clicked() {
-            self.open_home_item(item);
-        }
-        if !visible {
-            return;
-        }
-        let side = HERO.x;
-        let cover = rect(area.min.x, area.min.y, side, side);
-        ui.painter()
-            .fill(area, corner, colors::label(app.dark).alpha(0.08));
-        if let Some(image) = self.listed_artwork(item.artwork.as_ref()) {
-            // The last rows of the picture, drawn out to the bottom.
-            let end = rect(0.0, 0.96, 1.0, 0.04);
-            ui.painter().image(area, corner, image, end, Color::WHITE);
-            let whole = rect(0.0, 0.0, 1.0, 1.0);
-            ui.painter()
-                .image(cover, corner, image, whole, Color::WHITE);
-            let square = rect(area.min.x, cover.max.y - 14.0, side, 14.0);
-            ui.painter()
-                .image(square, Corner::Radius(0.0), image, end, Color::WHITE);
-        }
-        let shade = rect(area.min.x, cover.max.y - 60.0, side, HERO.y - side + 60.0);
-        ui.painter().gradient(
-            shade,
-            corner,
-            Color::black(0.0),
-            Color::black(0.72),
-            vec2(0.0, 1.0),
-        );
-        if response.hovered {
-            ui.painter().fill(area, corner, Color::white(0.06));
-        }
-        let left = area.min.x + 14.0;
-        let room = side - 28.0;
-        let style = TextStyle::new(16.0).weight(Weight::Semibold).truncate(room);
-        let title = ui.layout_text(&item.title, &style);
-        ui.painter()
-            .text(vec2(left, cover.max.y + 18.0), &title, Color::WHITE);
-        let words = super::home::subtitle(item);
-        let words = ui.layout_text(&words, &TextStyle::new(14.0).truncate(room));
-        ui.painter()
-            .text(vec2(left, cover.max.y + 42.0), &words, Color::white(0.78));
-        ui.focus_ring(response.id, area, corner);
     }
 
     /// The Library tab: a list of pages, then the last albums.

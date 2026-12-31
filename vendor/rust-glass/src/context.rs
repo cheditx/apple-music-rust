@@ -12,6 +12,7 @@ use crate::geometry::{Rect, Vec2, vec2};
 use crate::input::{Event, Input, Key, SLOP};
 use crate::material::Glass;
 use crate::paint::{ImageId, Inset, Paint, Painter};
+use crate::picture::Picture;
 use crate::platform::Idiom;
 use crate::text::{TextEngine, TextStyle, Weight};
 use crate::theme::{Surface, Theme};
@@ -253,13 +254,6 @@ impl std::fmt::Debug for Waker {
     }
 }
 
-pub(crate) struct ImageUpload {
-    pub id: ImageId,
-    pub w: u32,
-    pub h: u32,
-    pub rgba: Vec<u8>,
-}
-
 /// The state of one window. Every widget reads and writes it.
 ///
 /// [`App::update`](crate::App::update) gets it each frame. Most code reaches
@@ -299,7 +293,7 @@ pub struct Context {
     pub cursor: Cursor,
     /// Requests to the window host, handled after the frame.
     pub host_commands: Vec<HostCommand>,
-    pub(crate) uploads: Vec<ImageUpload>,
+    pub(crate) uploads: Vec<(ImageId, Picture)>,
     pub(crate) removed_images: Vec<ImageId>,
     /// Caret of the focused text field, where an input method shows its
     /// candidates. The field sets it every frame it has focus. A password
@@ -632,6 +626,10 @@ impl Context {
         // movement while scrolling.
         let mut target = self.tilt.x + self.scroll_energy * 0.22;
         self.scroll_energy *= (-self.dt * 9.0).exp();
+        // Too little to see, and every change draws all glass again.
+        if self.scroll_energy.abs() < 1e-3 {
+            self.scroll_energy = 0.0;
+        }
         if self.theme.reduce_motion {
             target = 0.0;
         }
@@ -1919,14 +1917,15 @@ impl Context {
     ///
     /// When `rgba` does not hold exactly `width * height * 4` bytes.
     pub fn add_image(&mut self, width: u32, height: u32, rgba: Vec<u8>) -> ImageId {
-        let bytes = width as u64 * height as u64 * 4;
-        assert_eq!(rgba.len() as u64, bytes, "image data does not match its size");
+        self.add_picture(Picture::new(width, height, rgba))
+    }
+
+    /// Like [`Self::add_image`], for a picture that was made ready on another
+    /// thread.
+    pub fn add_picture(&mut self, picture: Picture) -> ImageId {
         let id = ImageId(self.next_image);
         self.next_image += 1;
-        if bytes == 0 {
-            return id;
-        }
-        self.uploads.push(ImageUpload { id, w: width, h: height, rgba });
+        self.uploads.push((id, picture));
         id
     }
 
@@ -2007,6 +2006,15 @@ impl Context {
     }
     pub(crate) fn put_toasts(&mut self, t: Vec<crate::widgets::toast::ToastState>) {
         self.toasts = t;
+    }
+
+    /// A widget that is not on screen may matter in this frame.
+    pub(crate) fn follows_widgets(&self) -> bool {
+        self.focus.is_some()
+            || self.reveal.is_some()
+            || !self.open_popups.is_empty()
+            || self.access.on
+            || self.remote
     }
 
     /// Returns `true` if the popup `id` is open.
@@ -2135,12 +2143,41 @@ fn distance(from: Rect, to: Rect, dir: Vec2) -> Option<f32> {
 mod tests {
     use super::*;
     use crate::geometry::rect;
+    use crate::ui::Ui;
 
     fn frame(ctx: &mut Context, ev: &[Event], f: impl FnOnce(&mut Context)) {
         let t = ctx.time + 1.0 / 60.0;
         ctx.begin_frame(vec2(200.0, 200.0), 1.0, t, ev);
         f(ctx);
         ctx.end_frame();
+    }
+
+    #[test]
+    fn rows_skipped_together_leave_the_next_one_in_its_place() {
+        let after = |together: bool| {
+            let mut c = Context::new();
+            let mut next = None;
+            frame(&mut c, &[], |c| {
+                let l = c.layer(Id::new("l"), Order::Content);
+                let mut ui = Ui::new(c, l, Id::new("list"), rect(0.0, 0.0, 200.0, 200.0));
+                ui.spacing = 0.0;
+                if !(together && ui.skip_rows(1000, 56.0)) {
+                    for _ in 0..1000 {
+                        ui.allocate_response(vec2(200.0, 56.0), Sense::Hover);
+                    }
+                }
+                let row = ui.allocate_response(vec2(200.0, 55.0), Sense::Click);
+                next = Some((row.id, row.rect));
+            });
+            next
+        };
+        assert_eq!(after(true), after(false));
+
+        let mut c = Context::new();
+        c.set_focus(Some(Id::new("a row")));
+        let l = c.layer(Id::new("l"), Order::Content);
+        let mut ui = Ui::new(&mut c, l, Id::new("list"), rect(0.0, 0.0, 200.0, 200.0));
+        assert!(!ui.skip_rows(1000, 56.0), "the row that has the focus is lost");
     }
 
     #[test]

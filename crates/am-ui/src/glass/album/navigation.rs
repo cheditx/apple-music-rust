@@ -96,11 +96,13 @@ mod tests {
                     Page {
                         ink: Color::WHITE,
                         paper: Color::BLACK,
+                        mac: false,
                     }
                 } else {
                     Page {
                         ink: Color::BLACK,
                         paper: Color::WHITE,
+                        mac: false,
                     }
                 };
                 let scale = if dark { 1.25 } else { 1. };

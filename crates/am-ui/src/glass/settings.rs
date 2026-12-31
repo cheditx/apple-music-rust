@@ -1,6 +1,7 @@
 //! The Settings page and the audio diagnostics behind it.
 
 pub(super) mod browser;
+mod glass_level;
 mod outputs;
 
 use super::welcome::LANGUAGES;
@@ -9,8 +10,7 @@ use crate::preferences::Page;
 use crate::update::{Status, UpdateMessage};
 use am_audio::{Limitation, PathReport, Transport};
 use am_config::{
-    Backdrop, Corners, DesignStyle, GlassClarity, ImmersiveConfig, MixLength, Transition,
-    WindowButtons,
+    Backdrop, Corners, DesignStyle, ImmersiveConfig, MixLength, Transition, WindowButtons,
 };
 use am_core::AudioFormat;
 use rust_glass::prelude::*;
@@ -169,7 +169,8 @@ pub(super) fn choice(
     row(ui, title, text, wide, |ui, width| {
         let mut selected = on;
         let control = Segmented::new(&mut selected, labels).width(width);
-        ui.add(control);
+        // Without room for equal segments, the long words take some from the others.
+        ui.add(if width < wide { control.fit() } else { control });
         (selected != on).then_some(selected)
     })
 }
@@ -553,7 +554,7 @@ impl GlassApp {
             }
             self.size_setting(ui, config);
             self.choose_buttons(ui, false, config.ui.player_buttons);
-            self.style_settings(ui, config);
+            self.style_settings(ui, app, config);
             let text = tr("Show artwork beside the album or playlist title in wide windows.");
             if switch(ui, tr("Square Covers"), text, config.ui.square_covers) {
                 self.send(Message::SetSquareCovers(!config.ui.square_covers));
@@ -565,8 +566,13 @@ impl GlassApp {
 
     /// Which pages the sidebar lists.
     fn sidebar_settings(&mut self, ui: &mut Ui, config: &am_config::Config) {
-        use super::shell::HIDEABLE;
+        use super::shell::{ACCOUNT_NAME, HIDEABLE};
         group(ui, tr("Sidebar"), |ui| {
+            let text = tr("Next to your photo, at the bottom of the sidebar.");
+            let shown = !config.ui.hidden_sidebar.contains(ACCOUNT_NAME);
+            if switch(ui, tr("Account Name"), text, shown) {
+                self.send(Message::ToggleSidebarPage(ACCOUNT_NAME));
+            }
             let width = ui.available_width();
             let inside = ui.allocate(vec2(width, 0.0));
             let inside = Rect {
@@ -597,7 +603,7 @@ impl GlassApp {
     }
 
     /// The material of the bars and menus, and the frame of the window.
-    fn style_settings(&mut self, ui: &mut Ui, config: &am_config::Config) {
+    fn style_settings(&mut self, ui: &mut Ui, app: &App, config: &am_config::Config) {
         let designs = [
             DesignStyle::LiquidGlass,
             DesignStyle::Frosted,
@@ -612,17 +618,7 @@ impl GlassApp {
             self.send(Message::SetDesign(designs[index]));
         }
         if config.ui.design != DesignStyle::Solid {
-            let clarities = [
-                GlassClarity::Clear,
-                GlassClarity::Standard,
-                GlassClarity::Tinted,
-            ];
-            let on = clarities.iter().position(|glass| *glass == config.ui.glass);
-            let text = tr("How much shows through the glass.");
-            let labels = [tr("Clear|glass"), tr("Standard"), tr("Tinted")];
-            if let Some(index) = choice(ui, tr("Transparency"), text, on.unwrap_or(1), &labels) {
-                self.send(Message::SetGlassClarity(clarities[index]));
-            }
+            self.glass_level(ui, app, config.ui.glass);
         }
         let mut styles = vec![WindowButtons::Mac, WindowButtons::Windows];
         let mut labels = vec!["macOS", "Windows"];

@@ -80,8 +80,8 @@ impl Headless {
         let t0 = std::time::Instant::now();
         run_ui(&mut self.ctx, app, &self.info, size, self.ppp, self.time, events);
         self.info.ui_ms = t0.elapsed().as_secs_f32() * 1000.0;
-        for u in self.ctx.uploads.drain(..) {
-            self.renderer.add_image(u.id, u.w, u.h, &u.rgba);
+        for (id, picture) in self.ctx.uploads.drain(..) {
+            self.renderer.add_image(id, &picture);
         }
         self.renderer.upload_atlas(&mut self.ctx.text);
         for id in self.ctx.removed_images.drain(..) {
@@ -230,5 +230,57 @@ mod tests {
         let (clean, reused) = (draw(false), draw(true));
         let wrong = clean.iter().zip(&reused).filter(|(a, b)| a.abs_diff(**b) > 2).count();
         assert_eq!(wrong, 0, "values left over from the old letters");
+    }
+
+    /// Two pictures, one under glass, that change every frame until they are
+    /// taken away.
+    struct Video {
+        frame: u8,
+        shown: Option<ImageId>,
+    }
+
+    impl App for Video {
+        fn update(&mut self, ctx: &mut Context, _: &FrameInfo) {
+            self.frame += 1;
+            if self.frame < 5 {
+                let next = ctx.add_image(8, 8, [60 * self.frame, 40, 200, 255].repeat(64));
+                if let Some(old) = self.shown.replace(next) {
+                    ctx.remove_image(old);
+                }
+            } else if self.frame == 6 {
+                ctx.remove_image(self.shown.unwrap());
+            } else if self.frame == 8 {
+                ctx.add_scroll_energy(1.0);
+            }
+            let regular = ctx.theme.regular;
+            let mut painter = ctx.background();
+            painter.fill(rect(0.0, 0.0, 800.0, 400.0), Corner::Radius(0.0), Color::BLACK);
+            for x in [40.0, 640.0] {
+                let area = rect(x, 100.0, 100.0, 100.0);
+                let whole = rect(0.0, 0.0, 1.0, 1.0);
+                painter.image(area, Corner::Radius(8.0), self.shown.unwrap(), whole, Color::WHITE);
+            }
+            painter.glass(&Glass::new(rect(600.0, 60.0, 180.0, 90.0), Corner::Capsule, regular));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU"]
+    fn a_frame_drawn_in_part_looks_like_a_whole_one() {
+        let frames = |whole: bool| {
+            let mut headless = Headless::new(800, 400, 1.0).expect("GPU");
+            headless.set_full_redraw(whole);
+            let mut video = Video { frame: 0, shown: None };
+            let draw = |index| {
+                headless.step(&mut video, 0.016, &[]);
+                assert!(whole || index == 0 || headless.last_frame_partial(), "frame {index}");
+                headless.pixels()
+            };
+            (0..12).map(draw).collect::<Vec<_>>()
+        };
+        for (index, (part, whole)) in frames(false).iter().zip(&frames(true)).enumerate() {
+            let wrong = part.iter().zip(whole).filter(|(a, b)| a.abs_diff(**b) > 2).count();
+            assert_eq!(wrong, 0, "values of frame {index}");
+        }
     }
 }

@@ -436,8 +436,7 @@ impl GlassApp {
         self.immersive_bar(ctx, app, bar, show);
         let width = 372.0_f32.min(area.width() - 32.0);
         // As dark as the bar: the words are white, and the video may not be.
-        let mut glass = theme::regular(true);
-        glass.tint = glass.tint.map(|tint| song_tone::glass(tint, true));
+        let glass = theme::raised(true);
         let usual = std::mem::replace(&mut ctx.theme.thick, glass);
         // In a low window it scrolls.
         let room = (options.y - 60.0).max(200.0);
@@ -1141,8 +1140,7 @@ impl GlassApp {
         area: Rect,
         show: am_config::PlayerButtons,
     ) {
-        let mut material = theme::regular(true);
-        material.tint = material.tint.map(|tint| song_tone::glass(tint, true));
+        let material = theme::raised(true);
         Panel::new("immersive-bar", area)
             // Above the player itself, which a click brings forward.
             .order(Order::Modal)

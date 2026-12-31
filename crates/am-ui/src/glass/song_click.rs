@@ -30,14 +30,15 @@ impl Clicks {
     }
 }
 
-/// Only a mouse click on the body of a row can require a second click.
+/// Only a mouse click on the body of a row can require a second click, not one
+/// on the play `button` that the row shows.
 /// Read the preference on input, never for every visible song on a frame.
 pub(super) fn play(
     ui: &mut Ui,
     app: &App,
     row: &Response,
     track: &am_core::Track,
-    has_play_button: bool,
+    button: Option<Rect>,
 ) -> bool {
     if !(row.pressed || row.clicked()) || track.info.unavailable {
         return false;
@@ -65,13 +66,10 @@ pub(super) fn play(
     }
     let mut play = false;
     if row.clicked() {
-        let icon = Rect::from_center_size(
-            vec2(row.rect.max.x - 22.0, row.rect.center().y),
-            Vec2::splat(42.0),
-        );
-        let direct = has_play_button
-            && icon.contains(ui.ctx.input.press_origin)
-            && row.pointer.is_some_and(|p| icon.contains(p));
+        let direct = button.is_some_and(|area| {
+            area.contains(ui.ctx.input.press_origin)
+                && row.pointer.is_some_and(|p| area.contains(p))
+        });
         play = clicks.release(id, direct);
         if !play {
             ui.ctx.move_focus_to(row.id);

@@ -22,10 +22,6 @@ pub enum VideoMsg {
         song: String,
         result: Result<Option<HomeItem>, String>,
     },
-    OfAlbum {
-        album: String,
-        videos: Vec<HomeItem>,
-    },
     /// What the player says of the video it has opened.
     Named {
         title: String,
@@ -51,8 +47,6 @@ pub struct VideoState {
     pub(crate) expected: Option<Video>,
     /// How many times a menu asked for that.
     pub(crate) hopes: u32,
-    /// The videos of the album on screen.
-    pub(crate) album: Option<(String, Vec<HomeItem>)>,
 }
 
 pub(crate) fn of_item(item: &HomeItem) -> Option<Video> {
@@ -115,7 +109,6 @@ impl App {
                     Err(error) => tracing::warn!(%error, "video of the song unavailable"),
                 }
             }
-            VideoMsg::OfAlbum { album, videos } => self.video.album = Some((album, videos)),
             VideoMsg::Named { title, artist } => {
                 self.video.title = title;
                 self.video.artist = artist;
@@ -132,32 +125,6 @@ impl App {
             }
         }
         Task::none()
-    }
-
-    pub(crate) fn load_album_videos(&self, id: &str) -> Task<Message> {
-        // Only the catalog knows them.
-        if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Task::none();
-        }
-        let catalog = self.services.catalog.clone_refs();
-        let (asked, album) = (id.to_string(), id.to_string());
-        Task::perform(
-            async move { catalog.album_videos(&asked).await },
-            move |result| {
-                let videos = result.unwrap_or_else(|error| {
-                    tracing::warn!(%error, "videos of the album unavailable");
-                    Vec::new()
-                });
-                Message::Video(VideoMsg::OfAlbum { album, videos })
-            },
-        )
-    }
-
-    pub(crate) fn album_videos(&self, id: &str) -> &[HomeItem] {
-        match &self.video.album {
-            Some((album, videos)) if album == id => videos,
-            _ => &[],
-        }
     }
 }
 
@@ -180,6 +147,7 @@ mod tests {
             subtitle: String::new(),
             artwork: None,
             motion: None,
+            pick: Default::default(),
         };
         assert!(app.song_video("1").is_none(), "nothing is known yet");
         let _ = app.update_video(found("1", Ok(Some(item))));

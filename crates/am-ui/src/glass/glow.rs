@@ -101,7 +101,7 @@ impl GlassApp {
         if strength <= 0.01 || covered {
             return;
         }
-        let area = ctx.screen;
+        let area = ctx.screen.expand(crate::theme::BEYOND);
         for (backdrop, share, light) in self.leading_backdrops() {
             let opacity = if app.dark { light.dark } else { light.light };
             ctx.background().image(

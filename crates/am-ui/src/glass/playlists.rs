@@ -5,10 +5,10 @@ use crate::lang::{fill, tr};
 use rust_glass::prelude::*;
 use std::collections::HashSet;
 
-use super::album::{description, format_facts, line, Head, Page};
+use super::album::{album_formats, footer_lines, format_facts, line, Head, Page};
 use super::GlassApp;
 use crate::collections::local_playlist_row;
-use crate::playlist_view::PlaylistSort;
+use crate::playlist_view::{PlaylistSort, Totals};
 use crate::theme::{colors, rounded, spacing, Metrics};
 use crate::widgets;
 use crate::{App, Message, Screen};
@@ -32,7 +32,7 @@ enum Card<'a> {
 
 impl GlassApp {
     pub(super) fn draw_my_playlists(&mut self, ui: &mut Ui, app: &App, metrics: Metrics) {
-        widgets::page_title(ui, tr("My Playlists"), None, app.dark);
+        widgets::page_title(ui, tr("All Playlists"), None, app.dark);
         if app.account_mark() != 0
             && widgets::plain_button(ui, tr("New Folder…"), Icon::Folder).clicked()
         {
@@ -207,15 +207,18 @@ impl GlassApp {
             .map_or(app.detail_tracks.as_slice(), |(_, _, ordered, _)| {
                 ordered.as_slice()
             });
+        let songs = &app.detail_tracks;
+        let count = || Totals {
+            millis: length_of(songs),
+            formats: album_formats(app, app.detail_album.as_ref(), songs),
+        };
         let mut page = None;
         if let Some((id, ..)) = &playlist {
-            let head = self.draw_head(ui, app, metrics, &playlist_head(app, id, all));
+            let totals = self.playlist_view.totals(count);
+            let head = playlist_head(app, id, all, totals);
+            let head = self.draw_head(ui, app, metrics, &head);
             page = Some(head);
             super::downloads::draw_playlist_progress(ui, app);
-            let about = app.detail_playlist.as_ref();
-            if let Some(text) = about.and_then(|p| p.description.as_deref()) {
-                description(ui, head, id, &plain_text(text));
-            }
         } else {
             self.detail_header(ui, app, metrics, all);
             ui.space(spacing::XL);
@@ -224,15 +227,21 @@ impl GlassApp {
             }
         }
         if let (Some((id, sort, ..)), Some(page)) = (&playlist, page) {
-            if !app.detail_tracks.is_empty() {
-                self.playlist_tools(ui, page, id, *sort);
-                ui.space(spacing::MD);
+            if page.mac {
+                columns_head(ui, page);
+            } else {
+                if !app.detail_tracks.is_empty() {
+                    self.playlist_tools(ui, page, id, *sort);
+                    ui.space(spacing::MD);
+                }
+                line(ui, page, 0.0);
             }
-            line(ui, page, 0.0);
         } else {
             widgets::divider(ui);
         }
-        ui.space(spacing::SM);
+        if !page.is_some_and(|page| page.mac) {
+            ui.space(spacing::SM);
+        }
         if app.detail_tracks.is_empty() {
             let (title, subtitle) = if app.detail_loading {
                 (
@@ -259,8 +268,9 @@ impl GlassApp {
         } else {
             self.draw_tracks(ui, &app.detail_tracks, usize::MAX, app);
         }
-        if matches!(app.screen, Screen::Playlist(_)) && !app.detail_tracks.is_empty() {
-            footer(ui, app);
+        if let Some(page) = page.filter(|_| !app.detail_tracks.is_empty()) {
+            let millis = self.playlist_view.totals(count).millis;
+            footer_lines(ui, page, &footer(app, millis));
         }
     }
 
@@ -351,7 +361,7 @@ impl GlassApp {
                 .first()
                 .map_or("Apple Music", |track| track.artist.as_str()),
         };
-        let meta = summary(app).join(" · ");
+        let meta = summary(app, length_of(&app.detail_tracks)).join(" · ");
 
         let text_left = if side { cover.max.x + 28.0 } else { area.min.x };
         let text_width = area.max.x - text_left;
@@ -431,6 +441,25 @@ impl GlassApp {
             });
         });
     }
+}
+
+/// The names over the columns of a playlist on a Mac.
+fn columns_head(ui: &mut Ui, page: Page) {
+    let spacing = std::mem::replace(&mut ui.spacing, 0.0);
+    let area = ui.allocate(vec2(ui.available_width(), 51.0));
+    let style = TextStyle::new(12.0).weight(Weight::Semibold);
+    let middle = area.min.y + 35.0;
+    for (name, x) in [
+        (tr("Song"), area.min.x + 23.5),
+        (tr("Time"), area.max.x - 75.0),
+    ] {
+        let name = ui.layout_text(name, &style);
+        let at = vec2(x, middle - name.size.y * 0.5);
+        ui.painter().text(at, &name, page.soft());
+    }
+    let between = rect(area.max.x - 102.0, middle - 7.0, 1.0, 14.0);
+    ui.painter().fill(between, 0.0, page.ink.alpha(0.13));
+    ui.spacing = spacing;
 }
 
 /// What the songs are ordered by. The chosen key carries an arrow, and choosing
@@ -517,17 +546,6 @@ pub(super) fn track_count(count: usize) -> String {
 }
 
 /// Wrapped text across the page.
-fn paragraph(ui: &mut Ui, text: &str, color: Color) {
-    if text.is_empty() {
-        return;
-    }
-    let width = ui.available_width();
-    let layout = ui.layout_text(text, &TextStyle::new(13.0).wrap(width));
-    let area = ui.allocate(vec2(width, layout.size.y));
-    ui.painter().text(area.min, &layout, color);
-    ui.space(spacing::MD);
-}
-
 /// Editorial copy without its HTML tags and common entities.
 pub(super) fn plain_text(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
@@ -591,7 +609,7 @@ pub(super) fn length(minutes: u64) -> String {
 }
 
 /// Date, size and rights, under the last track of a playlist.
-fn footer(ui: &mut Ui, app: &App) {
+fn footer(app: &App, millis: u64) -> Vec<String> {
     let about = app.detail_playlist.as_ref();
     let mut lines = Vec::new();
     if let Some(date) = about.and_then(|p| long_date(p.modified.as_deref()?)) {
@@ -599,11 +617,6 @@ fn footer(ui: &mut Ui, app: &App) {
     }
     // Partial sums would mislead while pages are still arriving.
     if !app.detail_loading {
-        let millis: u64 = app
-            .detail_tracks
-            .iter()
-            .filter_map(|track| track.duration_ms)
-            .sum();
         lines.push(format!(
             "{}, {}",
             track_count(app.detail_tracks.len()),
@@ -615,12 +628,15 @@ fn footer(ui: &mut Ui, app: &App) {
     } else if let Some(curator) = about.and_then(|p| p.curator.as_deref()) {
         lines.push(fill("By {0}", &[&curator]));
     }
-    ui.space(spacing::MD);
-    paragraph(ui, &lines.join("\n"), colors::secondary(app.dark));
+    lines
+}
+
+fn length_of(tracks: &[am_core::Track]) -> u64 {
+    tracks.iter().filter_map(|track| track.duration_ms).sum()
 }
 
 /// Number of tracks and total length of the open collection.
-fn summary(app: &App) -> Vec<String> {
+fn summary(app: &App, millis: u64) -> Vec<String> {
     let loaded = app.detail_tracks.len();
     let mut parts = vec![track_count(loaded)];
     if app.detail_loading {
@@ -630,12 +646,7 @@ fn summary(app: &App) -> Vec<String> {
         parts.push(tr("loading…").into());
         return parts;
     }
-    let minutes = app
-        .detail_tracks
-        .iter()
-        .filter_map(|track| track.duration_ms)
-        .sum::<u64>()
-        / 60_000;
+    let minutes = millis / 60_000;
     if minutes > 0 {
         parts.push(fill("{0} min", &[&minutes]));
     }
@@ -644,7 +655,12 @@ fn summary(app: &App) -> Vec<String> {
 
 /// The head of any playlist: of Apple Music, of the account or of this
 /// computer.
-fn playlist_head<'a>(app: &'a App, id: &'a str, tracks: &'a [am_core::Track]) -> Head<'a> {
+fn playlist_head<'a>(
+    app: &'a App,
+    id: &'a str,
+    tracks: &'a [am_core::Track],
+    totals: Totals,
+) -> Head<'a> {
     // Editorial playlists of the catalog may have an animation.
     let catalog = id.starts_with("pl.");
     let owned = app.playlists.iter().any(|p| p.id.0 == id);
@@ -652,7 +668,9 @@ fn playlist_head<'a>(app: &'a App, id: &'a str, tracks: &'a [am_core::Track]) ->
         .detail_playlist
         .as_ref()
         .and_then(|p| p.curator.as_deref());
-    let written = summary(app).into_iter().map(|text| (None, text));
+    let written = summary(app, totals.millis)
+        .into_iter()
+        .map(|text| (None, text));
     Head {
         release: None,
         id,
@@ -660,16 +678,15 @@ fn playlist_head<'a>(app: &'a App, id: &'a str, tracks: &'a [am_core::Track]) ->
         motion: catalog.then(|| format!("playlists/{id}")),
         subtitle: curator.unwrap_or(tr("Playlist")),
         artist: None,
-        facts: written
-            .chain(format_facts(
-                app,
-                app.detail_album.as_ref(),
-                &app.detail_tracks,
-            ))
-            .collect(),
+        facts: written.chain(format_facts(totals.formats)).collect(),
         tracks,
         addable: (catalog && !owned && app.connected()).then_some("playlists"),
         // A playlist of this computer has nothing to download as a whole.
+        about: app
+            .detail_playlist
+            .as_ref()
+            .and_then(|playlist| playlist.description.as_deref())
+            .map(plain_text),
         download: local_playlist_row(id)
             .is_none()
             .then(|| (id.to_string(), tr("Download"))),

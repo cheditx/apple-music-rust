@@ -48,7 +48,7 @@ async fn artwork_behind_text() {
         };
         // Empty points between controls in the page margin and player well.
         let page = luma(1190, 98);
-        let player = luma(638, 842);
+        let player = luma(900, 842);
         println!("{name}: page {page:.3}, player {player:.3}");
         if dark {
             assert!(page < 0.27 && player < 0.37, "{name}");
