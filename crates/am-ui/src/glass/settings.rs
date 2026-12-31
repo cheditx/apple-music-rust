@@ -436,6 +436,15 @@ impl GlassApp {
                 self.send(Message::SetCorners(all[index]));
             }
         }
+        let text = tr("Keep playing in the system tray when you close the window.");
+        if switch(
+            ui,
+            tr("Close to System Tray"),
+            text,
+            config.ui.close_to_tray,
+        ) {
+            self.send(Message::SetCloseToTray(!config.ui.close_to_tray));
+        }
     }
 
     /// What the immersive player shows, here and in its own menu.

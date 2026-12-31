@@ -114,6 +114,10 @@ pub trait App {
     /// Called when the window becomes hidden, minimized, occluded, or visible
     /// again. Apps can stop decoders and other work that does not need a frame.
     fn window_visibility_changed(&mut self, _ctx: &mut Context, _visible: bool) {}
+    /// Called when another thread wakes the event loop, even while the window
+    /// is hidden or minimized. Apps can respond with [`Context::show_window`],
+    /// [`Context::hide_window`], or [`Context::close_window`].
+    fn wake(&mut self, _ctx: &mut Context) {}
 }
 
 /// An image for the window and the task bar, in RGBA order with 8 bits per
@@ -830,12 +834,15 @@ impl<A: App> Host<A> {
 }
 
 impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
-    fn user_event(&mut self, _: &ActiveEventLoop, ev: HostEvent) {
+    fn user_event(&mut self, el: &ActiveEventLoop, ev: HostEvent) {
         self.update_suspension();
         use accesskit_winit::WindowEvent as W;
         let ev = match ev {
             HostEvent::Access(ev) => ev,
             HostEvent::Wake => {
+                self.app.wake(&mut self.ctx);
+                self.run_commands(el);
+                self.update_suspension();
                 if !self.is_suspended() {
                     self.redraw = true;
                 }

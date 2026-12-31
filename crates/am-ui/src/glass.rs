@@ -1,6 +1,6 @@
 use crate::lang::{fill, tr};
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -450,9 +450,44 @@ struct GlassApp {
     welcome: welcome::Welcome,
     /// Apple's page to sign in on, while it is open.
     web_signin: Option<welcome::web::SignInView>,
+    tray: Option<crate::tray::Tray>,
+    tray_commands: Arc<Mutex<VecDeque<crate::tray::TrayCommand>>>,
+    hidden_in_tray: bool,
+    force_quit: bool,
 }
 
 impl GlassApp {
+    fn sync_tray(&mut self) {
+        let (close_to_tray, playing) = {
+            let app = self.app.lock();
+            (
+                app.config().ui.close_to_tray,
+                app.transport == am_audio::Transport::Playing,
+            )
+        };
+        if close_to_tray && self.tray.is_none() {
+            let input = self.input.clone();
+            let commands = self.tray_commands.clone();
+            let waker = self.waker.clone();
+            self.tray = crate::tray::Tray::start(
+                move |message| {
+                    let _ = input.send(message);
+                },
+                move |command| {
+                    commands.lock().push_back(command);
+                    if let Some(waker) = waker.lock().clone() {
+                        waker.wake();
+                    }
+                },
+            );
+        } else if !close_to_tray && self.tray.is_some() {
+            self.tray = None;
+            self.hidden_in_tray = false;
+        }
+        if let Some(tray) = &mut self.tray {
+            tray.sync(!self.hidden_in_tray, playing);
+        }
+    }
     fn send(&self, message: Message) {
         let _ = self.input.send(message);
     }
@@ -1742,23 +1777,56 @@ impl AppTrait for GlassApp {
         self.send(Message::Editor(dropped));
     }
 
-    fn close_requested(&mut self, _: &mut Context) -> bool {
+    fn close_requested(&mut self, ctx: &mut Context) -> bool {
         tracing::info!("native window close requested");
-        let mut app = self.app.lock();
-        let size = self
-            .last_window_size
-            .unwrap_or((self.window_points.x, self.window_points.y));
-        if size.0.is_finite() && size.1.is_finite() && size.0 > 0.0 && size.1 > 0.0 {
-            app.window_size = Some(size);
+        let hide = {
+            let mut app = self.app.lock();
+            let size = self
+                .last_window_size
+                .unwrap_or((self.window_points.x, self.window_points.y));
+            if size.0.is_finite() && size.1.is_finite() && size.0 > 0.0 && size.1 > 0.0 {
+                app.window_size = Some(size);
+            }
+            app.save_config_if_changed();
+            app.save_session_state();
+            app.config().ui.close_to_tray
+                && !self.force_quit
+                && app.updater.status != crate::update::Status::Ready
+                && self.tray.is_some()
+        };
+        if hide {
+            self.hidden_in_tray = true;
+            ctx.hide_window();
+            self.sync_tray();
+            return false;
         }
-        app.save_config_if_changed();
-        app.save_session_state();
         true
+    }
+
+    fn wake(&mut self, ctx: &mut Context) {
+        while let Some(command) = self.tray_commands.lock().pop_front() {
+            match command {
+                crate::tray::TrayCommand::ToggleVisible => {
+                    self.hidden_in_tray = !self.hidden_in_tray;
+                    if self.hidden_in_tray {
+                        ctx.hide_window();
+                    } else {
+                        ctx.show_window();
+                    }
+                }
+                crate::tray::TrayCommand::Quit => {
+                    self.force_quit = true;
+                    ctx.close_window();
+                }
+            }
+        }
+        self.sync_tray();
     }
 
     fn setup(&mut self, ctx: &mut Context) {
         tracing::info!("glass app setup");
         *self.waker.lock() = ctx.waker();
+        self.sync_tray();
         if !self.install_fonts(ctx) {
             self.send(Message::LoadFonts);
         }
@@ -1790,6 +1858,7 @@ impl AppTrait for GlassApp {
     }
 
     fn update(&mut self, ctx: &mut Context, _: &FrameInfo) {
+        self.sync_tray();
         self.receive_fonts(ctx);
         let notifications = {
             let mut app = self.app.lock();
@@ -2103,6 +2172,10 @@ pub fn run(services: Arc<Services>, link: Option<String>) -> Result<(), String> 
             big_player: Default::default(),
             card_motion: Default::default(),
             drag_reorder: None,
+            tray: None,
+            tray_commands: Default::default(),
+            hidden_in_tray: false,
+            force_quit: false,
             track_drag: None,
             drag_rows: Vec::new(),
             on_screen: None,
@@ -2438,6 +2511,10 @@ pub(crate) mod preview_tests {
             text_editing: false,
             links_requested: Default::default(),
             playlist_view: Default::default(),
+            tray: None,
+            tray_commands: Default::default(),
+            hidden_in_tray: false,
+            force_quit: false,
             open_folders: Default::default(),
             big_player: Default::default(),
             card_motion: Default::default(),
@@ -3853,6 +3930,10 @@ pub(crate) mod preview_tests {
             big_player: Default::default(),
             card_motion: Default::default(),
             drag_reorder: None,
+            tray: None,
+            tray_commands: Default::default(),
+            hidden_in_tray: false,
+            force_quit: false,
             track_drag: None,
             drag_rows: Vec::new(),
             on_screen: None,

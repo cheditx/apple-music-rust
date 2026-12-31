@@ -478,6 +478,9 @@ pub struct UiConfig {
     /// Font family chosen for the emoji, Apple's until then, if there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub emoji: Option<String>,
+    /// Keep the app running in the system tray when the window is closed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub close_to_tray: bool,
 }
 
 impl Default for UiConfig {
@@ -499,6 +502,7 @@ impl Default for UiConfig {
             language: None,
             font: None,
             emoji: None,
+            close_to_tray: false,
         }
     }
 }
@@ -836,10 +840,20 @@ mod tests {
         config.ui.immersive.clock = false;
         config.ui.immersive.backdrop = Backdrop::Cover;
         config.audio.mix_length = MixLength::Short;
+        config.ui.close_to_tray = true;
         let text = toml::to_string(&config).unwrap();
         assert!(text.contains("player_style = \"immersive\""));
         assert!(text.contains("mix_length = \"short\""));
         assert!(text.contains("clock = false") && text.contains("backdrop = \"cover\""));
+        assert!(text.contains("close_to_tray = true"));
         assert_eq!(toml::from_str::<Config>(&text).unwrap(), config);
+    }
+
+    #[test]
+    fn close_to_tray_defaults_off_and_is_omitted_until_enabled() {
+        let config = Config::default();
+        assert!(!config.ui.close_to_tray);
+        let text = toml::to_string(&config).unwrap();
+        assert!(!text.contains("close_to_tray"));
     }
 }

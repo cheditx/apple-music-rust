@@ -49,6 +49,12 @@ re_mp4 = "0.4"
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # MPRIS, the media controls of the desktop.
 zbus = "5"
+# System tray (StatusNotifierItem over D-Bus, no GTK required).
+ksni = { version = "0.3", features = ["blocking"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+# Native system tray icon and context menu.
+tray-icon = "0.21"
 
 [target.'cfg(windows)'.dependencies]
 # Shows Apple's own player, the only one allowed to play the videos.

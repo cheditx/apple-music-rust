@@ -52,6 +52,7 @@ mod track_edits;
 mod track_menu;
 mod track_sync;
 mod transition;
+mod tray;
 mod update;
 mod video;
 mod widgets;
@@ -780,6 +781,7 @@ pub enum Message {
     SetWindowButtons(am_config::WindowButtons),
     SetCorners(am_config::Corners),
     SetImmersive(am_config::ImmersiveConfig),
+    SetCloseToTray(bool),
     /// Jumps to a place of the queue, which stays as it is.
     PlayQueued(usize),
     CreatePlaylist,
@@ -3599,6 +3601,7 @@ impl App {
             }
             Message::SetCorners(corners) => self.services.config.lock().ui.corners = corners,
             Message::SetImmersive(shown) => self.services.config.lock().ui.immersive = shown,
+            Message::SetCloseToTray(on) => self.services.config.lock().ui.close_to_tray = on,
             Message::SetScale(scale) => self.services.config.lock().ui.scale = scale,
             Message::SetAppearance(appearance) => {
                 self.dark = match appearance {
