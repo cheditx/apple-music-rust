@@ -28,8 +28,10 @@ use crate::track::AppleTrackSource;
 
 /// Maximum concurrent preload network tasks.
 pub const MAX_CONCURRENT_PRELOADS: usize = 2;
-/// Global RAM budget for all cached preload entries (strictly <= 150 MB).
-pub const MAX_CACHE_BYTES: usize = 150_000_000;
+/// Default soft RAM budget for all cached preload entries (256 MiB).
+pub const DEFAULT_MEMORY_BUDGET_BYTES: usize = 256 * 1024 * 1024;
+/// Backwards-compatible alias for [`DEFAULT_MEMORY_BUDGET_BYTES`].
+pub const MAX_CACHE_BYTES: usize = DEFAULT_MEMORY_BUDGET_BYTES;
 /// Maximum RAM dedicated to decrypted segments inside a single Hot entry.
 pub const MAX_HOT_ENTRY_BYTES: usize = 32 * 1024 * 1024;
 /// Upper bound for cached signed URLs and FairPlay keys.
@@ -207,6 +209,9 @@ pub struct PreloadStats {
     pub hot_entries: usize,
     pub warm_entries: usize,
     pub total_bytes: usize,
+    pub hot_bytes: usize,
+    pub warm_bytes: usize,
+    pub budget_bytes: usize,
     pub in_flight: usize,
     /// Songs asked for in advance.
     pub window: usize,
@@ -219,6 +224,10 @@ struct CachedAsset {
     fetched_at: Instant,
     ttl: Duration,
     last_used: Instant,
+    /// Encoded init segment and resolved playlist metadata bytes.
+    plan_bytes: usize,
+    /// Owned Hot-tier media segment bytes (0 for Warm entries).
+    segment_bytes: usize,
     byte_size: usize,
 }
 
@@ -228,11 +237,9 @@ impl CachedAsset {
     }
 
     fn recompute_bytes(&mut self) {
-        let segments_bytes: usize = self.hot_segments.iter().map(|seg| seg.len()).sum();
-        self.byte_size = self
-            .plan
-            .estimated_metadata_bytes()
-            .saturating_add(segments_bytes);
+        self.plan_bytes = self.plan.estimated_metadata_bytes();
+        self.segment_bytes = self.hot_segments.iter().map(|seg| seg.len()).sum();
+        self.byte_size = self.plan_bytes.saturating_add(self.segment_bytes);
     }
 
     fn into_preloaded(self, song_id: String, format: AudioFormat) -> PreloadedEntry {
@@ -623,7 +630,7 @@ impl Default for PreloadManager {
 
 impl PreloadManager {
     pub fn new() -> Self {
-        Self::with_limits(MAX_CACHE_BYTES, MAX_HOT_ENTRY_BYTES, MAX_TTL)
+        Self::with_limits(DEFAULT_MEMORY_BUDGET_BYTES, MAX_HOT_ENTRY_BYTES, MAX_TTL)
     }
 
     /// Creates a manager with explicit RAM/TTL bounds (used by tests and tuning).
@@ -640,6 +647,12 @@ impl PreloadManager {
             ))),
             semaphore: Arc::new(Semaphore::new(MAX_CONCURRENT_PRELOADS)),
         }
+    }
+
+    /// Overrides the soft RAM budget in bytes (used by tests and tuning).
+    pub fn with_memory_budget(self, budget_bytes: usize) -> Self {
+        self.state.lock().max_cache_bytes = budget_bytes;
+        self
     }
 
     /// Overrides the reconciliation debounce delay (used by tests).
@@ -749,10 +762,18 @@ impl PreloadManager {
         state.purge_expired(now);
         let mut hot_entries = 0;
         let mut warm_entries = 0;
+        let mut hot_bytes = 0usize;
+        let mut warm_bytes = 0usize;
         for entry in state.entries.values() {
             match entry.tier {
-                PreloadTier::Hot => hot_entries += 1,
-                PreloadTier::Warm => warm_entries += 1,
+                PreloadTier::Hot => {
+                    hot_entries += 1;
+                    hot_bytes = hot_bytes.saturating_add(entry.byte_size);
+                }
+                PreloadTier::Warm => {
+                    warm_entries += 1;
+                    warm_bytes = warm_bytes.saturating_add(entry.byte_size);
+                }
             }
         }
         PreloadStats {
@@ -760,6 +781,9 @@ impl PreloadManager {
             hot_entries,
             warm_entries,
             total_bytes: state.total_bytes,
+            hot_bytes,
+            warm_bytes,
+            budget_bytes: state.max_cache_bytes,
             in_flight: state.in_flight,
             window: state.active_window.len(),
         }
@@ -1043,6 +1067,8 @@ impl PreloadManager {
                             fetched_at,
                             ttl,
                             last_used: now,
+                            plan_bytes: 0,
+                            segment_bytes: 0,
                             byte_size: 0,
                         };
                         if !entry.is_expired(now) {
@@ -1251,6 +1277,8 @@ mod tests {
             fetched_at: Instant::now(),
             ttl,
             last_used: Instant::now(),
+            plan_bytes: 0,
+            segment_bytes: 0,
             byte_size: 0,
         };
         entry.recompute_bytes();
