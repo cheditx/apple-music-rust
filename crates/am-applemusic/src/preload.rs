@@ -9,6 +9,7 @@
 //! skip, shuffle, repeat, format or queue changes. Network fetches are capped at
 //! [`MAX_CONCURRENT_PRELOADS`] permits so active playback is never starved or throttled.
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -309,6 +310,8 @@ struct PreloadState {
     debounce_delay: Duration,
     debounce_token: CancellationToken,
     backoff_until: Option<Instant>,
+    /// Lowest queue index (`>= 1`) evicted or rejected by the soft budget for the active window.
+    budget_cutoff: Option<usize>,
     max_cache_bytes: usize,
     max_hot_entry_bytes: usize,
     max_ttl: Duration,
@@ -327,10 +330,37 @@ impl PreloadState {
             debounce_delay: DEFAULT_DEBOUNCE,
             debounce_token: CancellationToken::new(),
             backoff_until: None,
+            budget_cutoff: None,
             max_cache_bytes,
             max_hot_entry_bytes,
             max_ttl: max_ttl.min(MAX_TTL),
         }
+    }
+
+    fn queue_distance(&self, key: &CacheKey) -> Option<usize> {
+        if self.active_context.as_ref() != Some(&key.context) {
+            return None;
+        }
+        self.active_window
+            .iter()
+            .position(|req| req.song_id == key.song_id)
+    }
+
+    fn tighten_cutoff(&mut self, index: usize) {
+        if index == 0 {
+            return;
+        }
+        self.budget_cutoff = Some(self.budget_cutoff.map_or(index, |prev| prev.min(index)));
+    }
+
+    fn has_farther_evictable_warm(&self, dist: usize) -> bool {
+        self.entries.iter().any(|(key, entry)| {
+            entry.tier == PreloadTier::Warm
+                && match self.queue_distance(key) {
+                    None => true,
+                    Some(other) => other > dist,
+                }
+        })
     }
 
     fn reset_debounce(&mut self) -> CancellationToken {
@@ -405,10 +435,21 @@ impl PreloadState {
     fn build_pending_jobs(&mut self, context: &PreloadContext, now: Instant) -> Vec<PreloadJob> {
         let mut jobs = Vec::new();
         let window = self.active_window.clone();
-        for req in window {
+        for (index, req) in window.into_iter().enumerate() {
             let key = CacheKey::new(req.song_id.clone(), context.clone());
             if self.in_flight_tasks.contains_key(&key) {
                 continue;
+            }
+            // Anti-thrash guard: never starve next_1 (index 0), and stop admitting
+            // farther Warm entries once the soft budget or eviction cutoff is hit.
+            if index > 0 && req.tier == PreloadTier::Warm {
+                if self.budget_cutoff.is_some_and(|cut| index >= cut) {
+                    continue;
+                }
+                if self.total_bytes >= self.max_cache_bytes {
+                    self.tighten_cutoff(index);
+                    continue;
+                }
             }
             let spawn_plan = match self.entries.get(&key) {
                 Some(existing) if existing.tier >= req.tier => None,
@@ -550,6 +591,23 @@ impl PreloadState {
 
     fn insert_or_replace(&mut self, key: CacheKey, entry: CachedAsset, now: Instant) {
         self.purge_expired(now);
+        let old_bytes = self.entries.get(&key).map_or(0, |old| old.byte_size);
+        let projected = self
+            .total_bytes
+            .saturating_sub(old_bytes)
+            .saturating_add(entry.byte_size);
+        let dist = self.queue_distance(&key);
+        if entry.tier == PreloadTier::Warm {
+            if let Some(d) = dist.filter(|d| *d >= 1) {
+                let blocked_by_cutoff = self.budget_cutoff.is_some_and(|cut| d >= cut);
+                let overflows_without_victim =
+                    projected > self.max_cache_bytes && !self.has_farther_evictable_warm(d);
+                if blocked_by_cutoff || overflows_without_victim {
+                    self.tighten_cutoff(d);
+                    return;
+                }
+            }
+        }
         if let Some(old) = self.entries.remove(&key) {
             self.total_bytes = self.total_bytes.saturating_sub(old.byte_size);
         }
@@ -559,25 +617,42 @@ impl PreloadState {
         self.evict_to_budget(protected.as_ref());
     }
 
+    fn is_protected(&self, key: &CacheKey, protected: Option<&CacheKey>) -> bool {
+        Some(key) == protected || self.queue_distance(key) == Some(0)
+    }
+
     fn evict_to_budget(&mut self, protected: Option<&CacheKey>) {
         while self.total_bytes > self.max_cache_bytes {
-            // Prefer evicting Warm entries by oldest `last_used` first so N+1 Hot survives.
+            // Evict detached Warm entries first, then farthest queue-distance Warm entries
+            // (`next_5 -> next_4 -> next_3 -> next_2`), breaking ties by oldest `last_used`.
             let warm_victim = self
                 .entries
                 .iter()
-                .filter(|(key, entry)| entry.tier == PreloadTier::Warm && Some(*key) != protected)
-                .min_by_key(|(_, entry)| entry.last_used)
+                .filter(|(key, entry)| {
+                    entry.tier == PreloadTier::Warm && !self.is_protected(key, protected)
+                })
+                .max_by_key(|(key, entry)| {
+                    let priority = self.queue_distance(key).unwrap_or(usize::MAX);
+                    (priority, Reverse(entry.last_used))
+                })
                 .map(|(key, _)| key.clone());
             if let Some(victim) = warm_victim {
+                if let Some(dist) = self.queue_distance(&victim) {
+                    self.tighten_cutoff(dist);
+                }
                 let _ = self.remove_entry(&victim);
                 continue;
             }
-            // Otherwise drop decrypted segments from the oldest non-protected Hot entry.
+            // Defensive fallback: shed segments from any non-next_1, non-protected Hot entry
+            // farthest from the head of the queue.
             let hot_victim = self
                 .entries
                 .iter()
-                .filter(|(key, _)| Some(*key) != protected)
-                .min_by_key(|(_, entry)| entry.last_used)
+                .filter(|(key, _)| !self.is_protected(key, protected))
+                .max_by_key(|(key, entry)| {
+                    let priority = self.queue_distance(key).unwrap_or(usize::MAX);
+                    (priority, Reverse(entry.last_used))
+                })
                 .map(|(key, _)| key.clone());
             if let Some(victim) = hot_victim {
                 if let Some(entry) = self.entries.get_mut(&victim) {
@@ -590,26 +665,13 @@ impl PreloadState {
                         continue;
                     }
                 }
+                if let Some(dist) = self.queue_distance(&victim) {
+                    self.tighten_cutoff(dist);
+                }
                 let _ = self.remove_entry(&victim);
                 continue;
             }
-            // Only the protected entry remains. If even it exceeds the budget,
-            // drop its buffered segments while preserving the Warm plan if possible.
-            if let Some(key) = protected {
-                if let Some(entry) = self.entries.get_mut(key) {
-                    if !entry.hot_segments.is_empty() {
-                        let drop_bytes =
-                            entry.hot_segments.pop().map_or(0, |segment| segment.len());
-                        entry.byte_size = entry.byte_size.saturating_sub(drop_bytes);
-                        self.total_bytes = self.total_bytes.saturating_sub(drop_bytes);
-                        if entry.hot_segments.is_empty() {
-                            entry.tier = PreloadTier::Warm;
-                        }
-                        continue;
-                    }
-                }
-                let _ = self.remove_entry(key);
-            }
+            // Only protected next_1 remains: keep it intact even when over soft budget.
             break;
         }
     }
@@ -683,6 +745,7 @@ impl PreloadManager {
             state.total_bytes = 0;
             state.active_window.clear();
             state.active_context = None;
+            state.budget_cutoff = None;
             let debounce = state.reset_debounce();
             let mut tokens = state.take_all_in_flight();
             tokens.push(debounce);
@@ -709,6 +772,7 @@ impl PreloadManager {
             tokens.push(state.reset_debounce());
             state.active_window.clear();
             state.active_context = Some(context.clone());
+            state.budget_cutoff = None;
             (dropped, cancelled, tokens)
         };
         cancel_all(tokens);
@@ -846,6 +910,7 @@ impl PreloadManager {
             let mut cancelled_tokens = state.take_dropped_in_flight(&keep, context);
             let cancelled = cancelled_tokens.len();
             state.retain_window(&keep, context);
+            state.budget_cutoff = None;
             let old_window = std::mem::replace(&mut state.active_window, deduped.clone());
             state.active_context = Some(context.clone());
 
@@ -1366,12 +1431,17 @@ mod tests {
         state.insert_or_replace(wk1.clone(), warm1, t0);
         state.insert_or_replace(wk2.clone(), warm2, t0);
         state.insert_or_replace(hk.clone(), hot, t0);
-        assert!(state.total_bytes <= 300, "total={}", state.total_bytes);
+        // Hot N+1 (318 B) exceeds the 300 B soft cap, so both Warm entries are evicted
+        // while Hot survives intact without stripping its segments.
         assert!(state.entries.contains_key(&hk), "Hot N+1 must survive");
+        assert_eq!(state.entries[&hk].tier, PreloadTier::Hot);
+        assert_eq!(state.entries[&hk].segment_bytes, 120);
+        assert_eq!(state.total_bytes, state.entries[&hk].byte_size);
         assert!(
             !state.entries.contains_key(&wk1),
             "oldest Warm evicted first"
         );
+        assert!(!state.entries.contains_key(&wk2));
 
         // Expired entries are purged on access.
         let mut short = fake_entry(
