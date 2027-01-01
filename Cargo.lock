@@ -351,6 +351,7 @@ dependencies = [
  "am-cloudsync",
  "am-core",
  "am-db",
+ "am-local",
  "am-meta",
  "parking_lot",
  "serde_json",

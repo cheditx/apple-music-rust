@@ -446,7 +446,7 @@ fn run() -> Result<()> {
     ));
 
     let services = Arc::new(Services {
-        catalog: Catalog::with_shared(db, apple_slot.clone()),
+        catalog: Catalog::with_shared(db, apple_slot.clone()).with_found_covers(&paths.data_dir),
         engine: engine.clone(),
         events: parking_lot::Mutex::new(events),
         config: parking_lot::Mutex::new(config),

@@ -6,8 +6,10 @@
 //! track is missing instead of silently dropping it.
 
 mod custom;
+mod found_covers;
 
 pub use custom::{embedded_cover, load_custom, save_custom, CustomError, CustomTrack};
+pub use found_covers::{is_found_cover, FoundCovers};
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

@@ -11,6 +11,7 @@ description = "Provider-neutral catalog facade over Apple Music and the local li
 am-core.workspace = true
 am-cloudsync.workspace = true
 am-db.workspace = true
+am-local.workspace = true
 am-applemusic.workspace = true
 am-meta.workspace = true
 parking_lot.workspace = true

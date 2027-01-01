@@ -119,6 +119,9 @@ impl TrackProps {
                 artwork
                     .url_template
                     .strip_prefix("file:")
+                    // One found with the file was not chosen: saving must not
+                    // turn it into one.
+                    .filter(|picture| !am_local::is_found_cover(picture))
                     .map(str::to_string)
             })
         });

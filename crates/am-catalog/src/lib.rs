@@ -127,6 +127,8 @@ pub struct Catalog {
     daap_library_cache: Arc<Mutex<Option<Vec<am_cloudsync::daap::DaapTrackRef>>>>,
     /// `miid` lists of the stations, paged locally without downloading them again.
     daap_station_cache: Arc<Mutex<std::collections::HashMap<u32, DaapStationCacheEntry>>>,
+    /// The covers found with the local songs, when there is a place to keep them.
+    found_covers: Option<Arc<am_local::FoundCovers>>,
 }
 
 impl Catalog {
@@ -136,6 +138,7 @@ impl Catalog {
             apple: Arc::new(RwLock::new(apple)),
             daap_library_cache: Arc::new(Mutex::new(None)),
             daap_station_cache: Arc::new(Mutex::new(std::collections::HashMap::new())),
+            found_covers: None,
         }
     }
 
@@ -146,7 +149,31 @@ impl Catalog {
             apple,
             daap_library_cache: Arc::new(Mutex::new(None)),
             daap_station_cache: Arc::new(Mutex::new(std::collections::HashMap::new())),
+            found_covers: None,
         }
+    }
+
+    /// Shows the covers found with the local songs, keeping copies in `data_dir`.
+    pub fn with_found_covers(mut self, data_dir: &std::path::Path) -> Self {
+        self.found_covers = Some(Arc::new(am_local::FoundCovers::new(data_dir)));
+        self
+    }
+
+    /// The cover of each local song: the one chosen for it, or else the one found
+    /// with its file.
+    async fn local_covers(
+        &self,
+        paths: Vec<String>,
+    ) -> Result<std::collections::HashMap<String, String>, CatalogError> {
+        let chosen = self.db.custom_covers().await?;
+        let mut covers = match self.found_covers.clone() {
+            Some(found) => tokio::task::spawn_blocking(move || found.of(&paths))
+                .await
+                .unwrap_or_default(),
+            None => Default::default(),
+        };
+        covers.extend(chosen);
+        Ok(covers)
     }
 
     /// Home as Apple Music builds it for this account, with the charts.
@@ -560,14 +587,15 @@ impl Catalog {
         let Some((row, added)) = self.db.local_track_by_path(path).await? else {
             return Ok(None);
         };
-        let cover = self.db.custom_info(path).await?.and_then(|info| info.cover);
-        Ok(Some(local_to_track(&row, cover.as_ref(), added)))
+        let covers = self.local_covers(vec![row.path.clone()]).await?;
+        Ok(Some(local_to_track(&row, covers.get(&row.path), added)))
     }
 
     /// All local tracks, as domain tracks.
     pub async fn local_tracks(&self) -> Result<Vec<Track>, CatalogError> {
         let rows = self.db.local_tracks_with_dates().await?;
-        let covers = self.db.custom_covers().await?;
+        let paths = rows.iter().map(|(row, _)| row.path.clone()).collect();
+        let covers = self.local_covers(paths).await?;
         Ok(rows
             .iter()
             .map(|(row, added)| local_to_track(row, covers.get(&row.path), *added))
@@ -577,7 +605,8 @@ impl Catalog {
     /// Local albums, grouped from the tracks.
     pub async fn local_albums(&self) -> Result<Vec<Album>, CatalogError> {
         let rows = self.db.list_local_tracks().await?;
-        let covers = self.db.custom_covers().await?;
+        let paths = rows.iter().map(|row| row.path.clone()).collect();
+        let covers = self.local_covers(paths).await?;
         let mut out: Vec<Album> = Vec::new();
         for row in rows {
             if let Some(album) = out
@@ -606,7 +635,8 @@ impl Catalog {
     /// Tracks of a local album.
     pub async fn local_album_tracks(&self, album: &str) -> Result<Vec<Track>, CatalogError> {
         let rows = self.db.list_local_tracks().await?;
-        let covers = self.db.custom_covers().await?;
+        let paths = rows.iter().map(|row| row.path.clone()).collect();
+        let covers = self.local_covers(paths).await?;
         Ok(rows
             .iter()
             .filter(|r| r.album == album)
