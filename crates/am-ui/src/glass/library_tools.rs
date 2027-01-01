@@ -38,34 +38,48 @@ fn genres(tracks: &[Track]) -> Vec<String> {
 }
 
 fn songs_shown(tracks: &[Track], genre: Option<&str>, query: &str) -> Vec<Track> {
-    let found = crate::playlist_view::matching(tracks, query);
-    match genre {
-        None => found,
-        Some(genre) => found
-            .iter()
-            .filter(|track| genre_of(track) == Some(genre))
-            .cloned()
-            .collect(),
+    let Some(genre) = genre else {
+        return crate::playlist_view::matching(tracks, query);
+    };
+    let keep = |track: &Track| genre_of(track) == Some(genre);
+    // Size the result using references. Growing a vector of whole songs
+    // repeatedly while the library is locked is much more expensive.
+    if query.trim().is_empty() {
+        let selected: Vec<_> = tracks.iter().filter(|track| keep(track)).collect();
+        return selected.into_iter().cloned().collect();
     }
+    let mut found = crate::playlist_view::matching(tracks, query);
+    found.retain(keep);
+    // One letter can match the whole library. Keep only the selected genre's space.
+    found.shrink_to_fit();
+    found
 }
 
-/// Albums matching `query`, in the chosen order. `added` has the date each
-/// album of the account was saved; those without one go last.
-fn albums_shown(
+/// Only date order needs to look up when the account saved each album.
+fn albums_shown<'a>(
     albums: &[Album],
-    added: &HashMap<&str, &str>,
+    dates: impl Iterator<Item = (&'a str, &'a str)>,
     sort: AlbumSort,
     query: &str,
 ) -> Vec<Album> {
     let words: Vec<String> = query.split_whitespace().map(fold).collect();
-    let mut shown: Vec<Album> = albums
-        .iter()
-        .filter(|album| {
-            let text = fold(&format!("{}\n{}", album.title, album.artist));
-            words.iter().all(|word| text.contains(word))
-        })
-        .cloned()
-        .collect();
+    let mut shown = if words.is_empty() {
+        albums.to_vec()
+    } else {
+        albums
+            .iter()
+            .filter(|album| {
+                let text = fold(&format!("{}\n{}", album.title, album.artist));
+                words.iter().all(|word| text.contains(word))
+            })
+            .cloned()
+            .collect()
+    };
+    let added: HashMap<_, _> = if sort.key == AlbumKey::Added {
+        dates.collect()
+    } else {
+        HashMap::new()
+    };
     // The library comes by artist, then title.
     match sort.key {
         AlbumKey::Artist => {}
@@ -355,6 +369,7 @@ impl GlassApp {
         let albums = &app.library.albums;
         let query = self.library_tools.albums_query.trim();
         if query.is_empty() && sort == AlbumSort::default() {
+            self.library_tools.albums = None;
             self.draw_albums(ui, albums, usize::MAX, metrics);
             return;
         }
@@ -365,11 +380,10 @@ impl GlassApp {
             }
             _ => {
                 let account = app.library.account_albums.as_deref().unwrap_or_default();
-                let added = account
+                let dates = account
                     .iter()
-                    .filter_map(|a| Some((a.album.id.0.as_str(), a.added.as_deref()?)))
-                    .collect();
-                let rows = Arc::new(albums_shown(albums, &added, sort, query));
+                    .filter_map(|a| Some((a.album.id.0.as_str(), a.added.as_deref()?)));
+                let rows = Arc::new(albums_shown(albums, dates, sort, query));
                 self.library_tools.albums = Some((revision, query.to_owned(), sort, rows.clone()));
                 rows
             }
@@ -517,15 +531,19 @@ mod tests {
             about: Default::default(),
         };
         let albums = [album("a", "Zenith"), album("b", "Été"), album("c", "Local")];
-        let added = HashMap::from([("a", "2026-01-01"), ("b", "2026-05-01")]);
+        let added = [("a", "2026-01-01"), ("b", "2026-05-01")];
         let ids = |key, descending, query| {
             let sort = AlbumSort { key, descending };
-            albums_shown(&albums, &added, sort, query)
+            let dates = added
+                .into_iter()
+                .inspect(|_| assert_eq!(key, AlbumKey::Added));
+            albums_shown(&albums, dates, sort, query)
                 .iter()
                 .map(|a| a.id.0.clone())
                 .collect::<Vec<_>>()
         };
         assert_eq!(ids(AlbumKey::Title, false, ""), ["b", "c", "a"]);
+        assert_eq!(ids(AlbumKey::Artist, true, "  "), ["c", "b", "a"]);
         assert_eq!(ids(AlbumKey::Added, true, ""), ["b", "a", "c"]);
         assert_eq!(ids(AlbumKey::Added, false, ""), ["a", "b", "c"]);
         assert_eq!(ids(AlbumKey::Artist, false, "ete aurora"), ["b"]);
@@ -584,6 +602,8 @@ mod tests {
     #[test]
     fn a_genre_and_a_search_narrow_together() {
         let tracks = [song(0, "Pop"), song(1, "Rock"), song(2, "Rock")];
+        assert_eq!(songs_shown(&tracks, Some("Rock"), "  "), tracks[1..]);
+        assert!(songs_shown(&tracks, Some("Jazz"), "").is_empty());
         let shown = songs_shown(&tracks, Some("Rock"), &tracks[2].title);
         assert_eq!(shown, [tracks[2].clone()]);
     }

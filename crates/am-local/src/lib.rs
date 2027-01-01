@@ -92,6 +92,7 @@ pub async fn scan_folder(
     db.add_folder(&folder.display().to_string()).await?;
     let mut seen = Vec::new();
     let mut read_whole = true;
+    let mut found_song = false;
 
     for entry in WalkDir::new(folder)
         .max_depth(config.max_depth)
@@ -122,17 +123,23 @@ pub async fn scan_folder(
         seen.push(path.to_path_buf());
 
         match import_file(db, path, config).await {
-            Ok(true) => report.imported += 1,
-            Ok(false) => report.skipped += 1,
+            Ok(true) => {
+                report.imported += 1;
+                found_song = true;
+            }
+            Ok(false) => {
+                report.skipped += 1;
+                found_song = found_song || is_edited_song(db, path, config).await?;
+            }
             Err(e) => {
                 report.errors.push(format!("{}: {e}", path.display()));
                 report.skipped += 1;
             }
         }
     }
-    // A folder without music, or that can't be read, may be on a disk that is not
-    // connected: its songs stay.
-    if read_whole && report.visited > 0 {
+    // A folder without a usable song, or that can't be read, may be on a disk that is
+    // not connected: its songs stay.
+    if read_whole && found_song {
         report.removed = forget_missing(db, folder, &seen).await?;
     }
     Ok(report)
@@ -157,6 +164,12 @@ async fn forget_missing(db: &Db, folder: &Path, seen: &[PathBuf]) -> Result<usiz
         }
     }
     Ok(removed)
+}
+
+/// Whether a skipped file is a song of the library with tags edited by hand.
+async fn is_edited_song(db: &Db, path: &Path, config: &ScanConfig) -> Result<bool, DbError> {
+    let big_enough = std::fs::metadata(path).is_ok_and(|m| m.len() >= config.min_file_bytes);
+    Ok(big_enough && db.custom_info(&path.display().to_string()).await?.is_some())
 }
 
 /// Imports one file. `Ok(false)` means "skipped on purpose".

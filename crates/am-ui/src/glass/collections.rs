@@ -248,7 +248,10 @@ impl GlassApp {
             match face {
                 PLAYLISTS => self.playlist_choices(ui, menu, face_id, position, track, app),
                 QUEUE => self.queue_choices(ui, menu, face_id, track),
-                LASTFM => self.lastfm_menu(ui, menu, face_id, track, app),
+                LASTFM => {
+                    let current = current_play(track, app.now_playing(), queued);
+                    self.lastfm_menu(ui, menu, face_id, track, app, current)
+                }
                 MINI => self.mini_choices(ui, app, menu, Some(face_id)),
                 _ => ScrollArea::new()
                     .id(match face {
@@ -297,7 +300,7 @@ impl GlassApp {
         let playable = !track.info.unavailable;
 
         // Playing.
-        let current = queued.is_none() && app.now_playing().is_some_and(|now| now.id == track.id);
+        let current = current_play(track, app.now_playing(), queued);
         if current {
             let playing = app.transport_state() == am_audio::Transport::Playing;
             let (label, icon) = if playing {
@@ -652,7 +655,7 @@ impl GlassApp {
     ) {
         back_item(ui, face_id);
         let close = |ui: &mut Ui| ui.ctx.set_popup(menu, false);
-        let current = queued.is_none() && app.now_playing().is_some_and(|now| now.id == track.id);
+        let current = current_play(track, app.now_playing(), queued);
         self.properties_item(ui, menu, track);
         if let Some(row) = am_catalog::local_row(&track.id.0) {
             let label = match app.services.platform.os {
@@ -926,6 +929,16 @@ fn group_line(ui: &mut Ui) {
     ui.space(4.0);
 }
 
+/// The same song can be playing now and appear again in Playing Next.
+/// Only menus for the current play can change that play's scrobble.
+fn current_play(
+    track: &am_core::Track,
+    now: Option<&am_core::Track>,
+    queued: Option<usize>,
+) -> bool {
+    queued.is_none() && now.is_some_and(|song| song.id == track.id)
+}
+
 /// The row that goes back to the first face of the menu.
 pub(super) fn back_item(ui: &mut Ui, face_id: Id) {
     back_to(ui, face_id, 0);
@@ -960,6 +973,23 @@ fn open_album(
             None => Message::OpenTrackAlbum(track.id.0.clone()),
         },
     )
+}
+
+#[cfg(test)]
+mod current_play_tests {
+    use super::current_play;
+    use crate::glass::preview_tests::track;
+
+    #[test]
+    fn a_queued_copy_has_no_actions_for_the_current_play() {
+        let playing = track(0);
+        let copy = playing.clone();
+        assert!(current_play(&copy, Some(&playing), None));
+        assert!(!current_play(&copy, Some(&playing), Some(0)));
+        assert!(!current_play(&copy, Some(&playing), Some(7)));
+        assert!(!current_play(&track(1), Some(&playing), None));
+        assert!(!current_play(&copy, None, None));
+    }
 }
 
 #[cfg(test)]
