@@ -159,6 +159,19 @@ impl Catalog {
         self
     }
 
+    /// Reads the covers of some of the local songs that are new or changed, for a
+    /// few seconds. `true` when it read any: there are more to show, and maybe to read.
+    pub async fn read_new_covers(&self) -> Result<bool, CatalogError> {
+        let Some(found) = self.found_covers.clone() else {
+            return Ok(false);
+        };
+        let rows = self.db.list_local_tracks().await?;
+        let paths: Vec<String> = rows.into_iter().map(|row| row.path).collect();
+        let time = std::time::Duration::from_secs(5);
+        let read = tokio::task::spawn_blocking(move || found.read(&paths, time)).await;
+        Ok(read.is_ok_and(|read| read > 0))
+    }
+
     /// The cover of each local song: the one chosen for it, or else the one found
     /// with its file.
     async fn local_covers(

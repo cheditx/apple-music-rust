@@ -6,14 +6,17 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// The folder of the copies, inside the data folder.
 pub const FOUND_COVERS: &str = "found-covers";
 /// Longest side of a copy.
 const SIDE: u32 = 600;
 const INDEX: &str = "index.tsv";
+/// Songs read at once. Reading waits on the disk more than it computes.
+const READERS: usize = 4;
 /// Images beside the songs that are their cover, best first.
 const NAMES: [&str; 3] = ["cover", "folder", "front"];
 const EXTENSIONS: [&str; 3] = ["jpg", "jpeg", "png"];
@@ -35,6 +38,26 @@ struct Seen {
     copy: String,
 }
 
+/// The size and date of a file.
+fn stamp(path: &Path) -> Option<(u64, u64)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |since| since.as_secs());
+    Some((meta.len(), modified))
+}
+
+/// The cover image of `folder`.
+fn image_in(folder: &Path) -> Option<String> {
+    NAMES
+        .iter()
+        .flat_map(|name| EXTENSIONS.map(|e| folder.join(format!("{name}.{e}"))))
+        .find(|image| image.is_file())
+        .map(|image| image.display().to_string())
+}
+
 pub struct FoundCovers {
     dir: PathBuf,
     seen: Mutex<Option<HashMap<String, Seen>>>,
@@ -48,58 +71,99 @@ impl FoundCovers {
         }
     }
 
-    /// The cover of each of `songs` that has one. Reads the files, so it belongs
-    /// on a thread that may block.
+    /// The cover of each of `songs` that is already known. Opens no song, so the
+    /// library never waits for it.
     pub fn of(&self, songs: &[String]) -> HashMap<String, String> {
-        let mut held = self.seen.lock().unwrap_or_else(|held| held.into_inner());
-        let seen = held.get_or_insert_with(|| self.read_index());
-        let mut changed = false;
-        let mut beside: HashMap<PathBuf, String> = HashMap::new();
+        let mut beside: HashMap<PathBuf, Option<String>> = HashMap::new();
         let mut covers = HashMap::new();
         for song in songs {
             let path = Path::new(song);
-            let mut copy = self.remembered(seen, song, path, &mut changed);
+            let Some(mut copy) = self.known(song, path) else {
+                continue;
+            };
             if copy.is_empty() {
-                if let Some(folder) = path.parent() {
-                    copy = beside
+                let image = path.parent().and_then(|folder| {
+                    beside
                         .entry(folder.to_path_buf())
-                        .or_insert_with(|| self.image_in(folder, seen, &mut changed))
-                        .clone();
+                        .or_insert_with(|| image_in(folder))
+                        .clone()
+                });
+                if let Some(image) = image {
+                    copy = self.known(&image, Path::new(&image)).unwrap_or_default();
                 }
             }
             if !copy.is_empty() {
                 covers.insert(song.clone(), self.dir.join(copy).display().to_string());
             }
         }
-        if changed {
-            self.write_index(seen);
-        }
         covers
     }
 
-    /// The copy of the picture of `path`, which is a song or an image.
-    fn remembered(
-        &self,
-        seen: &mut HashMap<String, Seen>,
-        key: &str,
-        path: &Path,
-        changed: &mut bool,
-    ) -> String {
-        let Ok(meta) = std::fs::metadata(path) else {
-            return String::new();
+    /// Reads those of `songs` that are new or changed, a few at once, until `time`
+    /// has passed. Says how many files it read: none means that all are known.
+    /// Reads the files, so it belongs on a thread that may block.
+    pub fn read(&self, songs: &[String], time: Duration) -> usize {
+        let started = Instant::now();
+        let next = AtomicUsize::new(0);
+        let read = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..READERS {
+                scope.spawn(|| {
+                    while started.elapsed() < time {
+                        let Some(song) = songs.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                            break;
+                        };
+                        read.fetch_add(self.read_one(song), Ordering::Relaxed);
+                    }
+                });
+            }
+        });
+        let read = read.into_inner();
+        if read > 0 {
+            self.write_index();
+        }
+        read
+    }
+
+    /// Reads a song and the image beside it, where needed. The number of files read.
+    fn read_one(&self, song: &str) -> usize {
+        let path = Path::new(song);
+        let mut read = 0;
+        let copy = match self.known(song, path) {
+            Some(copy) => copy,
+            None => match self.take(song, path) {
+                Some(copy) => {
+                    read += 1;
+                    copy
+                }
+                None => return read,
+            },
         };
-        let size = meta.len();
-        let modified = meta
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map_or(0, |since| since.as_secs());
-        if let Some(known) = seen.get(key) {
-            let kept = known.copy.is_empty() || self.dir.join(&known.copy).is_file();
-            if known.size == size && known.modified == modified && kept {
-                return known.copy.clone();
+        if copy.is_empty() {
+            if let Some(image) = path.parent().and_then(image_in) {
+                let path = Path::new(&image);
+                if self.known(&image, path).is_none() && self.take(&image, path).is_some() {
+                    read += 1;
+                }
             }
         }
+        read
+    }
+
+    /// What is held for `path`, if the file is still as it was when read.
+    fn known(&self, key: &str, path: &Path) -> Option<String> {
+        let (size, modified) = stamp(path)?;
+        let mut held = self.seen.lock().unwrap_or_else(|held| held.into_inner());
+        let seen = held.get_or_insert_with(|| self.read_index());
+        let known = seen.get(key)?;
+        let kept = known.copy.is_empty() || self.dir.join(&known.copy).is_file();
+        (known.size == size && known.modified == modified && kept).then(|| known.copy.clone())
+    }
+
+    /// Reads the picture of `path`, which is a song or an image, and copies it.
+    /// The lock is not held meanwhile.
+    fn take(&self, key: &str, path: &Path) -> Option<String> {
+        let (size, modified) = stamp(path)?;
         let image = path
             .extension()
             .and_then(|e| e.to_str())
@@ -112,7 +176,8 @@ impl FoundCovers {
         let copy = bytes
             .and_then(|bytes| self.keep(&bytes))
             .unwrap_or_default();
-        seen.insert(
+        let mut held = self.seen.lock().unwrap_or_else(|held| held.into_inner());
+        held.get_or_insert_with(|| self.read_index()).insert(
             key.to_string(),
             Seen {
                 size,
@@ -120,27 +185,7 @@ impl FoundCovers {
                 copy: copy.clone(),
             },
         );
-        *changed = true;
-        copy
-    }
-
-    /// The copy of the cover image of `folder`.
-    fn image_in(
-        &self,
-        folder: &Path,
-        seen: &mut HashMap<String, Seen>,
-        changed: &mut bool,
-    ) -> String {
-        for name in NAMES {
-            for extension in EXTENSIONS {
-                let image = folder.join(format!("{name}.{extension}"));
-                if image.is_file() {
-                    let key = image.display().to_string();
-                    return self.remembered(seen, &key, &image, changed);
-                }
-            }
-        }
-        String::new()
+        Some(copy)
     }
 
     /// Writes a small copy of a picture and gives its name.
@@ -157,8 +202,10 @@ impl FoundCovers {
             picture = picture.thumbnail(SIDE, SIDE);
         }
         std::fs::create_dir_all(&self.dir).ok()?;
-        // A copy cut short by a full disk must not be taken for the picture.
-        let part = file.with_extension("part");
+        // A copy cut short by a full disk must not be taken for the picture. Songs
+        // of one album are read at once, so each writes its own.
+        static PARTS: AtomicUsize = AtomicUsize::new(0);
+        let part = file.with_extension(format!("{}.part", PARTS.fetch_add(1, Ordering::Relaxed)));
         let written = picture
             .to_rgb8()
             .save_with_format(&part, image::ImageFormat::Jpeg)
@@ -191,9 +238,11 @@ impl FoundCovers {
             .collect()
     }
 
-    fn write_index(&self, seen: &HashMap<String, Seen>) {
-        let text: String = seen
+    fn write_index(&self) {
+        let held = self.seen.lock().unwrap_or_else(|held| held.into_inner());
+        let text: String = held
             .iter()
+            .flatten()
             .map(|(key, s)| format!("{key}\t{}\t{}\t{}\n", s.size, s.modified, s.copy))
             .collect();
         if std::fs::create_dir_all(&self.dir).is_ok() {
@@ -223,7 +272,11 @@ mod tests {
             })
             .collect();
 
-        let found = FoundCovers::new(dir.path()).of(&songs);
+        let covers = FoundCovers::new(dir.path());
+        assert!(covers.of(&songs).is_empty(), "nothing is read to answer");
+        assert!(covers.read(&songs, Duration::from_secs(60)) > 0);
+        assert_eq!(covers.read(&songs, Duration::from_secs(60)), 0);
+        let found = covers.of(&songs);
         assert_eq!(found.len(), 2);
         assert_eq!(found[&songs[0]], found[&songs[1]]);
         assert!(is_found_cover(&found[&songs[0]]));
@@ -239,7 +292,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let song = dir.path().join("a.mp3");
         std::fs::write(&song, b"no tags").expect("song");
-        let found = FoundCovers::new(dir.path()).of(&[song.display().to_string()]);
-        assert!(found.is_empty());
+        let songs = [song.display().to_string()];
+        let covers = FoundCovers::new(dir.path());
+        assert_eq!(covers.read(&songs, Duration::from_secs(60)), 1);
+        assert!(covers.of(&songs).is_empty());
     }
 }

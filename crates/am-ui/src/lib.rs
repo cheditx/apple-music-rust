@@ -24,6 +24,7 @@ mod collection_menu;
 mod collections;
 mod connect;
 mod control;
+mod cover_scan;
 mod data_move;
 mod discord;
 mod download_groups;
@@ -569,6 +570,8 @@ pub enum Message {
     },
     RefreshLibrary,
     LibraryLoaded(Box<LibrarySnapshot>),
+    /// A part of the covers of the local songs was read; `true` if any was new.
+    CoversRead(bool),
     OpenAlbum(String),
     /// An action on a whole album or playlist.
     Collection(collection_menu::CollectionMessage),
@@ -1519,6 +1522,8 @@ pub struct App {
     dark: bool,
     /// When the theme of the system was last looked up.
     theme_checked: Instant,
+    covers_wanted: bool,
+    covers_reading: bool,
     path: PathReport,
     devices: Vec<DeviceInfo>,
     lyrics: Vec<am_applemusic::lyrics::LyricLine>,
@@ -1858,6 +1863,8 @@ impl App {
                 .filter(|_| config.ui.follow_system_theme)
                 .unwrap_or(config.ui.dark),
             theme_checked: Instant::now(),
+            covers_wanted: false,
+            covers_reading: false,
             path: PathReport::empty(),
             devices: Vec::new(),
             lyrics: Vec::new(),
@@ -3273,7 +3280,9 @@ impl App {
                     Message::LibraryLoaded(Box::new(r))
                 });
             }
+            Message::CoversRead(any) => return self.covers_read(any),
             Message::LibraryLoaded(snapshot) => {
+                self.covers_wanted = true;
                 let mut snapshot = *snapshot;
                 if snapshot.local_tracks.is_empty() && !snapshot.tracks.is_empty() {
                     snapshot.local_tracks = snapshot.tracks.clone();
@@ -4257,6 +4266,9 @@ impl App {
             Message::Tick => {
                 self.follow_system_theme();
                 self.save_config_if_changed();
+                if let Some(read) = self.read_covers() {
+                    return Task::batch([read, Task::done(Message::Tick)]);
+                }
                 if self.update_due() {
                     let check = UpdateMessage::Check { asked: false };
                     return Task::batch([self.update_updater(check), Task::done(Message::Tick)]);
