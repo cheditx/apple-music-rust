@@ -432,8 +432,13 @@ impl PreloadState {
         (needs_dispatch, summary)
     }
 
-    fn build_pending_jobs(&mut self, context: &PreloadContext, now: Instant) -> Vec<PreloadJob> {
+    fn build_pending_jobs(
+        &mut self,
+        context: &PreloadContext,
+        now: Instant,
+    ) -> (Vec<PreloadJob>, usize) {
         let mut jobs = Vec::new();
+        let mut budget_skipped_count = 0usize;
         let window = self.active_window.clone();
         for (index, req) in window.into_iter().enumerate() {
             let key = CacheKey::new(req.song_id.clone(), context.clone());
@@ -444,10 +449,12 @@ impl PreloadState {
             // farther Warm entries once the soft budget or eviction cutoff is hit.
             if index > 0 && req.tier == PreloadTier::Warm {
                 if self.budget_cutoff.is_some_and(|cut| index >= cut) {
+                    budget_skipped_count += 1;
                     continue;
                 }
                 if self.total_bytes >= self.max_cache_bytes {
                     self.tighten_cutoff(index);
+                    budget_skipped_count += 1;
                     continue;
                 }
             }
@@ -473,7 +480,7 @@ impl PreloadState {
                 });
             }
         }
-        jobs
+        (jobs, budget_skipped_count)
     }
 
     fn register_task(&mut self, key: CacheKey) -> (u64, CancellationToken) {
@@ -563,19 +570,24 @@ impl PreloadState {
         }
     }
 
-    fn retain_window(&mut self, keep: &HashSet<&str>, context: &PreloadContext) {
+    fn retain_window(&mut self, keep: &HashSet<&str>, context: &PreloadContext) -> (usize, usize) {
         let drop_keys: Vec<CacheKey> = self
             .entries
             .keys()
             .filter(|key| &key.context != context || !keep.contains(key.song_id.as_str()))
             .cloned()
             .collect();
+        let evicted = drop_keys.len();
+        let mut reclaimed_bytes = 0usize;
         for key in drop_keys {
-            let _ = self.remove_entry(&key);
+            if let Some(removed) = self.remove_entry(&key) {
+                reclaimed_bytes = reclaimed_bytes.saturating_add(removed.byte_size);
+            }
         }
+        (evicted, reclaimed_bytes)
     }
 
-    fn drop_mismatched(&mut self, context: &PreloadContext) -> usize {
+    fn drop_mismatched(&mut self, context: &PreloadContext) -> (usize, usize) {
         let drop_keys: Vec<CacheKey> = self
             .entries
             .keys()
@@ -583,10 +595,13 @@ impl PreloadState {
             .cloned()
             .collect();
         let dropped = drop_keys.len();
+        let mut reclaimed_bytes = 0usize;
         for key in drop_keys {
-            let _ = self.remove_entry(&key);
+            if let Some(removed) = self.remove_entry(&key) {
+                reclaimed_bytes = reclaimed_bytes.saturating_add(removed.byte_size);
+            }
         }
-        dropped
+        (dropped, reclaimed_bytes)
     }
 
     fn insert_or_replace(&mut self, key: CacheKey, entry: CachedAsset, now: Instant) {
@@ -604,6 +619,14 @@ impl PreloadState {
                     projected > self.max_cache_bytes && !self.has_farther_evictable_warm(d);
                 if blocked_by_cutoff || overflows_without_victim {
                     self.tighten_cutoff(d);
+                    tracing::debug!(
+                        used_bytes = self.total_bytes,
+                        budget_bytes = self.max_cache_bytes,
+                        evicted_count = 0usize,
+                        reclaimed_bytes = 0usize,
+                        budget_skipped_count = 1usize,
+                        "preload entry skipped due to memory budget"
+                    );
                     return;
                 }
             }
@@ -614,14 +637,26 @@ impl PreloadState {
         self.total_bytes = self.total_bytes.saturating_add(entry.byte_size);
         let protected = (entry.tier == PreloadTier::Hot).then(|| key.clone());
         self.entries.insert(key, entry);
-        self.evict_to_budget(protected.as_ref());
+        let (evicted_count, reclaimed_bytes) = self.evict_to_budget(protected.as_ref());
+        if evicted_count > 0 {
+            tracing::debug!(
+                used_bytes = self.total_bytes,
+                budget_bytes = self.max_cache_bytes,
+                evicted_count,
+                reclaimed_bytes,
+                budget_skipped_count = 0usize,
+                "preload memory budget evicted entries"
+            );
+        }
     }
 
     fn is_protected(&self, key: &CacheKey, protected: Option<&CacheKey>) -> bool {
         Some(key) == protected || self.queue_distance(key) == Some(0)
     }
 
-    fn evict_to_budget(&mut self, protected: Option<&CacheKey>) {
+    fn evict_to_budget(&mut self, protected: Option<&CacheKey>) -> (usize, usize) {
+        let mut evicted_count = 0usize;
+        let mut reclaimed_bytes = 0usize;
         while self.total_bytes > self.max_cache_bytes {
             // Evict detached Warm entries first, then farthest queue-distance Warm entries
             // (`next_5 -> next_4 -> next_3 -> next_2`), breaking ties by oldest `last_used`.
@@ -640,7 +675,10 @@ impl PreloadState {
                 if let Some(dist) = self.queue_distance(&victim) {
                     self.tighten_cutoff(dist);
                 }
-                let _ = self.remove_entry(&victim);
+                if let Some(removed) = self.remove_entry(&victim) {
+                    evicted_count += 1;
+                    reclaimed_bytes = reclaimed_bytes.saturating_add(removed.byte_size);
+                }
                 continue;
             }
             // Defensive fallback: shed segments from any non-next_1, non-protected Hot entry
@@ -657,23 +695,30 @@ impl PreloadState {
             if let Some(victim) = hot_victim {
                 if let Some(entry) = self.entries.get_mut(&victim) {
                     if !entry.hot_segments.is_empty() {
-                        self.total_bytes = self.total_bytes.saturating_sub(entry.byte_size);
+                        let old_bytes = entry.byte_size;
+                        self.total_bytes = self.total_bytes.saturating_sub(old_bytes);
                         entry.hot_segments.clear();
                         entry.tier = PreloadTier::Warm;
                         entry.recompute_bytes();
                         self.total_bytes = self.total_bytes.saturating_add(entry.byte_size);
+                        reclaimed_bytes = reclaimed_bytes
+                            .saturating_add(old_bytes.saturating_sub(entry.byte_size));
                         continue;
                     }
                 }
                 if let Some(dist) = self.queue_distance(&victim) {
                     self.tighten_cutoff(dist);
                 }
-                let _ = self.remove_entry(&victim);
+                if let Some(removed) = self.remove_entry(&victim) {
+                    evicted_count += 1;
+                    reclaimed_bytes = reclaimed_bytes.saturating_add(removed.byte_size);
+                }
                 continue;
             }
             // Only protected next_1 remains: keep it intact even when over soft budget.
             break;
         }
+        (evicted_count, reclaimed_bytes)
     }
 }
 
@@ -739,8 +784,11 @@ impl PreloadManager {
 
     /// Cancels all in-flight tasks and clears every cached plan and segment.
     pub fn clear(&self) {
-        let tokens = {
+        let (evicted_count, reclaimed_bytes, budget_bytes, tokens) = {
             let mut state = self.state.lock();
+            let evicted_count = state.entries.len();
+            let reclaimed_bytes = state.total_bytes;
+            let budget_bytes = state.max_cache_bytes;
             state.entries.clear();
             state.total_bytes = 0;
             state.active_window.clear();
@@ -749,17 +797,27 @@ impl PreloadManager {
             let debounce = state.reset_debounce();
             let mut tokens = state.take_all_in_flight();
             tokens.push(debounce);
-            tokens
+            (evicted_count, reclaimed_bytes, budget_bytes, tokens)
         };
         cancel_all(tokens);
+        if reclaimed_bytes > 0 {
+            tracing::debug!(
+                used_bytes = 0usize,
+                budget_bytes,
+                evicted_count,
+                reclaimed_bytes,
+                budget_skipped_count = 0usize,
+                "preload cache cleared"
+            );
+        }
     }
 
     /// Drops cached entries and cancels in-flight work whose format, exclusive mode,
     /// or device no longer matches `context`.
     pub fn invalidate_mismatched(&self, context: &PreloadContext) {
-        let (dropped, cancelled, tokens) = {
+        let (dropped, reclaimed_bytes, used_bytes, budget_bytes, cancelled, tokens) = {
             let mut state = self.state.lock();
-            let dropped = state.drop_mismatched(context);
+            let (dropped, reclaimed_bytes) = state.drop_mismatched(context);
             let mut tokens = state.take_mismatched_in_flight(context);
             let context_changed = state
                 .active_context
@@ -773,10 +831,25 @@ impl PreloadManager {
             state.active_window.clear();
             state.active_context = Some(context.clone());
             state.budget_cutoff = None;
-            (dropped, cancelled, tokens)
+            (
+                dropped,
+                reclaimed_bytes,
+                state.total_bytes,
+                state.max_cache_bytes,
+                cancelled,
+                tokens,
+            )
         };
         cancel_all(tokens);
-        tracing::debug!(dropped, cancelled, "invalidated mismatched preload entries");
+        tracing::debug!(
+            used_bytes,
+            budget_bytes,
+            evicted_count = dropped,
+            reclaimed_bytes,
+            budget_skipped_count = 0usize,
+            cancelled,
+            "invalidated mismatched preload entries"
+        );
     }
 
     /// Returns the tier and declared quality of a fresh cached entry, if present.
@@ -896,6 +969,11 @@ impl PreloadManager {
             debounce_delay,
             debounce_token,
             immediate_jobs,
+            evicted_count,
+            reclaimed_bytes,
+            budget_skipped_count,
+            used_bytes,
+            budget_bytes,
             max_hot_entry_bytes,
             max_ttl,
         ) = {
@@ -909,7 +987,7 @@ impl PreloadManager {
             let keep: HashSet<&str> = deduped.iter().map(|req| req.song_id.as_str()).collect();
             let mut cancelled_tokens = state.take_dropped_in_flight(&keep, context);
             let cancelled = cancelled_tokens.len();
-            state.retain_window(&keep, context);
+            let (evicted_count, reclaimed_bytes) = state.retain_window(&keep, context);
             state.budget_cutoff = None;
             let old_window = std::mem::replace(&mut state.active_window, deduped.clone());
             state.active_context = Some(context.clone());
@@ -920,21 +998,28 @@ impl PreloadManager {
 
             let backed_off = state.backoff_until.is_some_and(|until| now < until);
             let debounce_delay = state.debounce_delay;
-            let (debounce_token, immediate_jobs) = if needs_dispatch && !backed_off {
-                if debounce_delay.is_zero() {
-                    (None, state.build_pending_jobs(context, now))
+            let (debounce_token, immediate_jobs, budget_skipped_count) =
+                if needs_dispatch && !backed_off {
+                    if debounce_delay.is_zero() {
+                        let (jobs, skipped) = state.build_pending_jobs(context, now);
+                        (None, jobs, skipped)
+                    } else {
+                        (Some(state.debounce_token.clone()), Vec::new(), 0)
+                    }
                 } else {
-                    (Some(state.debounce_token.clone()), Vec::new())
-                }
-            } else {
-                (None, Vec::new())
-            };
+                    (None, Vec::new(), 0)
+                };
             (
                 cancelled_tokens,
                 summary,
                 debounce_delay,
                 debounce_token,
                 immediate_jobs,
+                evicted_count,
+                reclaimed_bytes,
+                budget_skipped_count,
+                state.total_bytes,
+                state.max_cache_bytes,
                 state.max_hot_entry_bytes,
                 state.max_ttl,
             )
@@ -949,6 +1034,11 @@ impl PreloadManager {
             promoted = summary.promoted,
             cancelled = summary.cancelled,
             debounced = debounce_token.is_some(),
+            used_bytes,
+            budget_bytes,
+            evicted_count,
+            reclaimed_bytes,
+            budget_skipped_count,
             "preload window reconciled"
         );
 
@@ -987,7 +1077,7 @@ impl PreloadManager {
         ram_cache: Option<Arc<RamCachePolicy>>,
     ) {
         let now = Instant::now();
-        let (jobs, max_hot_entry_bytes, max_ttl) = {
+        let (jobs, budget_skipped_count, used_bytes, budget_bytes, max_hot_entry_bytes, max_ttl) = {
             let mut state = self.state.lock();
             state.purge_expired(now);
             if debounce_token.is_cancelled()
@@ -996,9 +1086,27 @@ impl PreloadManager {
             {
                 return;
             }
-            let jobs = state.build_pending_jobs(&context, now);
-            (jobs, state.max_hot_entry_bytes, state.max_ttl)
+            let (jobs, budget_skipped_count) = state.build_pending_jobs(&context, now);
+            (
+                jobs,
+                budget_skipped_count,
+                state.total_bytes,
+                state.max_cache_bytes,
+                state.max_hot_entry_bytes,
+                state.max_ttl,
+            )
         };
+
+        if budget_skipped_count > 0 {
+            tracing::debug!(
+                used_bytes,
+                budget_bytes,
+                evicted_count = 0usize,
+                reclaimed_bytes = 0usize,
+                budget_skipped_count,
+                "preload dispatch skipped entries due to memory budget"
+            );
+        }
 
         for job in jobs {
             self.spawn_job(
