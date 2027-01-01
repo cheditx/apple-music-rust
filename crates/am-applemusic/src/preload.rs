@@ -2181,4 +2181,299 @@ mod tests {
         assert_eq!(srv.total_hits(), 0);
         srv.stop();
     }
+
+    #[test]
+    fn default_budget_is_256_mib_and_hot_warm_byte_accounting_matches() {
+        assert_eq!(DEFAULT_MEMORY_BUDGET_BYTES, 256 * 1024 * 1024);
+        assert_eq!(MAX_CACHE_BYTES, DEFAULT_MEMORY_BUDGET_BYTES);
+        let manager = PreloadManager::new();
+        assert_eq!(manager.stats().budget_bytes, DEFAULT_MEMORY_BUDGET_BYTES);
+
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let mut state = manager.state.lock();
+        let now = Instant::now();
+        state.active_context = Some(ctx.clone());
+        state.active_window = vec![req("h", PreloadTier::Hot), req("w", PreloadTier::Warm)];
+
+        let hot = fake_entry(
+            "https://cdn.test/h",
+            PreloadTier::Hot,
+            256,
+            Duration::from_secs(60),
+        );
+        let warm = fake_entry(
+            "https://cdn.test/w",
+            PreloadTier::Warm,
+            0,
+            Duration::from_secs(60),
+        );
+        assert_eq!(hot.segment_bytes, 256);
+        assert_eq!(hot.byte_size, hot.plan_bytes + 256);
+        assert_eq!(warm.segment_bytes, 0);
+        assert_eq!(warm.byte_size, warm.plan_bytes);
+        let expected_hot = hot.byte_size;
+        let expected_warm = warm.byte_size;
+        state.insert_or_replace(CacheKey::new("h".into(), ctx.clone()), hot, now);
+        state.insert_or_replace(CacheKey::new("w".into(), ctx), warm, now);
+        drop(state);
+
+        let stats = manager.stats();
+        assert_eq!(stats.hot_bytes, expected_hot);
+        assert_eq!(stats.warm_bytes, expected_warm);
+        assert_eq!(stats.total_bytes, expected_hot + expected_warm);
+    }
+
+    #[test]
+    fn priority_eviction_drops_farthest_queue_entries_first() {
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let mut state = PreloadState::new(usize::MAX, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        let t0 = Instant::now();
+        state.active_context = Some(ctx.clone());
+        state.active_window = ["1", "2", "3", "4", "5"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, id)| {
+                req(
+                    id,
+                    if i == 0 {
+                        PreloadTier::Hot
+                    } else {
+                        PreloadTier::Warm
+                    },
+                )
+            })
+            .collect();
+
+        let mut sizes = Vec::new();
+        for (i, id) in ["1", "2", "3", "4", "5"].into_iter().enumerate() {
+            let tier = if i == 0 {
+                PreloadTier::Hot
+            } else {
+                PreloadTier::Warm
+            };
+            let seg_bytes = if i == 0 { 100 } else { 0 };
+            let mut entry = fake_entry(
+                &format!("https://cdn.test/{id}"),
+                tier,
+                seg_bytes,
+                Duration::from_secs(60),
+            );
+            // Make farther entries newer so LRU would evict the wrong track.
+            entry.last_used = t0 + Duration::from_secs(i as u64);
+            sizes.push(entry.byte_size);
+            state.insert_or_replace(CacheKey::new(id.into(), ctx.clone()), entry, t0);
+        }
+
+        let key = |id: &str| CacheKey::new(id.into(), ctx.clone());
+        let mut remaining_budget: usize = sizes.iter().sum();
+        for (drop_id, drop_idx) in [("5", 4), ("4", 3), ("3", 2), ("2", 1)] {
+            remaining_budget -= sizes[drop_idx];
+            state.max_cache_bytes = remaining_budget;
+            let (evicted, reclaimed) = state.evict_to_budget(None);
+            assert_eq!(evicted, 1);
+            assert_eq!(reclaimed, sizes[drop_idx]);
+            assert!(!state.entries.contains_key(&key(drop_id)));
+            assert!(state.entries.contains_key(&key("1")));
+            assert_eq!(state.total_bytes, remaining_budget);
+        }
+        assert_eq!(state.entries.len(), 1);
+    }
+
+    #[test]
+    fn next_1_hot_entry_is_never_evicted_even_over_budget() {
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let hot = fake_entry(
+            "https://cdn.test/1",
+            PreloadTier::Hot,
+            512,
+            Duration::from_secs(60),
+        );
+        let hot_bytes = hot.byte_size;
+        let tiny_budget = hot_bytes.saturating_sub(100);
+        let mut state =
+            PreloadState::new(tiny_budget, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        let t0 = Instant::now();
+        state.active_context = Some(ctx.clone());
+        state.active_window = vec![
+            req("1", PreloadTier::Hot),
+            req("2", PreloadTier::Warm),
+            req("3", PreloadTier::Warm),
+        ];
+
+        let k1 = CacheKey::new("1".into(), ctx.clone());
+        let k2 = CacheKey::new("2".into(), ctx.clone());
+        let k3 = CacheKey::new("3".into(), ctx);
+        state.insert_or_replace(
+            k2.clone(),
+            fake_entry(
+                "https://cdn.test/2",
+                PreloadTier::Warm,
+                0,
+                Duration::from_secs(60),
+            ),
+            t0,
+        );
+        state.insert_or_replace(
+            k3.clone(),
+            fake_entry(
+                "https://cdn.test/3",
+                PreloadTier::Warm,
+                0,
+                Duration::from_secs(60),
+            ),
+            t0,
+        );
+        state.insert_or_replace(k1.clone(), hot, t0);
+
+        assert!(
+            state.entries.contains_key(&k1),
+            "next_1 must never be evicted"
+        );
+        assert!(!state.entries.contains_key(&k2));
+        assert!(!state.entries.contains_key(&k3));
+        assert_eq!(state.entries[&k1].tier, PreloadTier::Hot);
+        assert_eq!(state.entries[&k1].segment_bytes, 512);
+        assert_eq!(state.total_bytes, hot_bytes);
+        assert!(state.total_bytes > tiny_budget);
+    }
+
+    #[tokio::test]
+    async fn anti_thrash_guard_skips_re_fetching_farther_warm_entries() {
+        let srv = MockServer::start().await;
+        let client = srv.client();
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+
+        // Measure exact bytes for next_1 (Hot) + next_2 (Warm) so next_3 overflows budget.
+        let probe = PreloadManager::new().with_debounce(Duration::ZERO);
+        probe.sync_window(
+            &[req("1", PreloadTier::Hot), req("2", PreloadTier::Warm)],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            None,
+        );
+        wait_idle(&probe, 2).await;
+        let fit_two = probe.stats().total_bytes;
+        probe.clear();
+
+        let srv2 = MockServer::start().await;
+        let client2 = srv2.client();
+        let manager = PreloadManager::new()
+            .with_memory_budget(fit_two + 4)
+            .with_debounce(Duration::ZERO);
+        let window = [
+            req("1", PreloadTier::Hot),
+            req("2", PreloadTier::Warm),
+            req("3", PreloadTier::Warm),
+            req("4", PreloadTier::Warm),
+        ];
+        manager.sync_window(&window, &ctx, client2.clone(), Arc::new(TestKeys), None);
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if manager.stats().in_flight == 0 && manager.peek("1", &ctx).is_some() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(15)).await;
+            }
+        })
+        .await
+        .expect("bounded window settles");
+
+        let stats = manager.stats();
+        assert!(stats.total_bytes <= fit_two + 4);
+        assert!(manager.peek("1", &ctx).is_some());
+        assert!(manager.peek("3", &ctx).is_none());
+        assert!(manager.peek("4", &ctx).is_none());
+
+        let hits_before = srv2.total_hits();
+        {
+            let mut state = manager.state.lock();
+            let (jobs, skipped) = state.build_pending_jobs(&ctx, Instant::now());
+            assert!(
+                jobs.is_empty(),
+                "cutoff must prevent re-scheduling evicted Warm entries"
+            );
+            assert!(skipped >= 2, "expected skipped >= 2, got {skipped}");
+        }
+        manager.sync_window(&window, &ctx, client2, Arc::new(TestKeys), None);
+        assert_eq!(srv2.total_hits(), hits_before);
+        srv2.stop();
+        srv.stop();
+    }
+
+    #[tokio::test]
+    async fn bytes_reclaimed_on_invalidation_removal_and_preload_off() {
+        let srv = MockServer::start().await;
+        let client = srv.client();
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, Some("dac-a".into()));
+        let other = PreloadContext::new(AudioFormat::HiRes, true, Some("dac-b".into()));
+        let manager = PreloadManager::new().with_debounce(Duration::ZERO);
+
+        manager.sync_window(
+            &[
+                req("1", PreloadTier::Hot),
+                req("2", PreloadTier::Warm),
+                req("3", PreloadTier::Warm),
+            ],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            None,
+        );
+        wait_idle(&manager, 3).await;
+        let full = manager.stats();
+        assert!(full.hot_bytes > 0 && full.warm_bytes > 0);
+        assert_eq!(full.total_bytes, full.hot_bytes + full.warm_bytes);
+
+        // Removing Warm tracks reclaims their bytes cleanly.
+        manager.sync_window(
+            &[req("1", PreloadTier::Hot)],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            None,
+        );
+        let reduced = manager.stats();
+        assert_eq!(reduced.entries, 1);
+        assert_eq!(reduced.warm_bytes, 0);
+        assert_eq!(reduced.total_bytes, reduced.hot_bytes);
+
+        // Context invalidation reclaims all remaining bytes.
+        manager.invalidate_mismatched(&other);
+        let cleared = manager.stats();
+        assert_eq!(
+            (
+                cleared.entries,
+                cleared.total_bytes,
+                cleared.hot_bytes,
+                cleared.warm_bytes
+            ),
+            (0, 0, 0, 0)
+        );
+
+        // Preload=Off (empty window) reclaims everything and spawns zero tasks.
+        manager.sync_window(
+            &[req("1", PreloadTier::Hot)],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            None,
+        );
+        wait_idle(&manager, 1).await;
+        assert!(manager.stats().total_bytes > 0);
+        manager.sync_window(&[], &ctx, client, Arc::new(TestKeys), None);
+        let off = manager.stats();
+        assert_eq!(
+            (
+                off.entries,
+                off.total_bytes,
+                off.hot_bytes,
+                off.warm_bytes,
+                off.in_flight,
+                off.window
+            ),
+            (0, 0, 0, 0, 0, 0)
+        );
+        srv.stop();
+    }
 }
