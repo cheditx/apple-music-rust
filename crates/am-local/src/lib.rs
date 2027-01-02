@@ -97,6 +97,8 @@ pub async fn scan_folder(
         .follow_links(false)
     {
         if report.visited >= config.max_files {
+            // Unvisited songs cannot be distinguished from a rename by case alone.
+            read_whole = false;
             break;
         }
         let entry = match entry {

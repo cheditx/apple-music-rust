@@ -333,6 +333,68 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_limit_cannot_turn_two_distinct_files_into_a_rename() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("take.wav");
+        let second = dir.path().join("TAKE.wav");
+        wav(&first);
+        if second.try_exists().unwrap() {
+            // This volume treats the two spellings as the same file.
+            return;
+        }
+        wav(&second);
+        let db = Db::open_memory().await.unwrap();
+        crate::scan_folder(&db, dir.path(), &Default::default())
+            .await
+            .unwrap();
+        assert_eq!(db.local_track_count().await.unwrap(), 2);
+
+        let config = crate::ScanConfig {
+            max_files: 1,
+            ..Default::default()
+        };
+        let report = crate::scan_folder(&db, dir.path(), &config).await.unwrap();
+        assert_eq!(report.removed, 0);
+        assert_eq!(db.local_track_count().await.unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_limited_scan_keeps_edits_until_the_folder_has_been_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_memory().await.unwrap();
+        let audio = dir.path().join("old.wav");
+        wav(&audio);
+        let song = CustomTrack {
+            audio: audio.clone(),
+            title: "My title".into(),
+            comment: "First take".into(),
+            ..CustomTrack::default()
+        };
+        let id = save_custom(&db, dir.path(), &song).await.unwrap();
+        std::fs::remove_file(&audio).unwrap();
+        wav(&dir.path().join("first.wav"));
+        wav(&dir.path().join("second.wav"));
+
+        let limited = crate::ScanConfig {
+            max_files: 1,
+            ..Default::default()
+        };
+        let report = crate::scan_folder(&db, dir.path(), &limited).await.unwrap();
+        assert_eq!((report.imported, report.removed), (1, 0));
+        let saved = db.local_track(id).await.unwrap().unwrap();
+        assert_eq!(saved.title, song.title);
+        let edits = db.custom_info(&saved.path).await.unwrap().unwrap();
+        assert_eq!(edits.comment.as_deref(), Some("First take"));
+
+        let complete = crate::scan_folder(&db, dir.path(), &Default::default())
+            .await
+            .unwrap();
+        assert_eq!(complete.removed, 1);
+        assert!(db.local_track(id).await.unwrap().is_none());
+        assert!(db.custom_info(&saved.path).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
     async fn typed_fields_survive_a_new_scan() {
         let dir = tempfile::tempdir().expect("tempdir");
         let audio = dir.path().join("song.wav");
