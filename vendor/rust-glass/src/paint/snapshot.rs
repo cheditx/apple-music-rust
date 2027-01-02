@@ -1,9 +1,9 @@
 //! A view as it was painted in the frame before, to slide it away or to fade
 //! it out while the next one takes its place.
 
-use super::{GShapeInst, IMAGE, LayerList, MaskInst, Paint, PaintMark};
+use super::{GShapeInst, LayerList, MaskInst, Paint, PaintMark};
 use crate::context::{Context, background_id};
-use crate::geometry::{Rect, Vec2, vec2};
+use crate::geometry::Vec2;
 use crate::ui::Ui;
 use crate::widgets::panel::region_id;
 
@@ -50,7 +50,7 @@ impl Pose {
 /// The lists of the frame before, kept by [`Paint::begin`].
 #[derive(Default)]
 pub(crate) struct Last {
-    layers: Vec<LayerList>,
+    pub(super) layers: Vec<LayerList>,
     masks: Vec<MaskInst>,
     gshapes: Vec<GShapeInst>,
 }
@@ -66,21 +66,6 @@ impl Snapshot {
         let mut list = LayerList::default();
         layers.iter().filter_map(|&layer| from.get(layer)).for_each(|from| list.extend(from));
         Self { list, masks: masks.to_vec(), gshapes: gshapes.to_vec(), ppp, atlas }
-    }
-
-    /// The smallest picture under `point`, in points, with sides of `least` or
-    /// more.
-    pub fn picture_at(&self, point: Vec2, least: f32) -> Option<Rect> {
-        let rects = self.list.shapes.iter().filter(|s| s.kind == IMAGE).map(|s| {
-            let at = |x: f32, y: f32| vec2(x, y) / self.ppp;
-            let seen = Rect { min: at(s.clip[0], s.clip[1]), max: at(s.clip[2], s.clip[3]) };
-            (Rect { min: at(s.rect[0], s.rect[1]), max: at(s.rect[2], s.rect[3]) }, seen)
-        });
-        rects
-            .filter(|(r, seen)| r.contains(point) && seen.contains(point))
-            .filter(|(r, _)| r.width() >= least && r.height() >= least)
-            .map(|(r, _)| r)
-            .min_by(|a, b| a.width().total_cmp(&b.width()))
     }
 }
 
@@ -253,9 +238,6 @@ mod tests {
         frame(&mut ctx, 0.0, |_| {});
         ctx.begin_frame(WINDOW, 2.0, 0.1, &[]);
         let page = ctx.last_painted(&["page", "unknown"]);
-        assert_eq!(page.picture_at(vec2(60.0, 60.0), 100.0), Some(CARD));
-        assert_eq!(page.picture_at(vec2(60.0, 60.0), 130.0), None, "too small");
-        assert_eq!(page.picture_at(vec2(200.0, 60.0), 100.0), None);
         region(&mut ctx, "page", Rect { min: Vec2::ZERO, max: WINDOW }, |ui| {
             let all = ui.max_rect;
             let window = ui.painter().add_mask(all, 0.0, false, Default::default());

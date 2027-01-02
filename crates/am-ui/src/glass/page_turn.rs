@@ -1,15 +1,18 @@
 //! From one page to the next in the macOS 27 look. On a Mac a page opened is
 //! there at once and the one gone back to fades in. In a narrow window they move
-//! as on an iPhone: a page slides over the one it was opened from, or grows out
-//! of the card that was pressed, and slides away again with Back.
+//! as on an iPhone: a page slides over the one it was opened from and away again
+//! with Back, or comes out of the cover that was pressed and goes back into it.
 
 use rust_glass::paint::Feather;
 use rust_glass::prelude::*;
-use rust_glass::{PaintMark, Pose, Snapshot};
+use rust_glass::{PaintMark, PaintedImage, Pose, Snapshot};
 
 use super::{phone::TABS, GlassApp};
 use crate::theme::{self, colors, Metrics};
 use crate::{App, Screen};
+
+mod zoom;
+use zoom::Zoom;
 
 /// Measured on Music for macOS 27.2 and for iOS 27.
 const FADE: f64 = 0.23;
@@ -26,12 +29,13 @@ const CORNER: f32 = 26.0;
 /// All that one page paints over the background.
 const REGIONS: [&str; 2] = ["page-content", "compact-back"];
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 enum Kind {
     Fade,
     Open,
-    Grow(Rect),
+    Grow(PaintedImage),
     Close,
+    Shrink(PaintedImage),
 }
 
 pub(super) struct Turn {
@@ -39,6 +43,10 @@ pub(super) struct Turn {
     kind: Kind,
     start: f64,
 }
+
+/// The pages open now, each with how many were behind it and the cover it came
+/// out of.
+pub(super) type Covers = Vec<(Screen, usize, PaintedImage)>;
 
 /// One frame of it, from before the new page is drawn until after.
 pub(super) struct Turning {
@@ -57,13 +65,6 @@ fn is_tab(screen: &Screen) -> bool {
 fn spring(stiffness: f64, time: f64) -> f32 {
     let at = stiffness * time;
     (1.0 - (1.0 + at) * (-at).exp()) as f32
-}
-
-fn between(from: Rect, to: Rect, there: f32) -> Rect {
-    Rect {
-        min: from.min + (to.min - from.min) * there,
-        max: from.max + (to.max - from.max) * there,
-    }
 }
 
 impl GlassApp {
@@ -90,17 +91,30 @@ impl GlassApp {
             if is_tab(before) {
                 return;
             }
-            Kind::Close
+            let opened = |(page, at, _): &&(Screen, usize, _)| page == before && *at == depth;
+            match self.opened_covers.iter().find(opened) {
+                Some((.., cover)) => Kind::Shrink(*cover),
+                None => Kind::Close,
+            }
         } else if is_tab(&app.screen) {
             return;
         } else {
             Kind::Open
         };
         let old = ui.ctx.last_painted(&REGIONS);
-        let card = old.picture_at(ui.ctx.input.press_origin, CARD);
-        let kind = match card.filter(|_| kind == Kind::Open) {
-            Some(card) => Kind::Grow(card),
-            None => kind,
+        let kind = match kind {
+            Kind::Open => {
+                let now = app.history.len();
+                self.opened_covers.retain(|(_, at, _)| *at < now);
+                match ui.ctx.pressed_picture(&REGIONS, CARD) {
+                    Some(cover) => {
+                        self.opened_covers.push((app.screen.clone(), now, cover));
+                        Kind::Grow(cover)
+                    }
+                    None => kind,
+                }
+            }
+            _ => kind,
         };
         let start = ui.ctx.time;
         self.page_turn = Some(Turn { old, kind, start });
@@ -112,7 +126,7 @@ impl GlassApp {
         let time = ui.ctx.time - turn.start;
         let (there, over) = match turn.kind {
             Kind::Fade => ((time / FADE) as f32, time >= FADE),
-            Kind::Grow(_) => (spring(GROWS, time), time >= SLIDE),
+            Kind::Grow(_) | Kind::Shrink(_) => (spring(GROWS, time), time >= SLIDE),
             Kind::Open | Kind::Close => (spring(SLIDES, time), time >= SLIDE),
         };
         if over || !ui.ctx.can_replay(&turn.old) {
@@ -123,8 +137,9 @@ impl GlassApp {
         ui.send_to_back();
         // A mask comes before those it holds.
         let mask = if let Kind::Grow(card) = turn.kind {
-            let frame = between(card, ui.ctx.screen, there);
-            held(ui, frame, 1.0 - there)
+            let zoom = Zoom::opening(there);
+            let frame = zoom.frame(card.rect, ui.ctx.screen);
+            zoom.mask(ui, frame)
         } else {
             0
         };
@@ -133,11 +148,19 @@ impl GlassApp {
     }
 
     /// After it: the new page goes where it is now, over or under the old one.
-    pub(super) fn end_turn(&self, ui: &mut Ui, app: &App, turning: Option<Turning>) {
-        let (Some(turn), Some(turning)) = (&self.page_turn, turning) else {
+    pub(super) fn end_turn(&mut self, ui: &mut Ui, app: &App, turning: Option<Turning>) {
+        let (Some(turn), Some(turning)) = (&mut self.page_turn, turning) else {
             return;
         };
         let Turning { there, mark, mask } = turning;
+        if let Kind::Shrink(cover) = turn.kind {
+            turn.kind = match ui.same_image(mark, &cover) {
+                Some(cover) => Kind::Shrink(cover),
+                // It is no longer on the page.
+                None if turn.start == ui.ctx.time => Kind::Close,
+                None => turn.kind,
+            };
+        }
         let window = ui.ctx.screen;
         let width = window.width();
         let clip = std::mem::replace(&mut ui.clip, window);
@@ -147,7 +170,7 @@ impl GlassApp {
             ground(ui);
             ui.replay(&turn.old);
         };
-        if turn.kind != Kind::Fade {
+        if !matches!(turn.kind, Kind::Fade) {
             // What is behind the page moves with it.
             ui.paint_below(mark, |ui| {
                 ground(ui);
@@ -165,18 +188,31 @@ impl GlassApp {
                 });
             }
             Kind::Grow(card) => {
-                let frame = between(card, window, there);
-                let pose = Pose {
-                    scale: frame.width() / width,
-                    opacity: (there * 2.5).min(1.0),
-                    mask,
-                    ..Pose::moved(frame.min)
-                };
-                ui.pose_since(mark, pose);
+                let zoom = Zoom::opening(there);
+                let frame = zoom.frame(card.rect, window);
+                ui.pose_since(mark, zoom.page(frame, window, mask));
                 ui.paint_below(mark, |ui| {
+                    let (pose, dark) = zoom.behind(window);
+                    let mark = ui.paint_mark();
                     old(ui);
-                    dim(ui, (there * 1.4).min(1.0));
+                    ui.pose_since(mark, pose);
+                    ui.paint_below(mark, ground);
+                    dim(ui, dark);
                 });
+                zoom.cover(ui, &card, frame, mask);
+            }
+            Kind::Shrink(card) => {
+                let zoom = Zoom::closing(there);
+                let frame = zoom.frame(card.rect, window);
+                let (pose, dark) = zoom.behind(window);
+                ui.pose_since(mark, pose);
+                ui.paint_below(mark, ground);
+                dim(ui, dark);
+                let mask = zoom.mask(ui, frame);
+                let mark = ui.paint_mark();
+                old(ui);
+                ui.pose_since(mark, zoom.page(frame, window, mask));
+                zoom.cover(ui, &card, frame, mask);
             }
             Kind::Close => {
                 let back = vec2(-BELOW * width * (1.0 - there), 0.0);
@@ -184,7 +220,8 @@ impl GlassApp {
                 dim(ui, DIM * (1.0 - there));
                 let away = vec2(width * there, 0.0);
                 // Round as soon as it is on its way.
-                let mask = held(ui, window.translate(away), (there * 6.0).min(1.0));
+                let round = CORNER * (there * 6.0).min(1.0);
+                let mask = held(ui, window.translate(away), round);
                 let mark = ui.paint_mark();
                 old(ui);
                 let pose = Pose {
@@ -203,11 +240,11 @@ impl GlassApp {
     }
 }
 
-/// A mask of `frame`, its corners as `round` as those of a page from 0 to 1.
+/// A mask of `frame` with corners of this radius.
 fn held(ui: &mut Ui, frame: Rect, round: f32) -> u32 {
     let clip = std::mem::replace(&mut ui.clip, ui.ctx.screen);
     let mut painter = ui.painter();
-    let mask = painter.add_mask(frame, CORNER * round, false, Feather::default());
+    let mask = painter.add_mask(frame, round, false, Feather::default());
     ui.clip = clip;
     mask
 }

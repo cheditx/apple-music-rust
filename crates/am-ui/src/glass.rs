@@ -530,6 +530,7 @@ struct GlassApp {
     on_screen: Option<(Screen, usize)>,
     /// The page just left, on its way out.
     page_turn: Option<page_turn::Turn>,
+    opened_covers: page_turn::Covers,
     /// Where the pages left were scrolled to, for who goes back to them.
     left_at: Vec<(Screen, f32)>,
     /// Playlist waiting for the delete confirmation, if any.
@@ -2479,6 +2480,7 @@ pub fn run(services: Arc<Services>, link: Option<String>) -> Result<(), String> 
             queue_sidebar: Default::default(),
             on_screen: None,
             page_turn: None,
+            opened_covers: Default::default(),
             left_at: Vec::new(),
             playlist_deletion: None,
             folder_question: None,
@@ -2679,6 +2681,7 @@ pub fn run_android_ui(session: &AndroidSession, link: Option<String>) -> Result<
             queue_sidebar: Default::default(),
             on_screen: None,
             page_turn: None,
+            opened_covers: Default::default(),
             left_at: Vec::new(),
             playlist_deletion: None,
             folder_question: None,
@@ -3069,6 +3072,7 @@ pub(crate) mod preview_tests {
             queue_sidebar: Default::default(),
             on_screen: None,
             page_turn: None,
+            opened_covers: Default::default(),
             left_at: Vec::new(),
             playlist_deletion: None,
             folder_question: None,
@@ -4783,6 +4787,7 @@ pub(crate) mod preview_tests {
             queue_sidebar: Default::default(),
             on_screen: None,
             page_turn: None,
+            opened_covers: Default::default(),
             left_at: Vec::new(),
             playlist_deletion: None,
             folder_question: None,

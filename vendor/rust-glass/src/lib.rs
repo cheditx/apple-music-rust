@@ -70,7 +70,7 @@ pub use gpu::card_name;
 pub use geometry::{Rect, Vec2, rect, vec2};
 pub use icon::Icon;
 pub use material::{Corner, Glass, GlassShape, GlassShapes, Material};
-pub use paint::{ImageId, PaintMark, Painter, Pose, Snapshot, Tilt};
+pub use paint::{ImageId, PaintMark, PaintedImage, Painter, Pose, Snapshot, Tilt};
 pub use platform::{ButtonOrder, Idiom, Platform};
 pub use theme::{Surface, Theme, Typography};
 pub use ui::{Ui, Widget};

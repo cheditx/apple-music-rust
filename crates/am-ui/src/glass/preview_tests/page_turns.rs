@@ -3,7 +3,7 @@ use super::*;
 use rust_glass::input::Event;
 
 /// Moments of a page that turns, in frames of a 60th of a second.
-const MOMENTS: [usize; 6] = [1, 4, 7, 10, 15, 40];
+const MOMENTS: [usize; 8] = [1, 3, 5, 7, 10, 15, 22, 40];
 
 fn press(host: &mut Headless, app: &mut GlassApp, at: Vec2) {
     for event in [

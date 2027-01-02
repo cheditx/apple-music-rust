@@ -1,6 +1,7 @@
 //! Painting: shapes, text, images, masks and glass. Widgets paint in points.
 //! The draw list stores pixels, ready for the GPU.
 
+mod image;
 mod snapshot;
 
 use std::rc::Rc;
@@ -13,6 +14,7 @@ use crate::icon::Icon;
 use crate::material::{Corner, Glass, Material};
 use crate::text::{MAX_RASTER_PX, TextEngine, TextLayout};
 
+pub use image::PaintedImage;
 pub use snapshot::{Pose, Snapshot};
 
 #[repr(C)]

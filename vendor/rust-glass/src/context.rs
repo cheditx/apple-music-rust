@@ -162,10 +162,10 @@ impl Response {
 }
 
 #[derive(Clone, Copy)]
-struct Hit {
+pub(crate) struct Hit {
     id: Id,
-    rect: Rect,
-    layer: usize,
+    pub(crate) rect: Rect,
+    pub(crate) layer: usize,
     sense: Sense,
     /// Axes a scroll area takes wheel input for: bit 0 x, bit 1 y.
     scroll: u8,
@@ -369,11 +369,11 @@ pub struct Context {
     scroll_target: [Option<Id>; 2],
     pub(crate) active: Option<Id>,
     /// What the current press went down on.
-    press_hit: Option<Hit>,
+    pub(crate) press_hit: Option<Hit>,
     /// When the press held now turns into a long press.
     long_press_at: Option<f64>,
     pub(crate) focus: Option<Id>,
-    focus_by_key: bool,
+    pub(crate) focus_by_key: bool,
     /// The app is used with a remote control, as on a TV: an arrow key that no
     /// widget takes moves the focus to the nearest widget on that side.
     pub remote: bool,
