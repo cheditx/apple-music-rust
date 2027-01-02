@@ -659,8 +659,7 @@ impl Context {
                 self.input.pointer = None;
             }
         }
-        self.access.nodes.clear();
-        self.access.requests.clear();
+        self.access.begin_frame();
         for e in events {
             if let Event::Access(id, a) = e {
                 self.access_request(*id, a.clone());
@@ -1451,10 +1450,8 @@ impl Context {
         if self.zone != 0 {
             self.zones.insert(id, self.zone);
         }
-        if self.access.on
-            && let Some(n) = self.access.nodes.iter_mut().rev().find(|n| n.id == id)
-        {
-            n.focusable = true;
+        if self.access.on {
+            self.access.focusable(id);
         }
         if self.focus == Some(id) {
             self.focus_seen = true;
@@ -1948,6 +1945,11 @@ impl Context {
     /// Turns collecting the accessibility tree on or off. The window host turns it
     /// on when a screen reader asks for the tree.
     pub fn set_accessibility(&mut self, on: bool) {
+        if on && !self.access.on {
+            for &(id, _) in &self.focus_list {
+                self.access.focusable(id);
+            }
+        }
         self.access.on = on;
         self.repaint = true;
     }
@@ -1965,15 +1967,13 @@ impl Context {
         }
         let mut n = Node::new(id, role, rect);
         n.layer = layer;
-        n.focusable = self.focus_list.iter().any(|f| f.0 == id);
-        self.access.nodes.push(n);
-        self.access.nodes.last_mut()
+        Some(self.access.push(n))
     }
 
     /// Labels the node `id` described this frame, for widgets without text of
     /// their own, such as sliders.
     pub fn access_label(&mut self, id: Id, label: impl Into<String>) {
-        if let Some(n) = self.access.nodes.iter_mut().rev().find(|n| n.id == id) {
+        if let Some(n) = self.access.latest(id) {
             n.label = label.into();
         }
     }
@@ -2504,6 +2504,37 @@ mod tests {
         run(&mut c, &[Event::PointerDown]);
         run(&mut c, &[Event::PointerUp]);
         assert_eq!(got, (false, true));
+    }
+
+    #[test]
+    fn accessible_focus_and_labels_follow_registration_order_within_one_frame() {
+        let mut ctx = Context::new();
+        let (a, b) = (Id::new("title"), Id::new("artist"));
+        frame(&mut ctx, &[], |ctx| {
+            let layer = ctx.layer(Id::new("songs"), Order::Content);
+            ctx.focusable(a);
+            ctx.set_accessibility(true);
+            let row = rect(0., 0., 140., 48.);
+            ctx.access_node(a, Role::Button, row, layer).unwrap().label("First");
+            ctx.access_node(b, Role::Button, row, layer).unwrap();
+            ctx.access_node(a, Role::Button, row, layer).unwrap();
+            ctx.focusable(b);
+            ctx.access_label(a, "Last");
+            ctx.access_label(b, "Second");
+            let nodes = ctx.access_nodes();
+            assert!(nodes.iter().all(|node| node.focusable));
+            assert_eq!(nodes[0].label, "First");
+            assert_eq!(nodes[1].label, "Second");
+            assert_eq!(nodes[2].label, "Last");
+        });
+        frame(&mut ctx, &[], |ctx| {
+            let layer = ctx.layer(Id::new("songs"), Order::Content);
+            ctx.access_label(a, "Stale");
+            let n = ctx.access_node(a, Role::Label, rect(0., 0., 120., 30.), layer).unwrap();
+            assert!(!n.focusable && n.label.is_empty());
+            ctx.set_accessibility(false);
+            assert!(ctx.access_node(b, Role::Button, Rect::EVERYTHING, layer).is_none());
+        });
     }
 
     #[test]

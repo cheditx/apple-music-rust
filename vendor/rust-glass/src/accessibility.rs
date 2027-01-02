@@ -6,7 +6,7 @@
 //! to the platform through AccessKit and turns requests from the screen
 //! reader into [`Event::Access`](crate::input::Event::Access) input.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::context::{Id, Order};
 use crate::geometry::Rect;
@@ -201,12 +201,59 @@ pub enum Action {
     ReplaceSelection(String),
 }
 
+/// A widget can register for focus before or after describing itself. A
+/// second description of the same widget receives the next label change.
+#[derive(Default)]
+struct Registration {
+    last: Option<usize>,
+    focusable: bool,
+}
+
 /// Collected nodes and pending requests of one window.
 #[derive(Default)]
 pub(crate) struct Access {
     pub on: bool,
     pub nodes: Vec<Node>,
     pub requests: Vec<(Id, Action)>,
+    index: HashMap<Id, Registration>,
+}
+
+impl Access {
+    pub fn begin_frame(&mut self) {
+        self.nodes.clear();
+        self.requests.clear();
+        if self.index.capacity() == 0 {
+            return;
+        }
+        // Give the space for a long list back after moving to a smaller page.
+        if !self.on || self.index.capacity() > 1024.max(self.index.len() * 4) {
+            self.index = HashMap::new();
+        } else {
+            self.index.clear();
+        }
+    }
+
+    pub fn focusable(&mut self, id: Id) {
+        let entry = self.index.entry(id).or_default();
+        entry.focusable = true;
+        if let Some(i) = entry.last {
+            self.nodes[i].focusable = true;
+        }
+    }
+
+    pub fn push(&mut self, mut node: Node) -> &mut Node {
+        let entry = self.index.entry(node.id).or_default();
+        node.focusable = entry.focusable;
+        let i = self.nodes.len();
+        entry.last = Some(i);
+        self.nodes.push(node);
+        &mut self.nodes[i]
+    }
+
+    pub fn latest(&mut self, id: Id) -> Option<&mut Node> {
+        let i = self.index.get(&id)?.last?;
+        self.nodes.get_mut(i)
+    }
 }
 
 /// Window title, kept as the label of the root node.
