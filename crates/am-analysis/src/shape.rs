@@ -365,11 +365,17 @@ fn onsets(samples: &[f32], rate: f64, powers: &mut Vec<[f32; 3]>) -> (Vec<f32>, 
     let bands: Vec<_> = (0..BANDS)
         .map(|band| edge(band)..edge(band + 1).max(edge(band) + 1))
         .collect();
-    let bin = |hz_at: f64| (hz_at / hz).round() as usize;
+    let max_bin = FRAME / 2;
+    let bin = |hz_at: f64| ((hz_at / hz).round() as usize).min(max_bin);
+    let band_range = |lo: f64, hi: f64| {
+        let start = bin(lo);
+        let end = bin(hi).max(start);
+        start..end
+    };
     let three = [
-        bin(35.0)..bin(150.0),
-        bin(250.0)..bin(3_000.0),
-        bin(5_000.0)..bin(top),
+        band_range(35.0, 150.0),
+        band_range(250.0, 3_000.0),
+        band_range(5_000.0, top),
     ];
     let mut history: Vec<Vec<f32>> = Vec::new();
     let (mut all, mut bass) = (Vec::new(), Vec::new());
@@ -907,6 +913,14 @@ mod tests {
             let piece = small(&song[first..first + rate as usize * 10], rate);
             let heard = found.shift_of(&piece, from);
             assert!((heard - shift).abs() < 0.004, "{heard} for {shift}");
+        }
+    }
+
+    #[test]
+    fn low_sample_rates_do_not_panic_in_onsets() {
+        for rate in [8_000, 11_025] {
+            let found = shape(&small(&[0.0; 8192], rate));
+            assert!(!found.onsets.is_empty());
         }
     }
 }
