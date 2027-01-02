@@ -1408,6 +1408,76 @@ fn presigned_header_value(
     Ok((key, value))
 }
 
+fn is_disallowed_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            let [a, b, ..] = v4.octets();
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_multicast()
+                || v4.is_documentation()
+                || (a == 100 && (b & 0b1100_0000) == 64)
+        }
+        std::net::IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_disallowed_ip(std::net::IpAddr::V4(v4));
+            }
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_unique_local()
+                || v6.is_unicast_link_local()
+                || v6.is_multicast()
+        }
+    }
+}
+
+fn validate_presigned_endpoint(endpoint: &str) -> Result<reqwest::Url, CloudSyncError> {
+    let url = reqwest::Url::parse(endpoint)
+        .map_err(|error| CloudSyncError::Bag(format!("invalid presigned endpoint: {error}")))?;
+    if url.scheme() != "https" {
+        return Err(CloudSyncError::Bag(format!(
+            "presigned endpoint must use https, got {}",
+            url.scheme()
+        )));
+    }
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) if is_disallowed_ip(std::net::IpAddr::V4(ip)) => {
+            return Err(CloudSyncError::Bag(format!(
+                "presigned endpoint points to a disallowed IP: {ip}"
+            )));
+        }
+        Some(url::Host::Ipv6(ip)) if is_disallowed_ip(std::net::IpAddr::V6(ip)) => {
+            return Err(CloudSyncError::Bag(format!(
+                "presigned endpoint points to a disallowed IP: {ip}"
+            )));
+        }
+        Some(url::Host::Domain(domain)) => {
+            let lower = domain.trim_end_matches('.').to_ascii_lowercase();
+            if lower == "localhost" || lower.ends_with(".localhost") {
+                return Err(CloudSyncError::Bag(
+                    "presigned endpoint must not point to localhost".into(),
+                ));
+            }
+        }
+        None => {
+            return Err(CloudSyncError::Bag("presigned endpoint has no host".into()));
+        }
+        Some(_) => {}
+    }
+    Ok(url)
+}
+
+fn presigned_http_client() -> Result<reqwest::Client, CloudSyncError> {
+    am_auth::http::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| CloudSyncError::Transport(format!("client HTTP: {e}")))
+}
+
 fn build_presigned_operation(
     operation: &Value,
     payload: &[u8],
@@ -1417,9 +1487,15 @@ fn build_presigned_operation(
         .ok_or_else(|| CloudSyncError::Bag("operation without method".into()))?;
     let method = reqwest::Method::from_bytes(method.as_bytes())
         .map_err(|error| CloudSyncError::Bag(format!("invalid HTTP method: {error}")))?;
+    if !matches!(method, reqwest::Method::PUT | reqwest::Method::POST) {
+        return Err(CloudSyncError::Bag(format!(
+            "presigned method must be PUT or POST, got {method}"
+        )));
+    }
     let endpoint = vstr(operation, "endpoint")
         .ok_or_else(|| CloudSyncError::Bag("operation without endpoint".into()))?
         .replace("&amp;", "&");
+    let endpoint = validate_presigned_endpoint(&endpoint)?.to_string();
     let body = presigned_body(operation, payload)?;
     let payload_md5 = base64_md5(&body);
     let mut headers = vec![
@@ -1455,7 +1531,7 @@ fn build_presigned_operation(
 /// Runs the presigned PUT described by the action (upload-fingerprint or upload-track)
 /// and returns the HTTP code.
 async fn execute_presigned(
-    context: &SgContext,
+    _context: &SgContext,
     action: &Value,
     payload: &[u8],
     progress: &(dyn Fn(UploadStage) + Send + Sync),
@@ -1479,8 +1555,8 @@ async fn execute_presigned(
         .ok_or_else(|| CloudSyncError::Bag("empty operations".into()))?;
     let operation = build_presigned_operation(operation, payload, std::time::SystemTime::now())?;
 
-    let mut request = context
-        .http
+    let http = presigned_http_client()?;
+    let mut request = http
         .request(operation.method, &operation.endpoint)
         .body(operation.body.clone());
     for (name, value) in operation.headers {
@@ -2276,6 +2352,60 @@ mod tests {
             std::time::SystemTime::UNIX_EPOCH,
         )
         .is_err());
+    }
+
+    #[test]
+    fn presigned_rejects_unsafe_methods_and_endpoints() {
+        let mut content = plist::Dictionary::new();
+        content.insert("type".into(), Value::String("verbatim".into()));
+        content.insert("content".into(), Value::Data(vec![1]));
+
+        let mut bad_method = presigned_test_operation(Value::Dictionary(content.clone()));
+        bad_method
+            .as_dictionary_mut()
+            .expect("operation dictionary")
+            .insert("method".into(), Value::String("GET".into()));
+        assert!(
+            build_presigned_operation(&bad_method, &[], std::time::SystemTime::UNIX_EPOCH).is_err()
+        );
+
+        for endpoint in [
+            "http://store-01.blobstore.apple.com/upload",
+            "https://localhost/upload",
+            "https://sub.localhost./upload",
+            "https://127.0.0.1/upload",
+            "https://10.0.0.1/upload",
+            "https://169.254.169.254/latest/meta-data",
+            "https://172.16.0.1/upload",
+            "https://192.168.1.1/upload",
+            "https://100.64.0.1/upload",
+            "https://0.0.0.0/upload",
+            "https://[::1]/upload",
+            "https://[::ffff:127.0.0.1]/upload",
+            "https://[fc00::1]/upload",
+            "https://[fe80::1]/upload",
+        ] {
+            let mut op = presigned_test_operation(Value::Dictionary(content.clone()));
+            op.as_dictionary_mut()
+                .expect("operation dictionary")
+                .insert("endpoint".into(), Value::String(endpoint.into()));
+            assert!(
+                build_presigned_operation(&op, &[], std::time::SystemTime::UNIX_EPOCH).is_err(),
+                "expected {endpoint} to be rejected"
+            );
+        }
+
+        let mut allowed = presigned_test_operation(Value::Dictionary(content));
+        let dict = allowed.as_dictionary_mut().expect("operation dictionary");
+        dict.insert("method".into(), Value::String("PUT".into()));
+        dict.insert(
+            "endpoint".into(),
+            Value::String("https://store-01.blobstore.apple.com/upload?sig=abc".into()),
+        );
+        assert!(
+            build_presigned_operation(&allowed, &[], std::time::SystemTime::UNIX_EPOCH).is_ok()
+        );
+        assert!(presigned_http_client().is_ok());
     }
 
     #[test]
