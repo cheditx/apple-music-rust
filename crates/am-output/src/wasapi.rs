@@ -77,11 +77,10 @@ impl Drop for ComApartment {
 use super::wire::{Feed, Status, Wire};
 use super::{
     AudioSink, DeviceFormat, DeviceInfo, OpenMode, OpenRequest, OutputError, Packer, SinkCaps,
+    DIRECT_RATES,
 };
 
-/// `WAVE_FORMAT_IEEE_FLOAT`, kept local so no extra feature is needed.
-const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
-/// `WAVE_FORMAT_EXTENSIBLE`, likewise.
+/// `WAVE_FORMAT_EXTENSIBLE`, kept local so no extra feature is needed.
 const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
 
 /// `KSDATAFORMAT_SUBTYPE_PCM`.
@@ -668,87 +667,34 @@ pub fn enumerate() -> Result<Vec<DeviceInfo>, OutputError> {
     Ok(out)
 }
 
-/// Maps a PCM bit width to the matching [`SampleKind`].
-fn pcm_sample_kind(bits: u16) -> Option<SampleKind> {
-    match bits {
-        8 => Some(SampleKind::U8),
-        16 => Some(SampleKind::S16),
-        24 => Some(SampleKind::S24),
-        32 => Some(SampleKind::S32),
-        _ => None,
-    }
-}
-
-/// Decodes a `WAVEFORMATEX` (including `WAVEFORMATEXTENSIBLE`) into a [`DeviceFormat`].
-///
-/// # Safety
-/// `mix` must point to a valid, initialised `WAVEFORMATEX`. When `wFormatTag` is
-/// `WAVE_FORMAT_EXTENSIBLE` and `cbSize >= 22`, it must point to a full
-/// `WAVEFORMATEXTENSIBLE`.
-unsafe fn parse_mix_format(mix: *const WAVEFORMATEX) -> DeviceFormat {
-    let m = std::ptr::read_unaligned(mix);
-    let rate = m.nSamplesPerSec;
-    let channels = m.nChannels as u8;
-    let bits = m.wBitsPerSample;
-    let kind = match m.wFormatTag {
-        WAVE_FORMAT_IEEE_FLOAT => {
-            if bits == 64 {
-                SampleKind::F64
-            } else {
-                SampleKind::F32
-            }
-        }
-        WAVE_FORMAT_PCM_16 => pcm_sample_kind(bits).unwrap_or(SampleKind::S16),
-        WAVE_FORMAT_EXTENSIBLE if m.cbSize >= 22 => {
-            let ext = std::ptr::read_unaligned(mix.cast::<WAVEFORMATEXTENSIBLE>());
-            let valid = ext.Samples.wValidBitsPerSample;
-            let subtype = ext.SubFormat;
-            if subtype == SUBTYPE_IEEE_FLOAT {
-                if bits == 64 {
-                    SampleKind::F64
-                } else {
-                    SampleKind::F32
-                }
-            } else if subtype == SUBTYPE_PCM {
-                let effective = if valid > 0 && valid <= bits {
-                    valid
-                } else {
-                    bits
-                };
-                pcm_sample_kind(effective)
-                    .or_else(|| pcm_sample_kind(bits))
-                    .unwrap_or(SampleKind::S16)
-            } else {
-                SampleKind::F32
-            }
-        }
-        _ => SampleKind::F32,
-    };
-    DeviceFormat::new(kind, rate, channels)
-}
-
-/// Reports the endpoint's mix format as its single known capability.
-///
-/// Enumerating the full per-mode format matrix requires `IsFormatSupported` probes
-/// for every candidate, which opens the device; the manager does that separately.
+/// The formats the device takes when it is ours alone, whatever the mixer is set to.
+/// Asking does not open it, so what is playing goes on.
 fn supported_formats(device: &IMMDevice) -> Result<Vec<DeviceFormat>, OutputError> {
-    let client: IAudioClient =
-        unsafe { device.Activate(CLSCTX_ALL, None) }.map_err(|e| OutputError::Backend {
-            backend: "wasapi",
-            message: format!("{e}"),
-        })?;
-    let mix = unsafe { client.GetMixFormat() }.map_err(|e| OutputError::Backend {
-        backend: "wasapi",
-        message: format!("{e}"),
-    })?;
-    if mix.is_null() {
-        return Ok(Vec::new());
+    let client = activate(device)?;
+    taken(|format| settle(&client, format).map(|(wire, _)| wire))
+}
+
+/// The formats among those of songs that `ask` finds a layout for. An answer about
+/// the device and not about the format is an error: the list would seem to say that
+/// it takes nothing else.
+fn taken(
+    ask: impl Fn(DeviceFormat) -> Result<Wire, OutputError>,
+) -> Result<Vec<DeviceFormat>, OutputError> {
+    let mut formats = Vec::new();
+    for rate in DIRECT_RATES {
+        for kind in [SampleKind::S16, SampleKind::S24] {
+            let wire = match ask(DeviceFormat::new(kind, rate, 2)) {
+                Ok(wire) => wire,
+                Err(OutputError::FormatRejected(_)) => continue,
+                Err(error) => return Err(error),
+            };
+            let format = DeviceFormat::new(wire.kind(), rate, 2);
+            if !formats.contains(&format) {
+                formats.push(format);
+            }
+        }
     }
-    // SAFETY: `GetMixFormat` returned a non-null COM-allocated format structure,
-    // which is freed immediately after decoding.
-    let format = unsafe { parse_mix_format(mix) };
-    unsafe { CoTaskMemFree(Some(mix.cast())) };
-    Ok(vec![format])
+    Ok(formats)
 }
 
 #[cfg(test)]
@@ -829,74 +775,35 @@ mod tests {
     }
 
     #[test]
-    fn mix_format_decodes_extensible_and_plain_formats() {
-        let f32_ext = wave_format(Wire::F32, 44_100, 2);
-        assert_eq!(
-            unsafe { parse_mix_format(&f32_ext.Format) },
-            DeviceFormat::new(SampleKind::F32, 44_100, 2)
-        );
+    fn a_device_lists_every_rate_it_takes() {
+        // A DAC of 96 kHz that takes 24 bits only in 32.
+        let formats = taken(|format| match (format.sample_kind, format.sample_rate) {
+            (_, 96_001..) => Err(OutputError::FormatRejected(format)),
+            (SampleKind::S16, _) => Ok(Wire::S16),
+            _ => Ok(Wire::S32),
+        });
+        let formats = formats.expect("formats");
+        for rate in [44_100, 48_000, 88_200, 96_000] {
+            for kind in [SampleKind::S16, SampleKind::S32] {
+                assert!(formats.contains(&DeviceFormat::new(kind, rate, 2)));
+            }
+        }
+        assert_eq!(formats.len(), 8);
+    }
 
-        let s24_in_32 = wave_format(Wire::S24_HIGH, 96_000, 6);
-        assert_eq!(
-            unsafe { parse_mix_format(&s24_in_32.Format) },
-            DeviceFormat::new(SampleKind::S24, 96_000, 6)
-        );
-
-        let s32_ext = wave_format(Wire::S32, 192_000, 2);
-        assert_eq!(
-            unsafe { parse_mix_format(&s32_ext.Format) },
-            DeviceFormat::new(SampleKind::S32, 192_000, 2)
-        );
-
-        let mut f64_ext = wave_format(Wire::F32, 48_000, 2);
-        f64_ext.Format.wBitsPerSample = 64;
-        f64_ext.Samples.wValidBitsPerSample = 64;
-        assert_eq!(
-            unsafe { parse_mix_format(&f64_ext.Format) },
-            DeviceFormat::new(SampleKind::F64, 48_000, 2)
-        );
-
-        let mut unknown = wave_format(Wire::F32, 88_200, 4);
-        unknown.SubFormat = GUID::zeroed();
-        assert_eq!(
-            unsafe { parse_mix_format(&unknown.Format) },
-            DeviceFormat::new(SampleKind::F32, 88_200, 4)
-        );
-
-        let plain_pcm = plain(wave_format(Wire::S16, 44_100, 2));
-        assert_eq!(
-            unsafe { parse_mix_format(&plain_pcm.Format) },
-            DeviceFormat::new(SampleKind::S16, 44_100, 2)
-        );
-
-        let mut plain_float = plain(wave_format(Wire::F32, 48_000, 2));
-        plain_float.Format.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
-        assert_eq!(
-            unsafe { parse_mix_format(&plain_float.Format) },
-            DeviceFormat::new(SampleKind::F32, 48_000, 2)
-        );
-
-        // 20 valid bits inside a 24-bit container falls back to the container width.
-        let mut s20_in_24 = wave_format(Wire::S24_PACKED, 48_000, 2);
-        s20_in_24.Samples.wValidBitsPerSample = 20;
-        assert_eq!(
-            unsafe { parse_mix_format(&s20_in_24.Format) },
-            DeviceFormat::new(SampleKind::S24, 48_000, 2)
-        );
-
-        // A truncated extensible header keeps the declared rate and channels.
-        let mut short_ext = wave_format(Wire::S16, 44_100, 2);
-        short_ext.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
-        short_ext.Format.cbSize = 0;
-        assert_eq!(
-            unsafe { parse_mix_format(&short_ext.Format) },
-            DeviceFormat::new(SampleKind::F32, 44_100, 2)
-        );
+    #[test]
+    fn a_device_that_cannot_answer_lists_nothing() {
+        // The first rates were answered, then something else took the device.
+        let formats = taken(|format| match format.sample_rate {
+            44_100 | 48_000 => Ok(Wire::S16),
+            _ => Err(OutputError::DeviceBusy),
+        });
+        assert!(matches!(formats, Err(OutputError::DeviceBusy)));
     }
 
     #[test]
     #[ignore = "requires an audio device"]
-    fn enumerate_reports_real_endpoint_mix_formats() {
+    fn enumerate_reports_what_real_endpoints_take() {
         let devices = enumerate().expect("wasapi enumerate");
         assert!(!devices.is_empty(), "expected at least one render endpoint");
         for dev in &devices {
@@ -905,9 +812,7 @@ mod tests {
                 dev.name, dev.key, dev.is_default, dev.formats
             );
             assert!(!dev.key.is_empty());
-            assert!(!dev.formats.is_empty());
-            assert!(dev.formats[0].sample_rate > 0);
-            assert!(dev.formats[0].channels > 0);
+            assert!(dev.formats.iter().all(|format| format.channels == 2));
         }
     }
 }
