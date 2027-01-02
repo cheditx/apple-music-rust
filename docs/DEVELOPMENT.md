@@ -408,6 +408,7 @@ am-core and am-config are used everywhere
 | `am-connect` | pairing, remote control and handoff between devices of the same network |
 | `am-platform` | what differs between systems |
 | `am-fonts` | download and unpack the optional interface font |
+| `am-headphones` | list of measured headphones, their targets, and the download of a measurement |
 | `am-ui` | the interface, on `rust-glass` |
 | `am-app` | the program: arguments, runtime, wiring |
 | `am-tests` | tests across crates |

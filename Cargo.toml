@@ -21,6 +21,7 @@ members = [
     "crates/am-connect",
     "crates/am-airplay",
     "crates/am-fonts",
+    "crates/am-headphones",
     "crates/am-ui",
     "crates/am-app",
     "crates/am-android",

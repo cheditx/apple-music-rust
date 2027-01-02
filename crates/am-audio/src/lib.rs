@@ -8,6 +8,7 @@
 //! | [`source`] | decoders (today: files; Apple Music lives in `am-applemusic`) |
 //! | [`gain`] | volume and crossfade arithmetic |
 //! | [`tone`] | equalizer, even loudness and the rules of a song |
+//! | [`headphone`] | filters that bring measured headphones to a target |
 //! | [`late_night`] | zero-allocation soft-knee dynamic range compressor and safety limiter |
 //! | [`levels`] | how loud each band is, for the interface |
 //! | [`sing`] | the singer turned down while the song plays |
@@ -24,6 +25,7 @@ mod effect;
 pub mod engine;
 pub mod error;
 pub mod gain;
+pub mod headphone;
 pub mod late_night;
 pub mod levels;
 mod limiter;

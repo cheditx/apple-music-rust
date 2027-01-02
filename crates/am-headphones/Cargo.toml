@@ -1,0 +1,21 @@
+[package]
+name = "am-headphones"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The headphones that were measured, their targets, and the download of a measurement."
+
+[dependencies]
+am-audio.workspace = true
+miniz_oxide.workspace = true
+reqwest.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[build-dependencies]
+miniz_oxide.workspace = true

@@ -462,7 +462,7 @@ impl GlassApp {
                 });
             }
             Page::Effects => {
-                self.sound_settings(ui, &app.config(), app.services.engine.held());
+                self.sound_settings(ui, app, &app.config(), app.services.engine.held());
                 group(ui, tr("Effects"), |ui| {
                     let start = ui.next_pos();
                     let width = (ui.available_width() - 36.0).max(1.0);

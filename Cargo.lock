@@ -482,6 +482,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "am-headphones"
+version = "0.3.3"
+dependencies = [
+ "am-audio",
+ "miniz_oxide 0.8.9",
+ "reqwest",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "am-local"
 version = "0.3.3"
 dependencies = [

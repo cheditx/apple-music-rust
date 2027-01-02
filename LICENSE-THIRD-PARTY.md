@@ -42,6 +42,30 @@
 - License: BSD-2-Clause, Copyright (c) 2013, Cisco Systems. All rights reserved. The
   text is in <https://github.com/cisco/openh264/blob/master/LICENSE>.
 
+## AutoEq — measurements used by the tests of `crates/am-audio`
+
+- Upstream: <https://github.com/jaakkopasanen/AutoEq>, commit `7ae0f56d53074872b028649617a22bbb4232feb7`
+- License: MIT, Copyright (c) 2018-2022 Jaakko Pasanen; the full text is in
+  `crates/am-audio/tests/assets/headphone/LICENSE-AutoEq`.
+- What was taken: the files in that folder. They are two measurements (Oriveti OD200 by
+  Jaytiss, Sennheiser HD 600 by oratory1990), two Harman targets, and the results of AutoEq
+  for the same two headphones, with the target it used for the first.
+- They are used only by the tests and aren't part of the program. No code was copied.
+
+## AutoEq — the list of headphones and the targets of `crates/am-headphones`
+
+- Upstream: <https://github.com/jaakkopasanen/AutoEq>, commit `7ae0f56d53074872b028649617a22bbb4232feb7`
+- License: MIT, Copyright (c) 2018-2022 Jaakko Pasanen; the full text is in
+  `crates/am-headphones/LICENSE-AutoEq`.
+- What was taken: the names of the headphones that were measured, with who measured them, and
+  four targets: Harman in-ear 2019 and Harman over-ear 2018, each with and without bass.
+  `scripts/headphone-list.py` makes these files. No code was copied.
+- The measurements aren't part of the source or of the downloads: the app fetches one from
+  AutoEq when its headphones are chosen.
+- The measurements are the work of Auriculares Argentina, Bakkwatan, DHRME, Fahryst, Filk,
+  freeryder05, Harpo, Hi End Portable, HypetheSonics, Jaytiss, Kazi, kr0mka, Kuulokenurkka,
+  oratory1990, Regan Cipher, RikudouGoku, Super Review, Ted's Squig Hoard and ToneDeafMonk.
+
 ## References (no code copied)
 
 | Project | License | Used for |

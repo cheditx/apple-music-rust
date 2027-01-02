@@ -12365,6 +12365,384 @@ ko 사용자 설정
 tr Özel
 ar مخصّص
 
+Save the bands and the preamp to find them here again.
+it Salva le bande e il preamplificatore per ritrovarli qui.
+zh-Hans 存储频段和前置放大，以便在此再次使用。
+zh-Hant 儲存頻段和前置放大，以便在此再次使用。
+ja バンドとプリアンプを保存すると、ここからまた使えます。
+es Guarda las bandas y el preamplificador para encontrarlos aquí de nuevo.
+fr Enregistrez les bandes et le préampli pour les retrouver ici.
+de Sichere die Bänder und den Vorverstärker, um sie hier wiederzufinden.
+ru Сохраните полосы и предусилитель, чтобы снова найти их здесь.
+pt Salve as bandas e o pré-amplificador para encontrá-los aqui de novo.
+ko 밴드와 프리앰프를 저장하면 여기에서 다시 쓸 수 있습니다.
+tr Bantları ve ön kazancı kaydederek burada yeniden bulabilirsiniz.
+ar احفظ النطاقات والتضخيم المسبق لتجدها هنا مجددًا.
+
+Save the filters and the preamp to find them here again.
+it Salva i filtri e il preamplificatore per ritrovarli qui.
+zh-Hans 存储滤波器和前置放大，以便在此再次使用。
+zh-Hant 儲存濾波器和前置放大，以便在此再次使用。
+ja フィルタとプリアンプを保存すると、ここからまた使えます。
+es Guarda los filtros y el preamplificador para encontrarlos aquí de nuevo.
+fr Enregistrez les filtres et le préampli pour les retrouver ici.
+de Sichere die Filter und den Vorverstärker, um sie hier wiederzufinden.
+ru Сохраните фильтры и предусилитель, чтобы снова найти их здесь.
+pt Salve os filtros e o pré-amplificador para encontrá-los aqui de novo.
+ko 필터와 프리앰프를 저장하면 여기에서 다시 쓸 수 있습니다.
+tr Filtreleri ve ön kazancı kaydederek burada yeniden bulabilirsiniz.
+ar احفظ المرشّحات والتضخيم المسبق لتجدها هنا مجددًا.
+
+Late Night is a mode of its own, and can't be saved.
+it Notte è una modalità a sé e non si può salvare.
+zh-Hans “深夜”是一种独立模式，无法存储。
+zh-Hant 「深夜」是一種獨立模式，無法儲存。
+ja レイトナイトは独立したモードのため、保存できません。
+es Noche es un modo aparte y no se puede guardar.
+fr Tard le soir est un mode à part et ne peut pas être enregistré.
+de Spätabends ist ein eigener Modus und kann nicht gesichert werden.
+ru Ночной режим — отдельный режим, его нельзя сохранить.
+pt Madrugada é um modo à parte e não pode ser salvo.
+ko 심야 모드는 별도의 모드이므로 저장할 수 없습니다.
+tr Gece Modu ayrı bir moddur ve kaydedilemez.
+ar «وقت متأخر من الليل» وضع مستقل ولا يمكن حفظه.
+
+No saved presets yet
+it Ancora nessuna preimpostazione salvata
+zh-Hans 还没有已存储的预设
+zh-Hant 還沒有已儲存的預設
+ja 保存したプリセットはまだありません
+es Aún no hay preajustes guardados
+fr Aucun préréglage enregistré
+de Noch keine gesicherten Voreinstellungen
+ru Сохранённых пресетов пока нет
+pt Nenhuma predefinição salva ainda
+ko 저장한 프리셋이 아직 없습니다
+tr Henüz kayıtlı ön ayar yok
+ar لا توجد إعدادات مسبقة محفوظة بعد
+
+Rename or delete
+it Rinomina o elimina
+zh-Hans 重新命名或删除
+zh-Hant 重新命名或刪除
+ja 名称を変更または削除
+es Cambiar nombre o eliminar
+fr Renommer ou supprimer
+de Umbenennen oder löschen
+ru Переименовать или удалить
+pt Renomear ou apagar
+ko 이름 변경 또는 삭제
+tr Yeniden adlandır veya sil
+ar إعادة تسمية أو حذف
+
+Previous Equalizer
+it Equalizzatore precedente
+zh-Hans 之前的均衡器
+zh-Hant 之前的等化器
+ja 前のイコライザ
+es Ecualizador anterior
+fr Égaliseur précédent
+de Vorheriger Equalizer
+ru Предыдущий эквалайзер
+pt Equalizador anterior
+ko 이전 이퀄라이저
+tr Önceki Ekolayzer
+ar المعادل السابق
+
+Brings back the equalizer from before the last preset or profile.
+it Riporta l'equalizzatore a com'era prima dell'ultima preimpostazione o dell'ultimo profilo.
+zh-Hans 恢复到载入上一个预设或配置文件之前的均衡器。
+zh-Hant 恢復到載入上一個預設或設定檔之前的等化器。
+ja 最後のプリセットまたはプロファイルを読み込む前のイコライザに戻します。
+es Recupera el ecualizador de antes del último preajuste o perfil.
+fr Rétablit l'égaliseur d'avant le dernier préréglage ou profil.
+de Stellt den Equalizer von vor der letzten Voreinstellung oder dem letzten Profil wieder her.
+ru Возвращает эквалайзер, который был до последнего пресета или профиля.
+pt Traz de volta o equalizador de antes da última predefinição ou perfil.
+ko 마지막 프리셋이나 프로필을 불러오기 전의 이퀄라이저로 되돌립니다.
+tr Son ön ayar veya profilden önceki ekolayzeri geri getirir.
+ar يعيد المعادل إلى ما كان عليه قبل آخر إعداد مسبق أو ملف تعريف.
+
+Undo
+it Annulla modifica
+zh-Hans 撤销
+zh-Hant 還原
+ja 取り消す
+es Deshacer
+fr Annuler la modification
+de Widerrufen
+ru Отменить
+pt Desfazer
+ko 실행 취소
+tr Geri Al
+ar تراجع
+
+Copy to Professional
+it Copia nel professionale
+zh-Hans 拷贝到专业模式
+zh-Hant 拷貝到專業模式
+ja プロにコピー
+es Copiar al profesional
+fr Copier dans Professionnel
+de In Professionell kopieren
+ru Копировать в «Профи»
+pt Copiar para o profissional
+ko 프로로 복사
+tr Profesyonel'e Kopyala
+ar نسخ إلى الوضع الاحترافي
+
+Turns the ten bands into filters that sound the same.
+it Trasforma le dieci bande in filtri che suonano allo stesso modo.
+zh-Hans 将十个频段转换为听感相同的滤波器。
+zh-Hant 將十個頻段轉換為聽感相同的濾波器。
+ja 10バンドを、同じ音になるフィルタに変えます。
+es Convierte las diez bandas en filtros que suenan igual.
+fr Transforme les dix bandes en filtres au son identique.
+de Macht aus den zehn Bändern Filter, die gleich klingen.
+ru Превращает десять полос в фильтры с тем же звучанием.
+pt Transforma as dez bandas em filtros com o mesmo som.
+ko 10개 밴드를 같은 소리가 나는 필터로 바꿉니다.
+tr On bandı aynı sesi veren filtrelere dönüştürür.
+ar يحوّل النطاقات العشرة إلى مرشّحات لها الصوت نفسه.
+
+Replace the filters?
+it Sostituire i filtri?
+zh-Hans 替换滤波器？
+zh-Hant 要取代濾波器嗎？
+ja フィルタを置き換えますか？
+es ¿Sustituir los filtros?
+fr Remplacer les filtres ?
+de Filter ersetzen?
+ru Заменить фильтры?
+pt Substituir os filtros?
+ko 필터를 대치하겠습니까?
+tr Filtreler değiştirilsin mi?
+ar هل تريد استبدال المرشّحات؟
+
+The bands take the place of the filters in Professional.
+it Le bande prendono il posto dei filtri del professionale.
+zh-Hans 频段将取代专业模式中的滤波器。
+zh-Hant 頻段將取代專業模式中的濾波器。
+ja バンドがプロのフィルタに置き換わります。
+es Las bandas ocupan el lugar de los filtros del profesional.
+fr Les bandes prennent la place des filtres du mode professionnel.
+de Die Bänder treten an die Stelle der Filter in Professionell.
+ru Полосы займут место фильтров в профессиональном режиме.
+pt As bandas tomam o lugar dos filtros do profissional.
+ko 밴드가 프로의 필터를 대신합니다.
+tr Bantlar, Profesyonel moddaki filtrelerin yerini alır.
+ar تحل النطاقات محل المرشّحات في الوضع الاحترافي.
+
+Replace
+it Sostituisci
+zh-Hans 替换
+zh-Hant 取代
+ja 置き換える
+es Sustituir
+fr Remplacer
+de Ersetzen
+ru Заменить
+pt Substituir
+ko 대치
+tr Değiştir
+ar استبدال
+
+Replace “{0}”?
+it Sostituire «{0}»?
+zh-Hans 替换“{0}”？
+zh-Hant 要取代「{0}」嗎？
+ja 「{0}」を置き換えますか？
+es ¿Sustituir «{0}»?
+fr Remplacer « {0} » ?
+de „{0}“ ersetzen?
+ru Заменить «{0}»?
+pt Substituir “{0}”?
+ko ‘{0}’을(를) 대치하겠습니까?
+tr “{0}” değiştirilsin mi?
+ar هل تريد استبدال «{0}»؟
+
+Delete “{0}”?
+it Eliminare «{0}»?
+zh-Hans 删除“{0}”？
+zh-Hant 要刪除「{0}」嗎？
+ja 「{0}」を削除しますか？
+es ¿Eliminar «{0}»?
+fr Supprimer « {0} » ?
+de „{0}“ löschen?
+ru Удалить «{0}»?
+pt Apagar “{0}”?
+ko ‘{0}’을(를) 삭제하겠습니까?
+tr “{0}” silinsin mi?
+ar هل تريد حذف «{0}»؟
+
+The equalizer stays as it is now.
+it L'equalizzatore resta com'è adesso.
+zh-Hans 均衡器会保持现在的状态。
+zh-Hant 等化器會保持現在的狀態。
+ja イコライザは今のまま変わりません。
+es El ecualizador se queda como está ahora.
+fr L'égaliseur reste tel qu'il est.
+de Der Equalizer bleibt, wie er jetzt ist.
+ru Эквалайзер останется таким, как сейчас.
+pt O equalizador fica como está agora.
+ko 이퀄라이저는 지금 그대로 유지됩니다.
+tr Ekolayzer şu anki gibi kalır.
+ar يبقى المعادل كما هو الآن.
+
+Save Preset
+it Salva preimpostazione
+zh-Hans 存储预设
+zh-Hant 儲存預設
+ja プリセットを保存
+es Guardar preajuste
+fr Enregistrer le préréglage
+de Voreinstellung sichern
+ru Сохранить пресет
+pt Salvar predefinição
+ko 프리셋 저장
+tr Ön Ayarı Kaydet
+ar حفظ الإعداد المسبق
+
+Rename Preset
+it Rinomina preimpostazione
+zh-Hans 重新命名预设
+zh-Hant 重新命名預設
+ja プリセットの名称を変更
+es Cambiar nombre del preajuste
+fr Renommer le préréglage
+de Voreinstellung umbenennen
+ru Переименовать пресет
+pt Renomear predefinição
+ko 프리셋 이름 변경
+tr Ön Ayarı Yeniden Adlandır
+ar إعادة تسمية الإعداد المسبق
+
+There is already a preset with this name.
+it C'è già una preimpostazione con questo nome.
+zh-Hans 已有同名的预设。
+zh-Hant 已有同名的預設。
+ja この名前のプリセットはすでにあります。
+es Ya hay un preajuste con este nombre.
+fr Il existe déjà un préréglage avec ce nom.
+de Es gibt schon eine Voreinstellung mit diesem Namen.
+ru Пресет с таким именем уже есть.
+pt Já existe uma predefinição com este nome.
+ko 같은 이름의 프리셋이 이미 있습니다.
+tr Bu ada sahip bir ön ayar zaten var.
+ar يوجد إعداد مسبق بهذا الاسم بالفعل.
+
+A built-in preset has this name. Choose another.
+it Una preimpostazione dell'app ha già questo nome. Scegline un altro.
+zh-Hans 内置预设已使用此名称，请换一个。
+zh-Hant 內建預設已使用此名稱，請換一個。
+ja 内蔵プリセットの名前です。別の名前を選んでください。
+es Un preajuste de la app ya tiene este nombre. Elige otro.
+fr Un préréglage intégré porte déjà ce nom. Choisissez-en un autre.
+de Eine mitgelieferte Voreinstellung heißt schon so. Wähle einen anderen Namen.
+ru Так называется встроенный пресет. Выберите другое имя.
+pt Uma predefinição do app já tem este nome. Escolha outro.
+ko 내장 프리셋의 이름입니다. 다른 이름을 선택하세요.
+tr Yerleşik bir ön ayar bu adı kullanıyor. Başka bir ad seçin.
+ar يستخدم إعداد مسبق مدمج هذا الاسم. اختر اسمًا آخر.
+
+You can keep {0} presets here. Delete one to save another.
+it Qui puoi tenere {0} preimpostazioni. Eliminane una per salvarne un'altra.
+zh-Hans 此处最多可保留 {0} 个预设。请先删除一个再存储。
+zh-Hant 此處最多可保留 {0} 個預設。請先刪除一個再儲存。
+ja ここに保存できるプリセットは{0}個までです。1つ削除してから保存してください。
+es Aquí puedes tener {0} preajustes. Elimina uno para guardar otro.
+fr Vous pouvez garder {0} préréglages ici. Supprimez-en un pour en enregistrer un autre.
+de Hier ist Platz für {0} Voreinstellungen. Lösche eine, um eine andere zu sichern.
+ru Здесь можно хранить пресетов: {0}. Удалите один, чтобы сохранить другой.
+pt Você pode manter {0} predefinições aqui. Apague uma para salvar outra.
+ko 여기에는 프리셋을 {0}개까지 보관할 수 있습니다. 하나를 삭제한 뒤 저장하세요.
+tr Burada {0} ön ayar tutabilirsiniz. Başka birini kaydetmek için birini silin.
+ar الحد الأقصى للإعدادات المسبقة هنا: {0}. احذف واحدًا لحفظ آخر.
+
+There is nothing to save here.
+it Qui non c'è niente da salvare.
+zh-Hans 这里没有可存储的内容。
+zh-Hant 這裡沒有可儲存的內容。
+ja 保存するものがありません。
+es Aquí no hay nada que guardar.
+fr Il n'y a rien à enregistrer ici.
+de Hier gibt es nichts zu sichern.
+ru Здесь нечего сохранять.
+pt Não há nada para salvar aqui.
+ko 저장할 내용이 없습니다.
+tr Burada kaydedilecek bir şey yok.
+ar لا يوجد ما يمكن حفظه هنا.
+
+Export Profile
+it Esporta profilo
+zh-Hans 导出配置文件
+zh-Hant 輸出設定檔
+ja プロファイルを書き出す
+es Exportar perfil
+fr Exporter le profil
+de Profil exportieren
+ru Экспорт профиля
+pt Exportar perfil
+ko 프로필 내보내기
+tr Profili Dışa Aktar
+ar تصدير ملف التعريف
+
+Export
+it Esporta
+zh-Hans 导出
+zh-Hant 輸出
+ja 書き出す
+es Exportar
+fr Exporter
+de Exportieren
+ru Экспорт
+pt Exportar
+ko 내보내기
+tr Dışa Aktar
+ar تصدير
+
+Saves the preamp and the filters as a text file, which Import can read.
+it Salva il preamplificatore e i filtri in un file di testo, che Importa sa leggere.
+zh-Hans 将前置放大和滤波器存储为文本文件，可用“导入”读取。
+zh-Hant 將前置放大和濾波器儲存為文字檔，可用「輸入」讀取。
+ja プリアンプとフィルタをテキストファイルに保存します。「読み込む」で開けます。
+es Guarda el preamplificador y los filtros en un archivo de texto que Importar puede leer.
+fr Enregistre le préampli et les filtres dans un fichier texte que Importer peut lire.
+de Sichert Vorverstärker und Filter als Textdatei, die Importieren lesen kann.
+ru Сохраняет предусилитель и фильтры в текстовый файл, который читает «Импорт».
+pt Salva o pré-amplificador e os filtros em um arquivo de texto que Importar consegue ler.
+ko 프리앰프와 필터를 가져오기로 읽을 수 있는 텍스트 파일로 저장합니다.
+tr Ön kazancı ve filtreleri, İçe Aktar'ın okuyabildiği bir metin dosyasına kaydeder.
+ar يحفظ التضخيم المسبق والمرشّحات في ملف نصي يمكن لزر «استيراد» قراءته.
+
+Profile exported
+it Profilo esportato
+zh-Hans 已导出配置文件
+zh-Hant 已輸出設定檔
+ja プロファイルを書き出しました
+es Perfil exportado
+fr Profil exporté
+de Profil exportiert
+ru Профиль экспортирован
+pt Perfil exportado
+ko 프로필을 내보냈습니다
+tr Profil dışa aktarıldı
+ar صُدّر ملف التعريف
+
+Profile not exported: {0}
+it Profilo non esportato: {0}
+zh-Hans 未能导出配置文件：{0}
+zh-Hant 無法輸出設定檔：{0}
+ja プロファイルを書き出せませんでした: {0}
+es Perfil no exportado: {0}
+fr Profil non exporté : {0}
+de Profil nicht exportiert: {0}
+ru Профиль не экспортирован: {0}
+pt Perfil não exportado: {0}
+ko 프로필을 내보내지 못했습니다: {0}
+tr Profil dışa aktarılamadı: {0}
+ar تعذّر تصدير ملف التعريف: {0}
+
 Music stops in {0} minutes
 it La musica si ferma tra {0} minuti
 zh-Hans 音乐将在 {0} 分钟后停止
@@ -13008,6 +13386,48 @@ pt Filtro {0}
 ko 필터 {0}
 tr Filtre {0}
 ar المرشّح {0}
+
+Filter {0} of {1}
+it Filtro {0} di {1}
+zh-Hans 滤波器 {0}/{1}
+zh-Hant 濾波器 {0}/{1}
+ja フィルタ {0}/{1}
+es Filtro {0} de {1}
+fr Filtre {0} sur {1}
+de Filter {0} von {1}
+ru Фильтр {0} из {1}
+pt Filtro {0} de {1}
+ko 필터 {0}/{1}
+tr Filtre {0}/{1}
+ar المرشّح {0} من {1}
+
+Previous filter
+it Filtro precedente
+zh-Hans 上一个滤波器
+zh-Hant 上一個濾波器
+ja 前のフィルタ
+es Filtro anterior
+fr Filtre précédent
+de Vorheriger Filter
+ru Предыдущий фильтр
+pt Filtro anterior
+ko 이전 필터
+tr Önceki filtre
+ar المرشّح السابق
+
+Next filter
+it Filtro successivo
+zh-Hans 下一个滤波器
+zh-Hant 下一個濾波器
+ja 次のフィルタ
+es Filtro siguiente
+fr Filtre suivant
+de Nächster Filter
+ru Следующий фильтр
+pt Próximo filtro
+ko 다음 필터
+tr Sonraki filtre
+ar المرشّح التالي
 
 Frequency, gain and width
 it Frequenza, forza e larghezza

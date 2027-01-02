@@ -1,0 +1,3260 @@
+7ae0f56d53074872b028649617a22bbb4232feb7
+a	Auriculares Argentina/data/in-ear
+b	Auriculares Argentina/data/over-ear
+c	Bakkwatan/data/in-ear
+d	DHRME/data/in-ear
+e	Fahryst/data/in-ear
+f	Filk/data/in-ear
+g	Filk/data/over-ear
+h	Harpo/data/in-ear
+i	Hi End Portable/data/in-ear
+j	HypetheSonics/data/in-ear/GRAS RA0045
+k	Jaytiss/data/in-ear
+l	Kazi/data/in-ear
+m	Kuulokenurkka/data/over-ear
+n	Regan Cipher/data/in-ear
+o	Regan Cipher/data/over-ear
+p	RikudouGoku/data/in-ear
+q	Super Review/data/in-ear
+r	Super Review/data/over-ear
+s	Ted's Squig Hoard/data/in-ear
+t	ToneDeafMonk/data/in-ear
+u	freeryder05/data/in-ear
+v	kr0mka/data/in-ear
+w	kr0mka/data/over-ear
+x	oratory1990/data/in-ear
+y	oratory1990/data/over-ear
+
+1MORE Aero (ANC Off)	j
+1MORE Aero (ANC On)	j
+1MORE Aero (transparency mode)	j
+1MORE ComfoBuds Mini	d
+1MORE EVO	j
+1MORE Fit Open Earbuds S50	jn
+1MORE Fit SE S30	j
+1MORE Omthing Airfree 2	n
+1MORE Penta Driver	j
+1MORE PistonBuds Pro	j
+1MORE PistonBuds Pro Q30	n
+1MORE Quad Driver	x
+1MORE Single Driver	x
+1MORE SonoFlow	y
+1MORE Triple Driver LTNG	x
+1MORE Triple Driver Over Ear	y
+634ears MIROAK-II	q
+64 Audio A12t (m15 Apex module)	qux
+64 Audio A12t (m20 Apex module)	qux
+64 Audio A12t (mX Apex module)	qu
+64 Audio Aspire 1	q
+64 Audio Aspire 2	q
+64 Audio Aspire 3	q
+64 Audio Aspire 4	q
+64 Audio Duo	lq
+64 Audio Fourte Blanc	q
+64 Audio N8  (m15 Apex module)	u
+64 Audio N8 (MX Apex module)	u
+64 Audio N8 (m2 Apex module)	u
+64 Audio Nio (Fir Audio black module)	q
+64 Audio Nio (Fir Audio red module)	q
+64 Audio Nio (m12 Apex module)	q
+64 Audio Nio (m15 Apex module)	jq
+64 Audio Nio (m20 Apex module)	jq
+64 Audio Nio (mX Apex module)	jq
+64 Audio Solo	kq
+64 Audio Tia Fourte	jq
+64 Audio Tia Fourte Noir	j
+64 Audio Tia Trio	hlq
+64 Audio U12t	l
+64 Audio U12t (Fir Audio red module)	q
+64 Audio U12t (m12 Apex module)	q
+64 Audio U12t (m15 Apex module)	jqt
+64 Audio U12t (m20 Apex module)	jqt
+64 Audio U12t (mX Apex module)	jqt
+64 Audio U18s (m20 Apex module)	q
+64 Audio U18t	j
+64 Audio U18t (m15 Apex module)	q
+64 Audio U18t (m20 Apex module)	q
+64 Audio U18t (mX Apex module)	q
+64 Audio U4S (Fir Audio black module)	q
+64 Audio U4S (Fir Audio red module)	q
+64 Audio U4S (m12 Apex module)	kqu
+64 Audio U4S (m15 Apex module)	qu
+64 Audio U4S (m20 Apex module)	qu
+64 Audio U4S (mX Apex module)	qu
+64 Audio U6t (m15 Apex module)	kq
+64 Audio Volur	jk
+64 Audio Volur (m12 Apex module)	kqt
+64 Audio Volur (m15 Apex module)	kqt
+64 Audio Volur (m20 Apex module)	kqt
+64 Audio Volur (mX Apex module)	kqt
+7Hz Aurora	k
+7Hz Eternal	h
+7Hz Five	k
+7Hz G1	ik
+7Hz Legato	ehipt
+7Hz Salnotes Dioko	fksvx
+7Hz Salnotes Dioko Spring	v
+7Hz Salnotes Zero	aehjkqsux
+7Hz Salnotes Zero 2	t
+7Hz Sonus	hikt
+7Hz Timeless	efhpqvx
+7Hz Timeless AE	e
+7Hz Timeless II	k
+7Hz Timeless II (bullet gold nozzle)	i
+7Hz Timeless II (bullet silver nozzle)	i
+7Hz Timeless II (flat gold nozzle)	i
+7Hz Timeless II (flat silver nozzle)	i
+7Hz Timless II	k
+7Hz x Crinacle Zero 2	iknqt
+7Hz x HBB Elua	k
+7th Acoustics Proxima	q
+7th Acoustics Stargazer	kt
+7th Acoustics Supernova	kqu
+AAW AXH	j
+AAW W900	j
+AAW Z02	t
+AAW Z06	t
+ACEFAST Crystal T8	l
+AFUL Acoustics Cantor	q
+AFUL Acoustics MagicOne	flq
+AFUL Acoustics Performer 5+2	q
+AFUL Cantor	kt
+AFUL Explorer	ekq
+AFUL Explorer 3	t
+AFUL MagicOne (foam eartips)	k
+AFUL Performer 5	kq
+AFUL Performer 7	kt
+AFUL Performer 8	kqtv
+AKG K240 MKII	y
+AKG K240 Sextett	y
+AKG K240 Sextett (Dekoni Choice Leather DT earpads)	y
+AKG K240 Studio	y
+AKG K250	y
+AKG K267	y
+AKG K271 MKII	y
+AKG K280 Parabolic	y
+AKG K3003	x
+AKG K361	my
+AKG K371	gry
+AKG K371 (Brainwavz oval earpads)	y
+AKG K52	by
+AKG K553	y
+AKG K601	y
+AKG K601 (Dekoni sheepskin earpads)	y
+AKG K601 (K701 earpads)	y
+AKG K612	y
+AKG K612 Pro	b
+AKG K701	by
+AKG K702	by
+AKG K702 (Brainwavz XL earpads)	y
+AKG K702 (Geekria earpads)	y
+AKG K702 65th Anniversary Edition	y
+AKG K712	ry
+AKG K712 (Dekoni sheepskin Earpads)	y
+AKG K712 PRO	m
+AKG K72	y
+AKG K7XX	ry
+AKG K812	y
+AKG K872	y
+AKG K92	y
+AKG N20	x
+AKG N400	x
+AKG N5005	x
+AKG N5005 (bass boost)	ej
+AKG N5005 (high)	ej
+AKG N5005 (mid high)	ej
+AKG N5005 (reference)	ej
+AKG N60 NC Wireless	y
+AKG N700NC M2	y
+AKG N700NC M2 (ANC on)	g
+AKG N700NC M2 (passive)	g
+AKG N9 Hybrid	m
+AKG N9 Hybrid (ANC on)	m
+AKG N9 Hybrid (ANC on, studio preset)	m
+AKG N9 Hybrid (passive)	m
+AKG Q701	ry
+AKG Y50BT	y
+AME Aura	k
+AME Gaia	k
+AME Mousa	k
+AME Radioso	k
+AME Raven KR version	k
+AOSHIDA E20	ht
+ARTTI R1	ekt
+ARTTI R2	t
+ARTTI R3	t
+ARTTI R6	t
+ARTTI T10	et
+ARTTI T10 Pro	kt
+ASTRO Gaming A50 X	g
+ASUS ROG Delta S Core (fabric earpads)	g
+ASUS ROG Delta S Core (leather earpads)	g
+AUKEY EP-B44	h
+AUKEY Latitude (balanced)	j
+AUKEY Latitude (bass)	j
+AUKEY Latitude (treble)	j
+AUNE AR5000	bmwy
+AUNE Jasper	q
+AZLA Azel	p
+Abyss AB-1266 Phi	m
+Abyss AB1-266 Phi TC	my
+Abyss Diana MR	w
+Acoustune RS ONE	q
+Adam SP-5	y
+Advanced GT-R	y
+Advanced M4	j
+Agasound AGA ONE	t
+Aiaiai TMA-2 HD Wireless	y
+Aiderlot M5 (bass filter)	p
+Aiderlot M5 (no filter)	p
+Aiderlot M5 (reference filter)	p
+Aiderlot M5 (treble filter)	p
+Aiderlot M5 Pro	p
+Akoustyx R-120	q
+Akoustyx R-220	qx
+Akoustyx S-6	q
+Allen & Heath XD-53	y
+Alpha & Delta KS1	t
+Alpha & Delta KS100	n
+Alpha & Delta KS3	t
+Alpha Omega Omega (off-off-off)	qt
+Alpha Omega Omega (off-off-on)	t
+Alpha Omega Omega (off-on-off)	t
+Alpha Omega Omega (off-on-on)	t
+Alpha Omega Omega (on-off-off)	t
+Alpha Omega Omega (on-off-on)	t
+Alpha Omega Omega (on-on-off)	qt
+Alpha Omega Omega (on-on-on)	qt
+Alpha Omega Omega on-off-off)	q
+Alpha Omega Ra	q
+Amazon Echo Buds	x
+Andover Audio PM-50 (medium squared earpads)	y
+Andover Audio PM-50 (small rounded earpads)	y
+Anew U1	i
+Anker Liberty 4 Pro	d
+Anker Liberty 5	d
+Anker Life P2i	n
+Anker P3i	n
+Anker Soundcore Liberty 2 Pro	x
+Anker Soundcore Liberty 3 Pro	hjn
+Anker Soundcore Liberty 4 NC	dn
+Anker Soundcore Liberty Air 2	x
+Anker Soundcore Life Q30	m
+Anker Soundcore Life Q30 (ANC off)	y
+Anker Soundcore Life Q30 (ANC on)	y
+Anker Soundcore Life Q35 (ANC off)	y
+Anker Soundcore Life Q35 (ANC on)	y
+Anker Soundcore Life Q35 (wired, passive)	y
+Anker Soundcore Sleep A20	d
+Anker Soundcore Space A40	n
+Anker Soundcore Space One	y
+Anker Soundcore Space Q45	gm
+Anker Soundcore Space Q45 (ANC on)	y
+Anker Soundcore Space Q45 (wired, passive)	y
+Apevoix Grit	i
+Apple AirPods Max	y
+Apple AirPods Max (3rd party pleather earpads)	y
+Apple AirPods Pro	q
+Apple Airpods Pro 2	fhj
+Apple ME186 In-Ear Headphones	x
+Aroma Audio Fei Wan	ek
+Aroma Audio Jewel	e
+Aroma Audio Thunder	t
+Arpegear Hane (off-off-off-off)	q
+Arpegear Hane (off-off-off-on)	q
+Arpegear Hane (off-off-on-off)	q
+Arpegear Hane (off-on-off-off)	q
+Arpegear Hane (on-off-off-off)	q
+Astell & Kern AURA	j
+Astell & Kern Odyssey	j
+Astell & Kern x Empire Ears Novus	e
+Astrotec Archimedes	l
+AuGlamour F300	q
+AuGlamour RT-3	iq
+AuGlamour T100	i
+Audeze CRBN	y
+Audeze Euclid	x
+Audeze LCD-1	y
+Audeze LCD-2	y
+Audeze LCD-2 (Fazor)	y
+Audeze LCD-2 (pre-2017)	y
+Audeze LCD-2 Classic	my
+Audeze LCD-2 Closed Back	ry
+Audeze LCD-24	y
+Audeze LCD-3	y
+Audeze LCD-4	y
+Audeze LCD-4z	y
+Audeze LCD-5	y
+Audeze LCD-GX	y
+Audeze LCD-MX4	y
+Audeze LCD-R	my
+Audeze LCD-R (bass boost)	m
+Audeze LCD-X	bm
+Audeze LCD-X (2021)	y
+Audeze LCD-X (Dekoni sheepskin Earpads)	y
+Audeze LCD-X (pre-2021)	y
+Audeze LCD-XC	y
+Audeze LCD-XC (pre-2021)	y
+Audeze LCD-i3	j
+Audeze LCD-i4	j
+Audeze MM-100	my
+Audeze MM-500	mry
+Audeze Maxwell (Audeze preset)	m
+Audeze Maxwell (bass boost preset)	m
+Audeze Maxwell (competition preset)	m
+Audeze Maxwell (footsteps preset)	m
+Audeze Maxwell (immersive preset)	m
+Audeze Maxwell (review eq)	m
+Audeze Maxwell (treble boost preset)	m
+Audeze Mobius (default preset)	y
+Audeze SINE	y
+Audeze SINE (Cipher cable)	y
+Audeze SINE (MSR-7 earpads)	y
+Audeze iSINE 10	ux
+Audeze iSINE 10 (Cipher cable)	u
+Audeze iSINE 20	x
+Audient EVO SR2000	b
+Audio Zenith PMx2 (v1)	y
+Audio Zenith PMx2 (v2)	y
+Audio-Technica ATH-A2000Z	y
+Audio-Technica ATH-AD500X	wy
+Audio-Technica ATH-AD700X	y
+Audio-Technica ATH-ADX5000	y
+Audio-Technica ATH-AWKT	wy
+Audio-Technica ATH-CKN50	x
+Audio-Technica ATH-HL7BT	m
+Audio-Technica ATH-M20x	y
+Audio-Technica ATH-M40x	by
+Audio-Technica ATH-M50x	bmy
+Audio-Technica ATH-M50x (Dekoni sheepskin earpads)	y
+Audio-Technica ATH-M50x (Massdrop velours earpads)	y
+Audio-Technica ATH-M60x	y
+Audio-Technica ATH-M70x	y
+Audio-Technica ATH-MSR7b	y
+Audio-Technica ATH-R50x	y
+Audio-Technica ATH-R70x	bmy
+Audio-Technica ATH-R70xa	y
+Audio-Technica BPHS1	g
+AudioQuest NightHawk	y
+AudioQuest NightHawk (Brainwavz HM5 hybrid earpads)	x
+AudioQuest NightHawk (Shure SRH1540 alcantara earpads)	x
+AudioQuest NightOwl	y
+Audiosense AQ4	e
+Audiosense AQ7	q
+Audiosense DT100	p
+Audiosense DT200	fkpquv
+Audiosense DT300	p
+Audiosense DT600	ehp
+Audiosense T180	q
+Audiosense T180 Pro	p
+Audiosense T800	p
+Aure Audio Elixir (foam eartips)	j
+Aure Audio Flame (foam eartips)	j
+Auribus Acoustics Everest	r
+Auribus Acoustics Sierra Open	r
+Aurorus Borealis	y
+Austrian Audio Hi-X15	y
+Austrian Audio Hi-X20	m
+Austrian Audio Hi-X55	y
+Austrian Audio Hi-X60	gry
+Austrian Audio Hi-X65	y
+Austrian Audio The Composer	m
+Austrian Audio The Composer (minimal setting)	y
+Austrian Audio The Composer (standard setting)	y
+Avantone Planar	y
+AüR Audio Aure	kl
+BASN Bmaster	j
+BASN Bmaster5	c
+BASN MMCX	n
+BASN MTPro	kl
+BASN Metalen	k
+BASN Mix-PD	k
+BGVP DM6	q
+BGVP DM8	q
+BGVP DM9	q
+BGVP DMA	qt
+BGVP DMG	x
+BGVP DMG (foam eartips)	x
+BGVP DMG (silver)	q
+BGVP Melody (balanced nozzle)	q
+BGVP Melody (hifi nozzle)	q
+BGVP Melody (pop nozzle)	q
+BGVP NS10 PRO (red filter)	t
+BGVP NS10 PRO (short filter)	t
+BGVP NS10 PRO (silver filter)	t
+BGVP NS9 (black eartips)	q
+BGVP NS9 (gray filter)	q
+BGVP NS9 (no mesh, black eartips)	q
+BGVP NS9 (red filter)	q
+BGVP NS9 (silver filter)	q
+BGVP P05 (no filter, standard nozzle)	h
+BGVP P05 (red filter, alternative nozzle)	h
+BGVP P05 (red filter, standard nozzle)	h
+BGVP P05 (silver filter, alternative nozzle)	h
+BGVP P05 (silver filter, standard nozzle)	h
+BGVP P05 (taped filter, standard nozzle)	h
+BGVP Phantom	q
+BGVP Phantom SE Snake Edition	t
+BGVP SGZ-DN1S	i
+BGVP Scale	eh
+BGVP Solomon	t
+BLON B-Mini	j
+BLON BL-01	ipx
+BLON BL-03	hijkqux
+BLON BL-05	ipq
+BLON BL-A8 Prometheus	hq
+BLON BL-Max	ehi
+BLON BL07	h
+BLON Fat Girl	h
+BLON Z200	h
+BLON x HBB Z300	cehilpqt
+BLON x Z Jojo	i
+BQEYZ Autumn (bass filter)	eipq
+BQEYZ Autumn (no filter)	q
+BQEYZ Autumn (normal filter)	eipq
+BQEYZ Autumn (treble filter)	eipq
+BQEYZ Cloud	ei
+BQEYZ Frost	ilq
+BQEYZ K1	i
+BQEYZ KB100	i
+BQEYZ Spring 2	ip
+BQEYZ Summer	i
+BQEYZ Topaz	i
+BQEYZ Wind	eit
+BQEYZ Winter	ei
+Bamboo Forest Bird Jinghong	p
+Bang & Olufsen BeoPlay Ex	d
+Bang & Olufsen Beoplay H3	e
+Bang & Olufsen Beoplay H9	y
+Bang & Olufsen Beoplay H95	y
+Bang & Olufsen Beoplay H9i	y
+Baseus AeQur GH02 (active)	g
+Baseus AeQur GH02 (passive)	g
+Baseus AirGo AS01	n
+Baseus Bowie (original EQ)	h
+Baseus Bowie D05	g
+Baseus Bowie MA20 (ANC off)	f
+Baseus Bowie MA20 (ANC on)	f
+Baseus M2s	n
+Beats PowerBeats Pro 2	d
+Beats Powerbeats Pro	hx
+Beats Pro	y
+Beats Solo Pro	y
+Beats Studio Buds	x
+Beats Studio Buds +	lu
+Beats Studio3 Wireless	by
+Behringer HC 200	b
+Behringer SD251-BT	v
+Beyerdynamic Amiron 100 (eq off)	d
+Beyerdynamic Amiron 300 (eq off, ANC Max)	d
+Beyerdynamic Amiron Home	y
+Beyerdynamic Amiron Wireless (Bluetooth)	y
+Beyerdynamic Amiron Wireless (wired)	y
+Beyerdynamic Aventho Wireless	y
+Beyerdynamic Blue Byrd	x
+Beyerdynamic Custom One Pro Plus (step 3)	y
+Beyerdynamic DT 1770 (leatherette earpads)	y
+Beyerdynamic DT 1770 (velour earpads)	y
+Beyerdynamic DT 177X Go (leather earpads)	y
+Beyerdynamic DT 177X Go (velour earpads)	y
+Beyerdynamic DT 1990 (analytic earpads)	y
+Beyerdynamic DT 1990 (balanced earpads)	y
+Beyerdynamic DT 240	y
+Beyerdynamic DT 250 (250 Ohm)	y
+Beyerdynamic DT 250 (80 Ohm)	y
+Beyerdynamic DT 700 Pro X	my
+Beyerdynamic DT 770 (Alpha earpads)	y
+Beyerdynamic DT 770 M	y
+Beyerdynamic DT 770 Pro	by
+Beyerdynamic DT 770 Pro (250 Ohm)	b
+Beyerdynamic DT 770 Pro (32 ohm Limited Edition, pleather earpads)	m
+Beyerdynamic DT 770 Pro (32 ohm)	r
+Beyerdynamic DT 770 Pro (80 Ohm)	bm
+Beyerdynamic DT 770 Pro (Dekoni hybrid earpads)	y
+Beyerdynamic DT 770 Pro (worn earpads)	y
+Beyerdynamic DT 880	by
+Beyerdynamic DT 880 (250 Ohm)	b
+Beyerdynamic DT 880 (600 ohm)	r
+Beyerdynamic DT 880 (worn earpads)	y
+Beyerdynamic DT 880 2003 Edition	y
+Beyerdynamic DT 880 Black Edition	y
+Beyerdynamic DT 880 Edition (600 Ohm)	y
+Beyerdynamic DT 900 Pro X	mry
+Beyerdynamic DT 990 (fresh earpads)	y
+Beyerdynamic DT 990 (worn earpads)	y
+Beyerdynamic DT 990 Pro	by
+Beyerdynamic DT 990 Pro (250 Ohm)	b
+Beyerdynamic DT 990 Pro Black Edition	b
+Beyerdynamic DT1990 (Dekoni Elite velour earpads)	y
+Beyerdynamic DT770 Pro X Limited Edition	my
+Beyerdynamic DTX 350p	y
+Beyerdynamic ET1000	y
+Beyerdynamic Lagoon	y
+Beyerdynamic MMX 300	y
+Beyerdynamic MMX 300 (Dekoni Choice leather earpads)	y
+Beyerdynamic MMX100	y
+Beyerdynamic MMX150	y
+Beyerdynamic T1 (2nd Gen)	y
+Beyerdynamic T1 (3rd Gen)	y
+Beyerdynamic T5 (3rd Gen)	y
+Beyerdynamic T70	y
+Beyerdynamic TYGR 300	y
+Beyerdynamic Xelento	x
+Beyerdynamic Xelento (2nd Gen)	hj
+Beyerdynamic Xelento Wireless	l
+Binary Acoustics Dynaquattro	kqt
+Binary Acoustics x Gizaudio Chopin	ekqt
+Boltune BT-BH024	n
+Bose IE2	h
+Bose Noise Cancelling Headphones 700	y
+Bose Q25 (ANC off)	x
+Bose QuietComfort 20	x
+Bose QuietComfort 20 (passive)	x
+Bose QuietComfort 25	y
+Bose QuietComfort 45	y
+Bose QuietComfort 45 (ANC on)	g
+Bose QuietComfort 45 (passive)	g
+Bose QuietComfort EarBuds 2024	d
+Bose QuietComfort II (100dB)	j
+Bose QuietComfort II (80dB)	j
+Bose QuietComfort II (90dB)	j
+Bose QuietComfort SE (ANC on)	m
+Bose QuietComfort SE (passive)	m
+Bose QuietComfort Ultra (ANC on)	gm
+Bose QuietComfort Ultra Earbuds	d
+Bose SoundSport Free	jx
+Bose SoundSport Wireless	x
+Bowers & Wilkins C5 Series 2	x
+Bowers & Wilkins P5	y
+Bowers & Wilkins PX7 S3 (ANC off, position1)	m
+Bowers & Wilkins PX7 S3 (ANC on, position 1)	m
+Bowers & Wilkins PX7 S3 (ANC on, position 2)	m
+Bowers & Wilkins PX7 S3 (ANC on, position 3)	m
+Bowers & Wilkins PX7 S3 (ANC on, position 4)	m
+Bowers & Wilkins Pi7 S2 (ANC Off)	d
+Bowers & Wilkins Pi7 S2 (ANC On)	d
+Bowers & Wilkins Pi8	d
+Bowers & Wilkins Px7 S2	my
+Bowers & Wilkins Px7 S2e	y
+Bowers & Wilkins Px7 S2e (ANC off)	m
+Bowers & Wilkins Px7 S2e (ANC on)	m
+Bowers & Wilkins Px8	y
+Brainwavz Koel	q
+Brainwavz M5	x
+CCA C10	pq
+CCA C16	v
+CCA CA10	p
+CCA CRA	hnpqv
+CCA CRA PRO	k
+CCA CRA+	pq
+CCA CXS	eh
+CCA DUO	ht
+CCA FLA	h
+CCA Hydro (off-off-off-off)	q
+CCA Hydro (off-off-on-on)	q
+CCA Hydro (on-on-off-off)	kq
+CCA Hydro (on-on-on-on)	q
+CCA PLA13	h
+CCA Pianist	ht
+CCA Polaris (off-off-off-off)	t
+CCA Polaris (off-off-on-off)	t
+CCA Polaris (off-on-off-off)	t
+CCA Polaris (on-off-off-off)	t
+CCA Polaris (on-on-on-on)	k
+CCA Rhapsody (off-off-off-off)	kt
+CCA Rhapsody (off-off-off-on)	k
+CCA Rhapsody (off-off-on-off)	t
+CCA Rhapsody (off-off-on-on)	kt
+CCA Rhapsody (off-on-on-off)	t
+CCA Rhapsody (off-on-on-on)	k
+CCA Rhapsody (on-off-off-off)	t
+CCA Rhapsody (on-off-on-off)	t
+CCA Rhapsody (on-on-off-off)	t
+CCA Rhapsody (on-on-on-off)	t
+CCA Rhapsody (on-on-on-on)	k
+CCA Trio	k
+CCA Trio (off-off-off-off)	t
+CCA Trio (off-off-on-on)	t
+CCA Trio (off-on-on-off)	t
+CCA Trio (off-on-on-on)	t
+CCA Trio (on-off-off-off)	t
+CCA Trio (on-off-off-on)	t
+CCA Trio (on-on-off-off)	t
+CCA Trio (on-on-on-off)	t
+CCA Trio (on-on-on-on)	t
+CCZ Emerald	n
+CCZ Melody	h
+CCZ Plume	q
+CCZ SOLO	t
+CCZ Warrior	e
+CKLVX 1DD+4BA	k
+CMF by Nothing Buds 2 Plus (ANC off, pop)	n
+CMF by Nothing Buds 2 Plus (ANC on, pop)	n
+CMF by Nothing Buds Pro (ANC on, balanced EQ)	d
+CMF by Nothing by Nothin Buds Pro (ANC off)	f
+CVJ Aria	k
+CVJ Aria 2025 (blue nozzle)	t
+CVJ Aria 2025 (gold nozzle)	t
+CVJ Aria 2025 (silver nozzle)	t
+CVJ Assassin (off-off)	t
+CVJ Assassin (off-on)	t
+CVJ Assassin (on-off)	t
+CVJ Assassin (on-on)	t
+CVJ Konoka (off-off)	p
+CVJ Konoka (off-on)	p
+CVJ Konoka (on-off)	p
+CVJ Konoka (on-on)	p
+CVJ Mei (off-off)	t
+CVJ Mei (off-on)	t
+CVJ Mei (on-off)	t
+CVJ Mei (on-on)	t
+CVJ Mermaid II	t
+CVJ ShadowBlade (black nozzle)	kt
+CVJ ShadowBlade (gold nozzle)	kt
+CVJ ShadowBlade (silver nozzle)	t
+CVJ Shadowblade	k
+CVJ TXS (off-off)	t
+CVJ TXS (off-on)	t
+CVJ TXS (on-on)	t
+CVJ Yakumi	t
+Cambridge Audio Melomania M100 (foam eartips)	d
+Cambridge Audio Melomania M100 (silicone eartips)	d
+Cambridge Audio Melomania P100 (ANC off)	m
+Cambridge Audio Melomania P100 (ANC on)	m
+Campfire Audio Alien Brain	kl
+Campfire Audio Andromeda	x
+Campfire Audio Andromeda (pre-2020)	q
+Campfire Audio Andromeda 2020	q
+Campfire Audio Ara	q
+Campfire Audio Astrolith	k
+Campfire Audio Axion v2	k
+Campfire Audio Bonneville	kl
+Campfire Audio Comet	x
+Campfire Audio Dorado 2020	qx
+Campfire Audio Holocene	lx
+Campfire Audio Honeydew	lx
+Campfire Audio Moon Rover	kq
+Campfire Audio Onyx	q
+Campfire Audio Orbit	d
+Campfire Audio Pathfinder	q
+Campfire Audio Polaris	x
+Campfire Audio Supermoon	l
+Campfire Audio Trifecta	ek
+Campfire Audio Vega (foam eartips)	x
+Canpur CP622B	ekq
+Canpur JF1	h
+Cat Ear Audio Meow	hi
+Cayin Fantasy	q
+Cleer Next	y
+Co-Donguri Brass	pq
+Co-Donguri Shizuku	q
+Colorfly Quintet	q
+Colorfly Silver Reference	qt
+Cooler Master MH752	y
+Corsair HS70 Pro	g
+Cosmic Ears CE6B	x
+Cozoy Hera C103	i
+Craft Ears Omnium	k
+Creative Aurvana Ace	x
+Creative Aurvana Ace 2	ln
+Creative Aurvana Ace 2 (ANC Off)	jn
+Creative Aurvana Ace 2 (ANC On)	jn
+Creative Aurvana Ace 2 (Ambient mode on)	j
+Creative Aurvana Live!	gry
+Creative Aurvana Live! (Brainwavz PU leather earpads)	g
+Creative Aurvana Live! (Brainwavz sheepskin earpads)	g
+Creative Aurvana Live! (Brainwavz small oval perforated earpads)	r
+Creative Aurvana Live! 2	y
+Creative Aurvana Mimi (ANC off)	n
+Creative Aurvana Mimi (ANC on)	n
+Creative Aurvana Trio LS	h
+Creative Labs Aurvana Ace 2 (ANC off, flat eq)	d
+Creative Labs Aurvana Ace 2 (ANC on, flat eq)	d
+Creative Outlier Free Pro Plus	n
+Creative Outlier Pro	n
+Creative Sensemore Air	n
+Creative Sound Blasterx H6 (analog input)	y
+Creative Zen Air	f
+Creative Zen Air DOT	f
+Creative Zen Hybrid (ANC off)	g
+Creative Zen Hybrid (ANC on)	g
+Creative Zen Hybrid (passive)	g
+Creative Zen Hybrid Pro (ANC off)	g
+Creative Zen Hybrid Pro (ANC on)	g
+Creative Zen Hybrid Pro SXFI	o
+CrinEar Daybreak	q
+CrinEar Meta	kq
+Custom Art FIBAE 7 Unlimited	q
+Custom Art Fibae 5	k
+DCMEKA IE68	j
+DMS Project Omega	r
+DUNU DK3001 BD	knq
+DUNU DK3001BD	q
+DUNU DK4001	j
+DUNU DM380	h
+DUNU DN1000	i
+DUNU DaVinci	l
+DUNU EST 112	hkpq
+DUNU Falcon Pro (Atmospheric Immersion filter)	ipq
+DUNU Falcon Pro (Reference filter)	ipq
+DUNU Falcon Pro (Transparency filter)	ipq
+DUNU Falcon Ultra	k
+DUNU Falcon Ultra (blue nozzle)	inqtu
+DUNU Falcon Ultra (brass nozzle)	t
+DUNU Falcon Ultra (gold nozzle)	inqu
+DUNU Glacier	kq
+DUNU Kima	eilq
+DUNU Kima 2	knq
+DUNU Kima Classic	u
+DUNU Luna	j
+DUNU Mirai	kq
+DUNU SA3	q
+DUNU SA6 (atmospheric Immersion mode)	q
+DUNU SA6 (default mode)	q
+DUNU SA6 EST	lq
+DUNU SA6 MK2	k
+DUNU SA6 MK2 (Atmospheric Immersion mode)	qt
+DUNU SA6 MK2 (default mode)	qt
+DUNU SA6 Ultra (atmospheric immersion mode)	cq
+DUNU SA6 Ultra (default mode)	cq
+DUNU Talos	kl
+DUNU Talos (BA off)	q
+DUNU Talos (BA on)	q
+DUNU Titan S	aips
+DUNU Titan S2	knpqt
+DUNU Vulkan	hkpqt
+DUNU Vulkan (gray eartips)	q
+DUNU Vulkan (red eartips)	q
+DUNU Vulkan 2	k
+DUNU Zen	lpq
+DUNU Zen Pro	lq
+DUNU x Gizaudio DaVinci	kqt
+Dali IO-4	y
+Dali IO-6	y
+Dan Clark Audio Aeon 2 Closed	y
+Dan Clark Audio Aeon 2 Closed (perforated earpads)	y
+Dan Clark Audio Aeon 2 Noire	y
+Dan Clark Audio Aeon 2 Open	y
+Dan Clark Audio Aeon Closed RT	y
+Dan Clark Audio Aeon Flow Closed	y
+Dan Clark Audio Aeon Open	y
+Dan Clark Audio Aeon X Closed	y
+Dan Clark Audio Aeon X Open	y
+Dan Clark Audio E3	mrwy
+Dan Clark Audio EXPANSE	ry
+Dan Clark Audio Ether 2	y
+Dan Clark Audio Ether C	y
+Dan Clark Audio Ether C Flow	y
+Dan Clark Audio Ether C Flow 1.1	y
+Dan Clark Audio Ether CX	y
+Dan Clark Audio Ether Flow	y
+Dan Clark Audio Ether Flow 1.1	y
+Dan Clark Audio Noire X	y
+Dan Clark Audio Stealth	mry
+Dark Project HS4 Wireless (breathable earpads, passive)	g
+Dark Project HS4 Wireless (breathable earpads, wireless)	g
+Dark Project HS4 Wireless (leather earpads, passive)	g
+Dark Project HS4 Wireless (leather earpads, wireless)	g
+Dark Project Sono	g
+Debauche Bacchus Monroe	i
+Defunc Mondo Freestyle	m
+Denon AH-D5200	my
+Denon AH-D7200	y
+Denon AH-D9200	my
+Denon Perl Pro (ANC On, flat eq)	d
+Devialet Gemini	h
+Dita Audio Dream XLS	k
+Dita Audio Mecha	kqt
+Dita Audio Prelude	t
+Dita Audio Project M	ekl
+Dita Audio Project M (foam eartips)	t
+Dita Audio Project M (silicone eartips)	t
+Dyson OnTrac (ANC off, enhanced)	m
+Dyson OnTrac (ANC off, neutral)	m
+Dyson OnTrac (bass boost)	m
+Dyson OnTrac (enhanced)	m
+Dyson OnTrac (neutral)	m
+Dyson Zone	y
+E-Mu Teak	y
+ECCI YST-02	it
+ELISE AUDIO x Kinera Dark Phoenix	k
+EPOS Sennheiser Game Zero	m
+EPZ 320	t
+EPZ 530	ekqt
+EPZ G10	hinqt
+EPZ G20	e
+EPZ K5	eqt
+EPZ K9	qt
+EPZ P50	ekqt
+EPZ Q1	chn
+EPZ Q1 Pro	eknqt
+EPZ Q5	aeiknqt
+EPZ Q5 Pro	aet
+EPZ Q5 v2	k
+EPZ x Tipsy Star & One	knt
+ETA Mini Closed	y
+ETA Mini Semi-Closed	y
+ETA Mini Semi-Closed (with ring dampeners installed)	y
+ETA O2	r
+EarAcoustic Audio SPA Hi-End Max	ek
+EarFun Air 2 NC	d
+EarFun Air 2 NC (ANC off)	n
+EarFun Air 2 NC (ANC on)	n
+EarFun Air Pro 2 (A eartips)	d
+EarFun Air Pro 2 (B eartips)	d
+EarFun Air Pro 3	dn
+EarFun Air Pro 3 (ANC noise cancelling, default EQ)	d
+EarFun Air Pro 3 (ANC normal, default EQ)	d
+EarFun Air Pro 4 (ANC off)	n
+EarFun Air Pro 4 (ANC on)	n
+EarFun EH100 (black ring)	d
+EarFun EH100 (red ring)	d
+EarFun Free Pro	d
+EarFun Free Pro (Oluv Edition)	x
+EarFun Free Pro (Oluv Edition, ANC off)	q
+EarFun Free Pro (Oluv Edition, ANC on)	q
+EarFun Free Pro 3 (ANC off, default EQ)	d
+EarFun Wave	y
+EarFun Wave Pro (ANC off)	o
+EarFun Wave Pro (ANC on)	o
+EarSonics Onyx	p
+Edifier NeoBuds Pro	n
+Edifier NeoBuds Pro 2	n
+Edifier NeoBuds Pro 2 (ANC high, classic EQ)	d
+Edifier NeoBuds Pro 2 (ANC off, classic EQ)	d
+Edifier Stax Spirit S10 (original eq)	d
+Edifier Stax Spirit S3 (fabric earpads)	g
+Edifier Stax Spirit S3 (leather earpads)	g
+Edifier W260NC	f
+Edifier W820NB (ANC off)	m
+Edifier W820NB (ANC on)	gm
+Edifier W820NB (passive)	g
+Edifier W820NB Plus	g
+Edifier W820NB Plus (ANC off)	o
+Edifier W820NB Plus (ANC on)	o
+Edifier WH700NB	o
+Edifier WH950NB (ANC off, customized EQ flat)	g
+Edifier WH950NB (ANC on, classic EQ)	g
+Edifier WH950NB (ANC on, classic mode)	m
+Edifier WH950NB (ANC on, customized EQ flat)	g
+Edifier WH950NB (ANC on, dynamic mode)	m
+Edifier WH950NB (passive)	gm
+Edifier X3 Lite	n
+Effect Audio Agea (foam eartips)	t
+Effect Audio Axiom	q
+Effect Audio X Elysian Pilgrim Noir	k
+Effect Audio x Elysian Gaea	lq
+Elysian Annihilator (2021)	u
+Elysian Annihilator (2023)	kq
+Elysian Annihilator (2023, Dan)	u
+Elysian Annihilator (2023, Free)	u
+Elysian Apostle	k
+Elysian Diva 2023 (blue switch)	kq
+Elysian Diva 2023 (red switch)	kq
+Elysian Diva 2023 (white switch)	kq
+Elysian Pilgrim	hkqt
+Elysian Pilgrim (foam eartips)	t
+Elysian Pilgrim Noir	q
+Emotiva Airmotiv GR1	y
+Empire Ears Bravado Mk2	jq
+Empire Ears ESR Mk2	jq
+Empire Ears Legend EVO	qt
+Empire Ears Legend Raven	q
+Empire Ears Legend X SE	j
+Empire Ears Odyssey	l
+Empire Ears Raven	j
+Empire Ears Triton	kt
+Empire Ears Valkyrie	j
+Empire Ears Valkyrie MKII	q
+Empire Ears Wraith	j
+Endorfy Viro Infra	g
+Etymotic ER2SE	afkqux
+Etymotic ER2XR	qx
+Etymotic ER2XR (brown filter)	q
+Etymotic ER2XR (green filter)	q
+Etymotic ER2XR (white filter)	q
+Etymotic ER3SE	x
+Etymotic ER3XR	ex
+Etymotic ER4S	q
+Etymotic ER4SR	jx
+Etymotic ER4XR	x
+Etymotic ER4XR (2-flange eartips)	q
+Etymotic ER4XR (3-flange eartips)	q
+Etymotic ER4XR (foam eartips)	q
+Etymotic ERX (brown filter)	q
+Etymotic ERX (green filter)	q
+Etymotic ETY Kids	q
+Etymotic EVO	x
+Etymotic Evo (2-flange eartips)	q
+Etymotic Evo (3-flange eartips)	q
+Etymotic hf5	x
+Etymotic mk5 Isolator	q
+FAAEAL Hibiscus	i
+FAAEAL Tulip	t
+FIIL Key	n
+FIIL Key Pro (ANC off)	n
+FIIL Key Pro (ANC on)	n
+FIIL T1 Lite TWS (bass EQ)	p
+FIIL T1 Lite TWS (default EQ)	p
+FIIL T1 Lite TWS (treble EQ)	p
+FLC Technology DD31	q
+FLC Technology FLC8D (gold filter)	j
+FLC Technology FLC8D (gunmetal filter)	j
+FLC Technology FLC8P (gold, black, gunmetal)	q
+FLC Technology FLC8P (gold, black, red)	q
+FLC Technology FLC8P (gold, black, transparent)	q
+FLC Technology FLC8P (gold, gray, gunmetal)	q
+FLC Technology FLC8P (gold, white, gunmetal)	q
+FLC Technology FLC8P (green, gray, gunmetal)	q
+FLC Technology FLC8P (gunmetal, black, gunmetal)	q
+FLC Technology FLC8P (gunmetal, gray, gunmetal)	q
+FLC Technology FLC8P (silver, gray, gunmetal)	q
+Fairphone Fairbuds (flat eq, ANC Off)	d
+Fairphone Fairbuds (flat eq, ANC On)	d
+Fairphone Fairbuds XL	y
+Fatfreq Grand Maestro (black module, down)	k
+Fatfreq Grand Maestro (black module, up)	k
+Fatfreq Grand Maestro (blue module, up)	k
+Fatfreq Grand Maestro (bluemodule, down)	k
+Fatfreq Grand Maestro (down)	q
+Fatfreq Grand Maestro (up)	q
+Fatfreq Maestro Mini	k
+Fatfreq Maestro SE	k
+Fatfreq Scarlet Mini	ikltv
+Fatfreq x Effect Audio Quantum	k
+Fatfreq x HBB Deuce	kqt
+Fearless Audio S8Pro	ju
+Fifine Ampligame H3	b
+Fifine Ampligame H6 (game)	b
+Fifine Ampligame H6 (movie)	b
+Fifine Ampligame H6 (music)	b
+FiiO F3	x
+FiiO F9	e
+FiiO FA1	q
+FiiO FA19 (off)	q
+FiiO FA19 (on)	q
+FiiO FA7	x
+FiiO FA9	x
+FiiO FD11	eq
+FiiO FD15	k
+FiiO FD3 (bass eartips)	q
+FiiO FD3 (black nozzle)	q
+FiiO FD3 (foam eartips)	q
+FiiO FD3 (stock nozzle)	q
+FiiO FD3 (vocal eartips)	q
+FiiO FD5 (narrow nozzle)	p
+FiiO FD5 (narrow nozzle, 3-flange eartips)	q
+FiiO FD5 (stock nozzle)	pq
+FiiO FD7	lq
+FiiO FD7 (balanced nozzle)	q
+FiiO FD7 (balanced)	q
+FiiO FD7 (bass nozzle, 3-flange eartips)	q
+FiiO FD7 (treble nozzle)	q
+FiiO FDX	e
+FiiO FH1	iq
+FiiO FH11	q
+FiiO FH15 (balanced nozzle)	q
+FiiO FH15 (bass nozzle)	q
+FiiO FH15 (treble nozzle)	q
+FiiO FH3	jpq
+FiiO FH5	hqx
+FiiO FH5s	t
+FiiO FH5s (off-off-off)	pq
+FiiO FH5s (off-off-on)	pq
+FiiO FH5s (off-on-off)	pq
+FiiO FH5s (off-on-on)	p
+FiiO FH5s (on-off-off)	pq
+FiiO FH5s (on-off-on)	p
+FiiO FH5s (on-on-off)	p
+FiiO FH5s (on-on-on)	pq
+FiiO FH7 (bass nozzle)	j
+FiiO FH7 (reference nozzle)	j
+FiiO FH7 (treble nozzle)	j
+FiiO FH7S	x
+FiiO FH7s (balanced nozzle)	q
+FiiO FH7s (bass nozzle)	q
+FiiO FH7s (treble nozzle)	q
+FiiO FHE Eclipse	q
+FiiO FP3	k
+FiiO FT1	ry
+FiiO FT1 Pro	mry
+FiiO FT3 (pleather earpads)	my
+FiiO FT3 (suede earpads)	my
+FiiO FT5 (pleather earpads)	mrwy
+FiiO FT5 (suede earpads)	mrwy
+FiiO FT7 (fabric earpads)	mr
+FiiO FT7 (leather earpads)	mr
+FiiO FW5	q
+FiiO FX15 (off)	q
+FiiO FX15 (on)	q
+FiiO JD1	k
+FiiO JD10	k
+FiiO JH5	q
+FiiO Snowsky Wind	m
+FiiO x JadeAudio JD3	l
+Final Audio A4000	q
+Final Audio A5000	u
+Final Audio A8000	lx
+Final Audio Adagio III	x
+Final Audio B3	k
+Final Audio B3 (Final Audio TWS eartips)	q
+Final Audio B3 (Final Audio Type E eartips)	q
+Final Audio D7000	w
+Final Audio D8000 Pro Edition	y
+Final Audio E1000	alpvx
+Final Audio E1000 (Final Audio Type E eartips)	q
+Final Audio E2000	pq
+Final Audio E3000	ehlpx
+Final Audio E4000	jpx
+Final Audio E500	lpqx
+Final Audio E5000	jlpx
+Final Audio EVA2020	p
+Final Audio F3100	px
+Final Audio F7200	j
+Final Audio Heaven IV	x
+Final Audio Heaven V	x
+Final Audio Sonorous IV (A-type earpads)	y
+Final Audio UX3000	r
+Final Audio UX3000 (Bluetooth, ANC on)	y
+Final Audio UX3000 SV (ANC off)	r
+Final Audio UX3000 SV (ANC on)	r
+Final Audio UX3000 SV (analog connection)	r
+Final Audio VR2000	l
+Final Audio VR3000	lpq
+Final Audio ZE3000	hl
+Final Audio ZE8000	l
+Fir Audio Krypton 5	j
+Fir Audio M2	j
+Fir Audio M3	j
+Fir Audio M4	j
+Fir Audio Neon 4	j
+Fir Audio Radon 6	el
+Fir Audio Radon 6 (black module)	k
+Fir Audio Radon 6 (gold module)	k
+Fir Audio Radon 6 (red module)	k
+Fir Audio Radon 6 (silver module)	k
+Fir Audio VxV	j
+Fir Audio Xenon 6	jt
+Fir Audio e10	k
+Fir Audio e12	jk
+Flicker Ear Flow	h
+FlipEars Aegis	k
+FlipEars Aether	l
+FlipEars Legion	k
+Floaudio CALLA	h
+Focal Azurys	mry
+Focal Bathys	my
+Focal Bathys (USB)	r
+Focal Bathys (wired)	r
+Focal Bathys (wireless)	r
+Focal Bathys MG	m
+Focal Bathys MG (dynamic preset)	m
+Focal Celestee	ry
+Focal Clear	y
+Focal Clear MG Professional	r
+Focal Clear Mg	my
+Focal Elear	y
+Focal Elegia	y
+Focal Elex	ry
+Focal Elex (worn earpads)	r
+Focal Hadenys	my
+Focal Listen Professional	b
+Focal Radiance	ry
+Focal Spirit Classic	y
+Focal Stellia	y
+Focal Utopia	my
+Focal Utopia (Dekoni fenestrated Sheepskin Earpads)	y
+Focal Utopia (Dekoni sheepskin Earpads)	y
+Focal Utopia 2022	mrwy
+Focus Audio EDM	h
+Focusrite HP60 (Scarlett Studio)	y
+Fonge X2 Pro	v
+Fosi Audio i5	r
+Fostex T-X0	y
+Fostex T40RP Mk3	y
+Fostex T50RP 50th Anniversary	w
+Fostex T50RP Mk4	r
+Fostex TH-X00	w
+Fostex TH-X00 (ZMF Universe perforated lambskin earpads)	w
+Fostex TH-X00 (ZMF Universe perforated suede earpads)	w
+Fostex TH-X00 (ebony)	y
+Fostex TH-X00 (mahogany)	y
+Fostex TH-X00 (purpleheart)	my
+Fostex TH500RP	y
+Fostex TH610 (Dekoni fenestrated Sheepskin Earpads)	y
+Fostex TH616	w
+Fostex TH900mk2	wy
+Fostex TH900mk2 (anniversary tuning)	y
+Fostex TH909	y
+GK G1	v
+GS Audio GD11	p
+GS Audio GD3A	pq
+GS Audio GD3C	q
+GS Audio GT12X	p
+GS Audio SE11	q
+GS Audio SE12	t
+GS Audio ST1	p
+Gaudio Tödi	t
+Geek Wold GK10	p
+Geek Wold GK3	p
+Geek Wold GK80 (microphone cable)	i
+Geek Wold GK80 (normal cable)	i
+Geekfly GF10	i
+Geekfly GF8S	i
+Genesis Neon 613	g
+Genesis Radon 800 (farbic earpads)	g
+Genesis Radon 800 (leather earpads)	g
+Genesis Toron 301	g
+Genesis Toron 531 (breathable earpads)	g
+Genesis Toron 531 (hybrid earpads)	g
+Gold Planar GL2000	wy
+Google Pixel Buds Pro	j
+Google Pixel Buds Pro 2	d
+Grado GT220	x
+Grado GW100	y
+Grado GW100 (bluetooth)	r
+Grado GW100 (wired)	r
+Grado Hemp	y
+Grado RS1x	b
+Grado SR125e	m
+Grado SR325x	bwy
+Grado SR60e	by
+Grado SR60x	by
+Grado SR80 (L-Cush earpads)	r
+Grado SR80 (S-Cush earpads)	r
+HAKUGEI Sea-elf	e
+HEDD Audio HEDDphone Two GT (leather earpads)	r
+HEDD HEDDphone	bwy
+HEDD HEDDphone Two GT (leather earpads)	r
+HEDD HEDDphone Two GT (suede earpads)	r
+HEDD Heddphone 2	mrwy
+HIFI FOR ALL Dahlia (balanced resonator)	r
+HIFI FOR ALL Dahlia (dynamic resonator)	r
+HIFIMAN Ananda	bgmy
+HIFIMAN Ananda (V1)	w
+HIFIMAN Ananda Nano	mry
+HIFIMAN Ananda Stealth	y
+HIFIMAN Arya	by
+HIFIMAN Arya Organic	mwy
+HIFIMAN Arya Stealth Magnet Version	y
+HIFIMAN Arya Unveiled	m
+HIFIMAN Audivina	y
+HIFIMAN Bolt	q
+HIFIMAN Deva (wired)	y
+HIFIMAN Deva (wireless)	y
+HIFIMAN Deva Pro	by
+HIFIMAN Deva Pro-wired	m
+HIFIMAN Edition S (closed back)	y
+HIFIMAN Edition S (open back)	y
+HIFIMAN Edition X	y
+HIFIMAN Edition X V2	y
+HIFIMAN Edition XS	mry
+HIFIMAN Edition XX	y
+HIFIMAN HE-6 (6-screw, HIFIMAN FocusPad earpads)	m
+HIFIMAN HE-6 (6-screw, pleather earpads)	m
+HIFIMAN HE-R9	bmy
+HIFIMAN HE-X4	y
+HIFIMAN HE1000 Stealth	y
+HIFIMAN HE1000 Unveiled	m
+HIFIMAN HE1000 V2	y
+HIFIMAN HE1000se	my
+HIFIMAN HE1000se (Dekoni fenestrated sheepskin earpads)	w
+HIFIMAN HE350	y
+HIFIMAN HE35X	y
+HIFIMAN HE400i (2016)	y
+HIFIMAN HE400i (2020)	y
+HIFIMAN HE400se	bmy
+HIFIMAN HE400se (non-stealth magnet)	g
+HIFIMAN HE400se (stealth magnet)	g
+HIFIMAN HE4XX	y
+HIFIMAN HE560	y
+HIFIMAN HE5XX	y
+HIFIMAN HE6	y
+HIFIMAN HE6se	y
+HIFIMAN HE6se V2	y
+HIFIMAN Isvarna	m
+HIFIMAN Jade II	y
+HIFIMAN RE400 (double flange eartips)	e
+HIFIMAN RE600S	x
+HIFIMAN RE800	h
+HIFIMAN Shangri-La	y
+HIFIMAN Shangri-La Jr	y
+HIFIMAN Sundara	r
+HIFIMAN Sundara (Dekoni sheepskin Earpads)	y
+HIFIMAN Sundara (post-2020 earpads)	bmy
+HIFIMAN Sundara (pre-2020 earpads)	y
+HIFIMAN Sundara Closed-Back	bmy
+HIFIMAN Sundara Silver	m
+HIFIMAN Susvara	m
+HIFIMAN Susvara Unveiled	m
+HIFIMAN Svanar	l
+HIFIMAN Svanar (ANC Hifi)	d
+HIFIMAN Svanar (ANC)	d
+HZSOUND Heart Mirror	hq
+HZSOUND Heart Mirror Pro	h
+HZSOUND Heart Mirror Zero	q
+HZSOUND LUNA	t
+HZSOUND White Snow	t
+HarmonicDyne Black Hole	b
+HarmonicDyne Devil	l
+HarmonicDyne G200 (velour earpads)	y
+HarmonicDyne P.D.1	q
+HarmonicDyne Poseidon	r
+HarmonicDyne Zeus	ry
+HarmonicDyne Zeus Elite	br
+Haylou GT1	q
+Haylou GT2	q
+Haylou Moripods	a
+Haylou PurFree Buds	n
+Haylou S30 (ANC on)	o
+Haylou S30 (wired)	n
+Haylou S35	go
+Haylou S35 (ANC off)	o
+Haylou S35 ANC	n
+Haylou W1 ANC	n
+HeartField Blanc	k
+HeartField CU8	k
+Heavys H1H (AUX power off)	m
+Heavys H1H (Hell Blocker off)	m
+Heavys H1H (Hell Blocker on)	m
+Hessian TWS7	i
+Hi-Fri Audio Aphex	q
+HiBy Crystal 6	q
+HiBy Crystal 6 II	q
+HiBy Seeds II	h
+HiBy XENO	t
+HiBy XOE	q
+HiBy Yacht 10	qt
+HiBy Yves	t
+HiBy x FAudio Project Ace	et
+Hidition Viento (bass)	x
+Hidition Viento-B (CIEM)	u
+Hidition Violet	iq
+Hidizs MD4 (off-off)	i
+Hidizs MD4 (off-on)	i
+Hidizs MD4 (on-off)	i
+Hidizs MD4 (on-on)	i
+Hidizs MK12 (gold nozzle)	l
+Hidizs MK12 (red nozzle)	l
+Hidizs MK12 (silver nozzle)	l
+Hidizs MP143	l
+Hidizs MP143 (gold nozzle)	ik
+Hidizs MP143 (red nozzle)	i
+Hidizs MP143 (silver nozzle)	i
+Hidizs MP143 Golden Titanium (gold nozzle)	i
+Hidizs MP143 Golden Titanium (red nozzle)	i
+Hidizs MP143 Golden Titanium (silver nozzle)	i
+Hidizs MP145	l
+Hidizs MP145 (red nozzle)	eip
+Hidizs MP145 (rosegold nozzle)	ep
+Hidizs MP145 (silver nozzle)	eip
+Hidizs MP145 Golden Titanium Edition (red nozzle)	i
+Hidizs MP145 Golden Titanium Edition (rosegold nozzle)	i
+Hidizs MP145 Golden Titanium Edition (silver nozzle)	i
+Hidizs MS2	i
+Hidizs MS3	k
+Hidizs MS3 (red nozzle)	ein
+Hidizs MS3 (rosegold nozzle)	ein
+Hidizs MS3 (silver nozzle)	ein
+Hidizs MS5	e
+Hidizs MS5 (red nozzle)	it
+Hidizs MS5 (rosegold nozzle)	ilt
+Hidizs MS5 (silver nozzle)	it
+Hidizs Mermaid MM2 (balanced filter)	i
+Hidizs Mermaid MM2 (bass filter)	i
+Hidizs Mermaid MM2 (reference filter)	i
+Hidizs Mermaid MM2 (treble filter)	i
+Hidizs Mermaid MS1	i
+Hidizs ST2 Nebula	k
+Hidizs ST2 Pro	i
+Hisenior Cano Cristales	q
+Hisenior Mega 5 EST	kqtu
+Hisenior Mega 5 EST (CIEM)	f
+Hisenior Mega 5 EST (sample 1)	q
+Hisenior Mega 5 EST (sample 2)	q
+Hisenior Mega 5 EST Bass+	q
+Hisenior Mega5P	t
+Hisenior Okavango (off-off)	lqt
+Hisenior Okavango (off-on)	lt
+Hisenior Okavango (on-off)	lqt
+Hisenior Okavango (on-on)	lqt
+Hisenior T2	p
+Hisenior T2U	t
+Hisenior T4 (off-off)	t
+Hisenior T4 (off-on)	t
+Hisenior T4 (on-off)	t
+Hisenior T4 (on-on)	t
+House of Marley Positive Vibration 2	y
+Huawei Free Buds Pro 3 (ANC max)	d
+Huawei Free Buds Pro 4 (default eq)	d
+Huawei FreeBuds Pro 4 (ANC off)	n
+Huawei FreeBuds Pro 4 (ANC on)	n
+Huawei Freebuds 4i	x
+Huawei Freebuds 5i (ANC off)	v
+Huawei Freebuds 5i (ANC off, awareness)	v
+Huawei Freebuds 5i (ANC off, bass boost)	v
+Huawei Freebuds 5i (ANC off, treble boost)	v
+Huawei Freebuds 5i (ANC on)	v
+Huawei Freebuds 5i (ANC on, bass boost)	v
+Huawei Freebuds 5i (ANC on, treble boost)	v
+Huawei Freebuds Pro	n
+Huawei Freebuds Pro (ANC off)	n
+Huawei Freebuds Pro (ANC on)	n
+Huawei Freebuds Pro 2	hx
+HyperX Cloud	g
+HyperX Cloud Alpha	my
+HyperX Cloud II	gy
+IKKO ActiveBuds	n
+IKKO OH1	qx
+IKKO OH10	ehipqtx
+IKKO OH1S	eiq
+IKKO OH2	eiq
+IKKO OH300	n
+IKKO OH5	e
+IMR Acoustics Na-Le	l
+INTUAURA Reference 2019	i
+INTUAURA SplendorII	k
+IO Audio Sogno	q
+IO Audio Volare	klqt
+ISN AUDIO D10	p
+ISN AUDIO EBC80	k
+ISN AUDIO EST50	h
+ISN AUDIO H40	hi
+ISN AUDIO H50	t
+ISN AUDIO Neo 1	t
+ISN AUDIO Neo 5	t
+ISN AUDIO Rambo II	i
+Ice Lab Prismatica	t
+Ice Lab Prismatica Gold	u
+Ice Lab Spectrumica (orange eartips)	q
+Ice Lab Spectrumica (purple eartips)	q
+InAwaken Dawn	t
+InAwaken Dawn Ms	fk
+InEar ProPhile-8	lx
+Intime Miyabi	l
+Intime Sho DD	l
+Intime Shu-Mai	l
+Intime Sora	q
+Intime Sora 2	p
+Intime Sora Light	pq
+Intime Sora Light (2019 Edition)	k
+Intime Todoroki GO	p
+Intime Yo	l
+JBL Duet NC (ANC Off)	y
+JBL Duet NC (ANC On)	y
+JBL Free X	x
+JBL Live 770NC (ANC on)	g
+JBL Live 770NC (passive)	g
+JBL T200A	x
+JBL T450BT	y
+JBL Tour One M2 (ANC on)	g
+JBL Tour One M2 (ANC on, studio EQ)	g
+JBL Tour One M2 (passive)	g
+JBL Tour Pro 2	l
+JBL Tour Pro 3 (ANC on)	f
+JBL Tour Pro 3 (eq off)	d
+JBL Tune 110	v
+JBL Tune 720BT	w
+JBL Tune 720BT (passive)	gw
+JBL Tune 720BT (wireless)	g
+JBL Tune 770NC (ANC on)	gm
+JBL Tune 770NC (ANC on, bass EQ)	g
+JBL Tune 770NC (passive)	gm
+JBL Tune Beam 2	f
+JBL Tune Flex	f
+JCally AT1	v
+JH Audio 16v2	j
+JH Audio Layla AION (min bass)	q
+JH Audio Roxanne (max)	j
+JH Audio Roxanne (mid)	j
+JH Audio Roxanne (min)	j
+JH Audio Sharona	j
+JH Audio Sheena	j
+JH Audio TriFi 10th Anniversary	i
+JLab Audio Epic Lab Edition (JLab Signature eq)	d
+JM Audio Editions XTC^2.5 Closed	r
+JQ Audio 4U	h
+JVC HA-FD01 (brass nozzle)	e
+JVC HA-FD01 (steel nozzle)	e
+JVC HA-FD01 (titanium nozzle)	e
+JVC HA-FDX1	lu
+JVC HA-FDX1 (blue)	ejqu
+JVC HA-FDX1 (green)	ejqu
+JVC HA-FDX1 (white)	ejq
+JVC HA-FR15	v
+JVC HA-FW01	ex
+JVC HA-FW10000	x
+JVC HA-FW1000T	l
+JVC HA-FW1800	lx
+JVC HA-FWX1	q
+JVC HA-FX6	p
+JVC HA-FX7	x
+JVC HA-FX7 Gumy	q
+Jabra Elite 10	d
+Jabra Elite 10 Gen 2	d
+Jabra Elite 3 Active	j
+Jabra Elite 4	d
+Jabra Elite 5	d
+Jabra Elite 7 Pro	x
+Jabra Elite 75t	x
+Jabra Elite 8 Active	d
+Jabra Elite 8 Active 2	d
+Jabra Elite 85t (ANC Off)	j
+Jabra Elite 85t (ANC On)	j
+Jabra Evolve 40	y
+Jabra Evolve 75e	x
+Jade Audio EA1	h
+Jialai Carat	t
+Jomo Audio Nautilus	k
+Jomo Audio Trinity	j
+Joyodio Shine (off-off-off-off)	i
+Joyodio Shine (off-off-off-on)	i
+Joyodio Shine (off-off-on-on)	i
+Joyodio Shine (off-on-on-on)	i
+Joyodio Shine (on-off-off-off)	i
+Joyodio Shine (on-off-off-on)	i
+Joyodio Shine (on-off-on-off)	i
+Joyodio Shine (on-off-on-on)	i
+Joyodio Shine (on-on-off-off)	i
+Joyodio Shine (on-on-on-off)	i
+Joyodio Shine (on-on-on-on)	i
+Juzear 41T	ckqt
+Juzear 51T	c
+Juzear 61T	kpqt
+Juzear 81T	kqt
+Juzear Clear	kt
+Juzear x Z Reviews Defiant	kqt
+KBEAR Believe	q
+KBEAR Diamond	q
+KBEAR KB02	ikt
+KBEAR KB04	i
+KBEAR KS1	n
+KBEAR KS2	ipq
+KBEAR Lark	in
+KBEAR Qinglong	e
+KBEAR Robin	ip
+KBEAR Rosefinch	hit
+KBEAR Stellar	fi
+KBEAR Storm	l
+KEFINE Delci	ehiknqt
+KEFINE Delci AE (ANC off, gold nozzle)	n
+KEFINE Delci AE (ANC off, silver nozzle)	n
+KEFINE Delci AE (gold nozzle)	qt
+KEFINE Delci AE (silver nozzle)	qt
+KEFINE Klean	k
+KEFINE Klean (ANC off, black nozzle)	n
+KEFINE Klean (ANC off, silver nozzle)	n
+KEFINE Klean (black filter)	eit
+KEFINE Klean (silver filter)	eit
+KEFINE Quatio (black nozzle)	kqt
+KEFINE Quatio (gold nozzle)	kqt
+KEFINE Quatio (silver nozzle)	kqt
+KFA2 SONAR-04	g
+KLH Ultimate One	y
+KZ AS06	q
+KZ AS10	q
+KZ AST	hq
+KZ ASX	q
+KZ ATE	qx
+KZ BA10	p
+KZ Carol	d
+KZ Carol (ANC off)	n
+KZ Carol (ANC on)	n
+KZ Carol Pro (ANC off)	n
+KZ Carol Pro (ANC on)	n
+KZ Castor (off-off-off-off)	hqt
+KZ Castor (off-off-on-off)	ht
+KZ Castor (off-off-on-on)	hqt
+KZ Castor (on-n-off-off)	q
+KZ Castor (on-off-off-off)	ht
+KZ Castor (on-off-on-off)	h
+KZ Castor (on-on-off-off)	ht
+KZ Castor (on-on-on-off)	h
+KZ Castor (on-on-on-on)	hqt
+KZ Castor Improved Bass Version (off-off-off-on)	t
+KZ Castor Improved Bass Version (off-off-on-off)	t
+KZ Castor Improved Bass Version (off-off-on-on)	t
+KZ Castor Improved Bass Version (off-on-on-on)	t
+KZ Castor Improved Bass Version (on-off-off-off)	t
+KZ Castor Improved Bass Version (on-on-off-off)	t
+KZ Castor Improved Bass Version (on-on-on-on)	t
+KZ D-FI (off-off-off-off)	eqt
+KZ D-FI (off-off-off-on)	q
+KZ D-FI (on-off-off-off)	eqt
+KZ D-FI (on-off-off-on)	e
+KZ D-FI (on-off-on-off)	e
+KZ D-FI (on-off-on-on)	e
+KZ D-FI (on-on-off-off)	eqt
+KZ D-FI (on-on-off-on)	e
+KZ D-FI (on-on-on-off)	eqt
+KZ D-FI (on-on-on-on)	eqt
+KZ DQ6	pq
+KZ DQ6S	hp
+KZ ED9 (balanced filter)	p
+KZ EDC Pro	k
+KZ EDR1	p
+KZ EDSE	x
+KZ EDX Pro	pq
+KZ EDX Ultra	hp
+KZ EDXS	et
+KZ ES4	x
+KZ ESX	h
+KZ Krila	k
+KZ Lin Long	t
+KZ PR1	e
+KZ PR1 Pro	qt
+KZ PR2	h
+KZ PR3	kt
+KZ PRX	k
+KZ SK10	q
+KZ SKS	n
+KZ Saga	n
+KZ Sonata (off-off-off-off)	k
+KZ Sonata (off-off-on-on)	k
+KZ Sonata (on-on-off-off)	k
+KZ Sonata (on-on-on-on)	k
+KZ Symphony	kt
+KZ VXS	d
+KZ VXS Pro	d
+KZ Vader Balanced (off-off-off-off)	h
+KZ Vader Balanced (off-off-off-on)	h
+KZ Vader Balanced (off-off-on-off)	h
+KZ Vader Balanced (off-on-off-off)	h
+KZ Vader Balanced (off-on-on-off)	h
+KZ Vader Balanced (on-off-off-off)	h
+KZ Vader Balanced (on-off-off-on)	h
+KZ Vader Balanced (on-on-off-off)	h
+KZ Vader Balanced (on-on-on-off)	h
+KZ Vader Balanced (on-on-on-on)	h
+KZ Xtra	d
+KZ Xtra (ANC off)	n
+KZ Xtra (ANC on)	n
+KZ Z10 Pro 2	k
+KZ ZA12 (off-off-off-off)	ik
+KZ ZA12 (off-off-on-off)	i
+KZ ZA12 (off-off-on-on)	ik
+KZ ZA12 (on-off-off-off)	i
+KZ ZA12 (on-on-off-off)	ik
+KZ ZA12 (on-on-on-on)	ik
+KZ ZES	p
+KZ ZEX	kq
+KZ ZEX Pro	fkp
+KZ ZS10	qvx
+KZ ZS10 Pro	hqv
+KZ ZS10 Pro 2 (off-off-off-off)	i
+KZ ZS10 Pro 2 (off-off-off-on)	i
+KZ ZS10 Pro 2 (on-off-off-off)	it
+KZ ZS10 Pro 2 (on-on-off-off)	it
+KZ ZS10 Pro 2 (on-on-on-off)	it
+KZ ZS10 Pro 2 (on-on-on-on)	it
+KZ ZS10 Pro X	q
+KZ ZS12 PRO X	t
+KZ ZS4	p
+KZ ZS5v1	v
+KZ ZS6	p
+KZ ZS7	pq
+KZ ZSE	p
+KZ ZSN Pro	ajq
+KZ ZSN Pro X	x
+KZ ZST	x
+KZ ZVX	eht
+KZ Zenith (ANC off)	n
+KZ Zenith (on-on-off-off)	k
+KZ x Crinacle CRN	qv
+KZ x HBB PR2	cqt
+KZ x HBB PR2 (with black mesh)	e
+KZ x HBB PR2 (without black mesh)	e
+Kaiku Tone	m
+Kaiku Tone (passive)	m
+Kaiku Tone (wireless)	m
+Kefine Klanar	ik
+Kennerton Magister	y
+KiiBOOM Allure	hi
+KiiBOOM Evoke	i
+Kinera Celest Gumiho	hi
+Kinera Celest Pandamon	ei
+Kinera Celest Pandamon 2.0	k
+Kinera Celest Phoenixcall	klt
+Kinera Celest Plutus Beast	ekt
+Kinera Celest Relentless	k
+Kinera Celest Rue	e
+Kinera Celest Wyvern	hl
+Kinera Celest Wyvern Abyss	ekq
+Kinera Celest Wyvern Pro	est
+Kinera Celest Wyvern Qing	kqt
+Kinera Celest Yaksha	kt
+Kinera Freya	jpq
+Kinera Freya 2.0	est
+Kinera Hodur	s
+Kinera Imperial Loki	t
+Kinera Imperial Loki Emerald	s
+Kinera Imperial Nanna	s
+Kinera Imperial Odin	s
+Kinera Imperial URD	s
+Kinera Norn	s
+Kinera SIF	q
+Kinera Skuld	s
+Kinera Tyr	l
+Kinera Verdandi	klt
+Kingsound KS-H04	y
+Kitsound Mini	p
+Kiwi Ears Aether	iklqt
+Kiwi Ears Airoso	ikt
+Kiwi Ears Ardor (ANC off)	r
+Kiwi Ears Ardor (ANC on)	r
+Kiwi Ears Astral	k
+Kiwi Ears Atheia	r
+Kiwi Ears Aventus (ANC off)	r
+Kiwi Ears Aventus (ANC off, double foam)	m
+Kiwi Ears Aventus (ANC off, thick foam)	m
+Kiwi Ears Aventus (ANC off, thin foam)	m
+Kiwi Ears Aventus (ANC on)	r
+Kiwi Ears Aventus (ANC on, double foam)	m
+Kiwi Ears Aventus (ANC on, thick foam)	m
+Kiwi Ears Aventus (ANC on, thin foam)	m
+Kiwi Ears Aventus (passive, double foam)	m
+Kiwi Ears Aventus (passive, thick foam)	m
+Kiwi Ears Aventus (passive, thin foam)	m
+Kiwi Ears Cadenza	chqt
+Kiwi Ears Canta	ik
+Kiwi Ears Division	bgr
+Kiwi Ears Dolce	chikt
+Kiwi Ears Ellipse	r
+Kiwi Ears Etude	k
+Kiwi Ears Forteza	kptv
+Kiwi Ears KE4	abfiklq
+Kiwi Ears Melody	iklt
+Kiwi Ears Orchestra	q
+Kiwi Ears Orchestra Lite	clpqx
+Kiwi Ears Orchestra Lite (CIEM)	u
+Kiwi Ears Quartet (off-off)	chiqt
+Kiwi Ears Quartet (off-on)	chiqt
+Kiwi Ears Quartet (on-off)	chiqt
+Kiwi Ears Quartet (on-on)	chiqt
+Kiwi Ears Quintet	hiklnpqt
+Kiwi Ears Septet	kt
+Kiwi Ears Singolo	f
+Kiwi Ears x Crinacle Singolo	ikq
+Kiwi Ears x HBB Punch	k
+Klipsch R6 II	j
+Klipsch S4	p
+Kontinum Ulim	k
+Koss ESP95X	ry
+Koss ESP95X (Vesper earpads)	r
+Koss KDE250	r
+Koss KEB90	q
+Koss KPH30i	rwy
+Koss KPH30i (Grado G Cushion earpads)	w
+Koss KPH30i (Grado GS1000 earpads)	y
+Koss KPH40	ry
+Koss KPH7	g
+Koss KSC75	grwy
+Koss KSC75 (Venture Electronics earpads)	g
+Koss KSC75X (Yaxi earpads)	y
+Koss Porta Pro	ry
+Koss Porta Pro (Dekoni earpads)	r
+Koss Porta Pro (Yaxi earpads)	bmry
+Koss Porta Pro Wireless	r
+Kotori Vampire	t
+Kotori Zephyr	t
+LAMAX HighComfort ANC (ANC off)	g
+LAMAX HighComfort ANC (ANC on)	g
+LG Tone Free	j
+LG Tone Ultra (ANC off)	q
+LG Tone Ultra (ANC on)	q
+LZ Hi-Fi Audio A2 Pro	i
+LZ Hi-Fi Audio A4 Pro (black nozzle, black vent)	ip
+LZ Hi-Fi Audio A4 Pro (black nozzle, blue vent)	ip
+LZ Hi-Fi Audio A4 Pro (black nozzle, red vent)	ip
+LZ Hi-Fi Audio A4 Pro (blue nozzle, black vent)	ip
+LZ Hi-Fi Audio A4 Pro (blue nozzle, blue vent)	p
+LZ Hi-Fi Audio A4 Pro (blue nozzle, red vent)	p
+LZ Hi-Fi Audio A4 Pro (gold nozzle, black vent)	ip
+LZ Hi-Fi Audio A4 Pro (gold nozzle, blue vent)	p
+LZ Hi-Fi Audio A4 Pro (gold nozzle, red vent)	p
+LZ Hi-Fi Audio A4 Pro (red nozzle, black vent)	ip
+LZ Hi-Fi Audio A4 Pro (red nozzle, blue vent)	p
+LZ Hi-Fi Audio A4 Pro (red nozzle, red vent)	p
+LZ Hi-Fi Audio A6 (black nozzle)	p
+LZ Hi-Fi Audio A6 (blue nozzle)	p
+LZ Hi-Fi Audio A6 (dark blue nozzle)	p
+LZ Hi-Fi Audio A6 (grey nozzle)	p
+LZ Hi-Fi Audio A6 (pink nozzle)	p
+LZ Hi-Fi Audio A6 (purple nozzle)	p
+LZ Hi-Fi Audio A6 (red nozzle)	p
+LZ Hi-Fi Audio A6 (silver nozzle)	p
+LZ Hi-Fi Audio A6 (yellow nozzle)	p
+LZ Hi-Fi Audio A6 Mini (black nozzle)	p
+LZ Hi-Fi Audio A6 Mini (blue nozzle)	p
+LZ Hi-Fi Audio A6 Mini (red nozzle)	p
+LZ Hi-Fi Audio A7 (monitor, black nozzle)	p
+LZ Hi-Fi Audio A7 (monitor, blue nozzle)	p
+LZ Hi-Fi Audio A7 (monitor, gold nozzle)	p
+LZ Hi-Fi Audio A7 (monitor, red nozzle)	p
+LZ Hi-Fi Audio A7 (monitor, silver nozzle)	p
+LZ Hi-Fi Audio A7 (pop, black nozzle)	p
+LZ Hi-Fi Audio A7 (pop, blue nozzle)	p
+LZ Hi-Fi Audio A7 (pop, gold nozzle)	p
+LZ Hi-Fi Audio A7 (pop, red nozzle)	p
+LZ Hi-Fi Audio A7 (pop, silver nozzle)	p
+LZ Hi-Fi Audio Z04A	p
+LZ Hi-Fi Audio Z05A	px
+Lafitear LM1	h
+Lafitear LM2	h
+Lenovo Thinkplus XT98	h
+Light Harmonic Mera	x
+Lime Ears Incognita	k
+Lime Ears Maris	kq
+Lime Ears Terra	kq
+Lindy HF-100	y
+Linsoul x THOR Mjölnir MKII	t
+Lioncast X55	y
+Logitech G PRO 2 (fabric earpads)	g
+Logitech G PRO 2 (leather earpads)	g
+Logitech G PRO X 2 LIGHTSPEED	g
+Logitech G PRO X 2 LIGHTSPEED (fabric earpads)	g
+Logitech G PRO X 2 LIGHTSPEED (leather earpads)	g
+Logitech G Pro X (3.5mm jack)	g
+Logitech G Pro X (USB)	g
+Logitech G433	y
+Logitech G733 LIGHTSPEED	g
+Logitech G930	y
+Logitech Zone Vibe 100	g
+Lypertek Bevi	i
+Lypertek PurePlay Z3 1.0	p
+MEE Audio M6 Pro 2nd Generation	q
+MMR Gae Bolg	j
+MMR Homunculus	j
+MMR Thummim	j
+MYER-AUDIO CKLVX CK2V	t
+MYER-AUDIO CKLVX D41	t
+MYER-AUDIO CKLVX D62	klqt
+MYER-AUDIO CKLVX SLIIVO SLT6 (off-off)	k
+MYER-AUDIO CKLVX SLIIVO SLT6 (off-on)	k
+MYER-AUDIO CKLVX SLIIVO SLT6 (on-off)	k
+MYER-AUDIO CKLVX SLIIVO SLT6 (on-on)	k
+MYER-AUDIO SLIIVO SL224	t
+MYER-AUDIO SLIIVO SL41	t
+MYER-AUDIO SLIIVO SL41 MKII	t
+MYER-AUDIO SLIIVO SLA3	t
+MYER-AUDIO SLIIVO SLT6 (off-off)	t
+MYER-AUDIO SLIIVO SLT6 (off-on)	t
+MYER-AUDIO SLIIVO SLT6 (on-off)	t
+MYER-AUDIO SLIIVO SLT6 (on-on)	t
+Mackie MC-250	y
+Mackie MP-360	x
+Magaosi K3	q
+Magaosi K3 (cross filter)	q
+Magaosi K3 (harsh filter)	q
+Magaosi K3 (no filter)	q
+Magaosi K5	q
+Magaosi K5 (15 ohm adapter, IEMatch, high)	q
+Magaosi K5 (15 ohm adapter, iFi IEMatch, ultra)	q
+Magaosi V3	h
+Mangird Tea	kq
+Mark Levinson No 5909	y
+Marshall Major III	w
+Massdrop + Grell OAE1 Signature	mr
+Massdrop Panda	ry
+Massdrop Plus Universal IEM	qx
+Massdrop x Noble X Universal IEMs	u
+Master & Dynamic MH40	y
+Master & Dynamic MW08	d
+Meizu Live (black filter)	q
+Meizu Live (blue filter)	q
+Meizu Live (white filter)	q
+Meyer Audio SLIIVO SLT6 (off-off)	t
+Meyer Audio SLIIVO SLT6 (off-on)	t
+Meyer Audio SLIIVO SLT6 (on-off)	t
+Meyer Audio SLIIVO SLT6 (on-on)	t
+Meze 105 Aer	mry
+Meze 109 Pro	mry
+Meze 109 Pro (ZMF Acoustic Titan Mesh)	m
+Meze 99 Classics	bmy
+Meze 99 Classics (Brainwavz memory foam hybrid earpads)	y
+Meze 99 Neo	by
+Meze 99 Noir	y
+Meze Advar	jt
+Meze Alba	fklq
+Meze Elite (alcantara earpads)	y
+Meze Elite (hybrid earpads)	y
+Meze Elite (leather earpads)	m
+Meze Empyrean (alcantara earpads)	mwy
+Meze Empyrean (leather earpads)	my
+Meze Empyrean 2	w
+Meze Empyrean 2 (Duo earpads)	my
+Meze Empyrean II (alcantara earpads)	mr
+Meze Empyrean II (duo earpads)	mr
+Meze Liric	ry
+Meze Liric 2	my
+Meze Liric II	r
+Meze Poet	r
+Meze Rai Penta	jx
+Meze Rai Solo	x
+MiM Audio Dark Magician	ckq
+MiM Audio Dark Magician (revised)	q
+Microsoft Surface Headphones	y
+Microsoft Xbox Wireless Headset	w
+Modhouse Audio Argon Mk3 (ZMF oval pleather earpads)	m
+Modhouse Audio T60RP Argon (Xenon suede earpads)	m
+Modhouse Audio T60RP Argon (Xenon suede earpads, baffle upgrade)	m
+Modhouse Audio Tungsten (hybrid earpads)	my
+Modhouse Audio Tungsten (perforated earpads)	y
+Modhouse Audio Tungsten Double Sided (ZMF Caldera Ultra-Perf earpads)	r
+Modhouse Audio Tungsten Double Sided (ZMF Caldera hybrid earpads)	r
+Modhouse Audio Tungsten Single Sided (ZMF Caldera Hybrid earpads)	r
+Modhouse Audio Tungsten Single Sided (ZMF Caldera Ultra-Perf earpads)	r
+Monoprice M1060	y
+Monoprice M1570	w
+Monoprice M1570 (leather earpads)	y
+Monoprice M1570 (velour earpads)	y
+Monoprice M1570C (leather earpads)	y
+Monoprice M1570C (velours earpads)	y
+Monoprice M350	x
+Monoprice M650	y
+Monoprice Modern Retro	y
+Monoprice Modern Retro (Dekoni elite hybrid earpads)	y
+Monoprice Quartet	q
+Monster Turbine Pro Gold	j
+Moondrop Alice (default EQ)	q
+Moondrop Aria	chkqvx
+Moondrop Aria 2	hkq
+Moondrop Aria Elven Maiden	eu
+Moondrop Aria Snow Edition	aeq
+Moondrop BLOCK	fnq
+Moondrop Blessing	x
+Moondrop Blessing 2	jpx
+Moondrop Blessing 3	ckq
+Moondrop Chu	fhjnqstuvx
+Moondrop Chu 2	jlqt
+Moondrop Concerto	kq
+Moondrop Cosmo	r
+Moondrop Crescent	lqx
+Moondrop Darksaber	kq
+Moondrop Droplet	eq
+Moondrop Edge (ANC on, reference)	o
+Moondrop Golden Ages (basshead)	v
+Moondrop Golden Ages (monitor eq)	dqv
+Moondrop Golden Ages (monitor)	v
+Moondrop Golden Ages (reference)	v
+Moondrop Golden Ages (secret)	v
+Moondrop Harmon	kq
+Moondrop Horizon	r
+Moondrop ILLUSTRIOUS	kq
+Moondrop Illumination	q
+Moondrop Jiu	flq
+Moondrop Joker	gmr
+Moondrop KXXS	pqv
+Moondrop KXXX	jq
+Moondrop Kadenz	k
+Moondrop Kadenz (long nozzle)	q
+Moondrop Kadenz (medium nozzle)	q
+Moondrop Kadenz (short nozzle)	q
+Moondrop Kanas Pro	iq
+Moondrop Kato (brass nozzle)	e
+Moondrop Kato (gold nozzle)	pq
+Moondrop Kato (silver nozzle)	pq
+Moondrop Kato (steel nozzle)	e
+Moondrop LAN	kqv
+Moondrop MOCA (ANC off, standard EQ)	f
+Moondrop MOCA (ANC on, standard EQ)	f
+Moondrop May	kq
+Moondrop May (3.5 mm)	eq
+Moondrop Meteor	kq
+Moondrop Meteor (wide bore eartips)	q
+Moondrop Moca (ANC off, reference)	n
+Moondrop Moca (ANC on, reference)	n
+Moondrop Moca (reference)	q
+Moondrop Moca (standard)	q
+Moondrop Nekocake (ANC off)	q
+Moondrop Nekocake (ANC on)	q
+Moondrop Para	y
+Moondrop Para (ZMF Auteur perforated lambskin earpads)	w
+Moondrop Para (ZMF Eikon perforated suede earpads)	w
+Moondrop Para (ZMF Universeperforated suede earpads)	w
+Moondrop Para (fenestrated PU earpads)	rw
+Moondrop Para (hybrid earpads)	rw
+Moondrop Para II	r
+Moondrop Quark 2	fq
+Moondrop Quarks	epqsux
+Moondrop Quarks DSP	chqx
+Moondrop Rays	q
+Moondrop Rays (analog)	q
+Moondrop S8	jq
+Moondrop SSP	ijq
+Moondrop SSR	fhijqu
+Moondrop SSR (Ostry 0S100 eartips)	q
+Moondrop SSR (Ostry 0S200 eartips)	q
+Moondrop SSR (Ostry 0S300 eartips)	q
+Moondrop Solis	q
+Moondrop Solis 2	q
+Moondrop Space Travel	fln
+Moondrop Space Travel (basshead mode)	dv
+Moondrop Space Travel (monitor mode)	dv
+Moondrop Space Travel (reference mode)	defv
+Moondrop Space Travel 2	q
+Moondrop Space Travel 2 (ANC off)	q
+Moondrop Space Travel 2 (ANC on)	n
+Moondrop Spaceship	pq
+Moondrop Sparks	q
+Moondrop Stardust	q
+Moondrop Starfield	jqx
+Moondrop Starfield 2	kq
+Moondrop Starfield 2 (Spinfit CP-145 eartips)	q
+Moondrop Starfield 2 (bass plug)	q
+Moondrop Starfield 2 (gray foam dampers)	l
+Moondrop Starfield 2 (tuning mesh 500)	l
+Moondrop Stellaris	kq
+Moondrop Ultrasonic (ANC on, reference)	n
+Moondrop Ultrasonic (reference EQ)	fq
+Moondrop Variations	ehkqx
+Moondrop Venus	mrwy
+Moondrop Void	rw
+Moondrop Void (Poyatu hybrid perforated fabric earpads)	w
+Moondrop Voyager	q
+Moondrop x Crinacle Blessing2 Dusk	cikqvx
+Moondrop x Crinacle DUSK	kq
+Moondrop x Crinacle DUSK (Bass+ DSP)	d
+Moondrop x Crinacle DUSK (Default DSP)	d
+Moondrop x Crinacle DUSK (Diffuse-tilted DSP)	d
+Moondrop x Crinacle DUSK (Harman DSP)	d
+Moondrop x Crinacle DUSK (V DSP)	d
+Moondrop x Crinacle DUSK (analog)	d
+Moondrop x Singer Edge (ANC off)	m
+Moondrop x Singer Edge (ANC on)	m
+Moritz Dragon	ek
+Moritz Paradise	k
+Moritz Paradise (off-off-off)	k
+Moritz Paradise (off-off-on)	k
+Moritz Paradise (off-on-off)	k
+Moritz Paradise (off-on-on)	k
+Moritz Paradise (on-off-off)	k
+Moritz Paradise (on-off-on)	k
+Moritz Paradise (on-on-off)	k
+Moritz Paradise (on-on-on)	k
+Motorola Moto Buds Plus	d
+Motorola Moto Buds Plus (ANC on)	f
+Mpow HC6	w
+NAD VISO HP50	y
+ND 001 Nano	k
+ND Planet	kt
+ND Venus	t
+ND X12	k
+NF ACOUS NA1	i
+NF ACOUS NA2+	il
+NF ACOUS NA2+ (Atmosphere eartips)	q
+NF ACOUS NA2+ (Balanced eartips)	q
+NF ACOUS NA2+ (Final Audio Type E eartips	q
+NF ACOUS NA20	t
+NF ACOUS NE4 (clear faceplate)	t
+NF ACOUS NE4 (grey faceplate)	t
+NF ACOUS NE4 (red faceplate)	t
+NF ACOUS NE4 (transparent blue faceplate)	t
+NF ACOUS NF2u	t
+NF ACOUS NM2	ilq
+NF ACOUS NM20	ikt
+NF ACOUS RA05	k
+NF ACOUS RA15 (gold nozzle)	kqt
+NF ACOUS RA15 (silver nozzle)	kqt
+NF ACOUS RG15	t
+NF ACOUS RG15 x Assassin's Creed Mirage	k
+NF Audio NA2	i
+NF Audio NA2+	k
+NF Audio NA20	k
+NF Audio RA15 (gold nozzle)	i
+NF Audio RA15 (silver nozzle)	i
+NF Audio RG15 (USB)	e
+NF Audio RG15 (analog)	e
+NS Audio NS3	ix
+NS Audio NS5 MKII Extra Bass	i
+Nectar Hive	y
+Neumann NDH20	by
+Neumann NDH30	by
+NiceHCK DB1	i
+NiceHCK DB2	ikt
+NiceHCK DB3	i
+NiceHCK EB2S	i
+NiceHCK F1 (black filter)	i
+NiceHCK F1 (gold filter)	i
+NiceHCK F1 (silver filter)	i
+NiceHCK F1 Pro	iklt
+NiceHCK Himalaya (black filter)	t
+NiceHCK Himalaya (blue filter)	it
+NiceHCK Himalaya (brass filter)	t
+NiceHCK Himalaya (gold filter)	i
+NiceHCK Himalaya (grey filter)	i
+NiceHCK JIALAI Carat	ei
+NiceHCK Lofty	i
+NiceHCK M5 (blue filter)	i
+NiceHCK M5 (grey filter)	i
+NiceHCK M5 (red filter)	i
+NiceHCK NX7 MK4 (black filter)	i
+NiceHCK NX7 MK4 (gold filter)	i
+NiceHCK NX7 MK4 (red filter)	i
+NiceHCK NX8	ikqt
+NiceHCK Topguy	iq
+NiceHCK Traceless	i
+Night Oblivion Butastur (off-off)	qv
+Night Oblivion Butastur (off-on)	qv
+Night Oblivion Butastur (on-off)	kqv
+Night Oblivion Butastur (on-on)	qv
+Nightjar Duality	k
+Nightjar Duality (switch back)	k
+Nightjar Singularity	qu
+Noble Audio Chronicle	k
+Noble Audio Fokus Apollo (ANC off)	m
+Noble Audio Fokus Apollo (ANC on)	m
+Noble Audio Fokus Apollo (ANC on, review eq)	m
+Noble Audio Fokus Apollo (passive)	m
+Noble Audio Fokus Mystique	d
+Noble Audio Fokus Mystique (double flange)	d
+Noble Audio Fokus Mystique (single flange)	d
+Noble Audio Fokus Pro	j
+Noble Audio K10	u
+Noble Audio K10 CIEM	x
+Noble Audio Khan	j
+Noble Audio Knight	kt
+Noble Audio Kublai Khan	j
+Noble Audio Sultan	j
+Noble Audio Sultan SE	j
+Noble Audio Viking Ragnar	j
+Noble Audio XM-1	x
+Nothing ear	d
+Nothing ear (1)	d
+Nothing ear (2)	q
+Nothing ear (a)	d
+NuForce EDC3	fvx
+NuForce Stride	x
+OLLO S4R	y
+OLLO S4R 1.1	y
+ORA GrapheneQ	y
+Ollo Audio S5X	m
+OneOdio A10	o
+OneOdio A71D	g
+OnePlus Buds 3	dn
+OnePlus Buds 3 (ANC on)	n
+OnePlus Buds Pro	n
+Onkyo A800	y
+OpenAudio Mercury	q
+OpenAudio Siren	q
+Oppo Enco X	x
+Oppo Enco X2	nx
+Oppo Enco X2 (Enco classic preset)	dh
+Oppo Enco X3i	d
+Oppo PM2	y
+Oppo PM3	y
+Oppo PM3 (Aliexpress earpads)	y
+Oppo PM3 (Aliexpress leather earpads)	y
+Oriolus Finschi	i
+Oriolus Isabellae	k
+Oriolus Mk2	q
+Oriolus Monachaa	k
+Oriolus Szalayi	t
+Oriolus Traillii	q
+Oriveti Dynabird	kt
+Oriveti OD100	kt
+Oriveti OD200	k
+Oriveti OD200 (black nozzle)	t
+Oriveti OD200 (silver nozzle)	t
+Oriveti OH700VB (bass switch off)	kt
+Oriveti OH700VB (bass switch on)	kt
+Oriveti bleqk Dynabird	q
+Oriveti bleqk Lowmaster	kt
+Ostry KC06A	i
+Ourart Wine	i
+PMG Audio Apx SE	q
+PSB M4U 8	y
+PULA Anvil 114	kqt
+PULA PA01	t
+PULA PA02	hkt
+Padsmith In Ear Monitors	k
+Pai Audio DR2	i
+Palma DHS-1 (closed)	m
+Palma DHS-1 (open)	m
+Panasonic RP-HJE120	x
+Panasonic RP-HJE125E	v
+Panasonic RP-HJE270E	v
+Peacock Audio P1	p
+Peerless MB PMB 85 Double Action	y
+Penon 10th Anniversary IEM	t
+Penon DOME	t
+Penon Fan	i
+Penon Fan 2	hkt
+Penon Fan 3 (off)	q
+Penon Fan 3 (on)	q
+Penon Globe	i
+Penon IMPACT	t
+Penon Orb	hi
+Penon QUATTRO	t
+Penon Serial	hk
+Penon Sphere	i
+Penon Turbo (off, off-off-on)	t
+Penon Turbo (off, off-on-off)	t
+Penon Turbo (off, off-on-on)	t
+Penon Turbo (off, on-off-off)	t
+Penon Turbo (off, on-off-on)	t
+Penon Turbo (off, on-on-off)	t
+Penon Turbo (off, on-on-on)	t
+Penon Turbo (on, off-off-off)	t
+Penon Turbo (on, off-off-on)	t
+Penon Turbo (on, off-on-on)	t
+Penon Turbo (on, on-off-off)	t
+Penon Turbo (on, on-off-on)	t
+Penon Turbo (on, on-on-off)	t
+Penon Turbo (on, on-on-on)	t
+Penon Vortex	hk
+Periodic Audio Be	jpx
+Periodic Audio Beryllium V3	j
+Periodic Audio Carbon	x
+Periodic Audio Carbon V3	j
+Periodic Audio Magnesium V3	j
+Periodic Audio Titanium V3	j
+Philips Fidelio L2	y
+Philips Fidelio M1	y
+Philips Fidelio M2L	y
+Philips Fidelio NC1	y
+Philips Fidelio X2HR	bry
+Philips Fidelio X3	y
+Philips SHE3590PK28	q
+Philips SHE3855	x
+Philips SHP9500	bry
+Philips SHS8000	x
+Philips TAE1105	v
+Philips TAH2005BK00	g
+Phonak PFE 112	q
+Plantronics 325T	y
+Plantronics BackBeat Go 600 (wired, pad swap)	r
+Plantronics BackBeat Go 600 (wireless, pad swap)	r
+Ploopy Ploopy Headphones	y
+Plunge Audio Unity IEM	kt
+PlusSound Sonora	ku
+PlusSound Volta	ku
+Prisma Audio Azul	kq
+Prisma Audio Azul (AZLA Sedna eartips)	q
+Prisma Audio Azul (Final Audio Type E eartips)	q
+Prisma Audio Azul (JVC Spiral Dot eartips)	q
+Prisma Audio Azul (SpinFit eartips)	q
+Punch Audio Martilo	kt
+QCY G1	n
+QCY H3	o
+QCY H3 (ANC on)	o
+QCY H3 Pro (ANC off)	o
+QCY H3 Pro (ANC on)	o
+QCY HT05 Melobuds	n
+QCY HT05 Melobuds (ANC off)	n
+QCY HT05 Melobuds (ANC on)	n
+QCY HT07 Arcbuds	n
+QCY HT10 AilyBuds Pro+ (ANC off)	n
+QCY HT10 AilyBuds Pro+ (ANC on)	n
+QCY MeloBuds Pro	d
+QCY Melobuds Pro (ANC off)	n
+QCY Melobuds Pro (ANC on)	n
+QCY T12 ANC2	f
+QCY T13	n
+QCY T13 ANC2 (ANC on)	f
+QCY T16	n
+QCY T17	n
+QCY T18	hn
+QCY T20	n
+QKZ VK4	x
+QKZ ZXD	h
+QKZ x HBB	q
+QKZ x HBB Hades	iq
+QKZ x HBB Khan	hit
+QUAD ERA-1 (angled leather earpads)	m
+QUAD ERA-1 (hybrid earpads)	m
+QUAD Era-1	my
+Qudelix Qx-over	x
+Queen of Audio Adonix New	e
+Queen of Audio Aviation	t
+Queen of Audio Gimlet	e
+Queen of Audio Mimosa	lt
+Questyle NHB12	j
+RAAL CA1a (open earpads)	y
+RAAL SR1a	y
+RAAL SR1a (ear contact, OBC off)	m
+RAAL SR1a (ear contact, OBC on)	m
+RAAL SR1a (no ear contact, OBC off)	m
+RAAL SR1a (no ear contact, OBC on)	m
+RHA CL2	j
+Radius HP-NEF11	q
+Radius HP-NHR11	l
+Raptgo Hook	q
+Raptgo Hook-X	x
+Razer Barracuda X (2022)	g
+Razer BlackShark V2	g
+Razer Kraken V3 Pro	g
+Razer Opus 2020 (ANC off)	g
+Razer Opus 2020 (ANC on)	g
+Razer Opus 2020 (passive)	g
+Redmi Buds 6 Pro (ANC off)	n
+Redmi Buds 6 Pro (ANC on)	n
+Redmi Buds 6 Pro (Transparency)	n
+Redragon Arrow H858	g
+Redragon Diomedes H386	g
+Redragon H510 Zeus Pro	g
+Redragon H510 Zeus-X	g
+Redragon H848 IRE PRO	g
+Reecho SG-01	i
+Reecho SG-01 OVA	i
+Reecho SG-03	i
+Reecho Summer	v
+RevoNext QT2	i
+RevoNext RH-213 Plus	t
+Rhapsodio Return	k
+Ritmix RH-508	y
+Rock Zircon	x
+Rose Ceramics	i
+Rose Ceramics (HiFi)	i
+Rose Ceramics (Pop)	i
+Rose Ceramics (Rock)	i
+Rose Ceramics X (HiFi)	i
+Rose EARFREE-i5 (HiFi)	i
+Rose Mini2 MKII 2.0	i
+Rose QT9 MK2	i
+Rose QT9 MK2s	i
+Rose QT9 MK3	i
+Rose QuietSea	i
+Rose Star City 5 Pro	i
+Rose Technics Aurora Ultra	kt
+Rose Technics Ceramics-X (ANC off, Hifi)	n
+Rose Technics Ceramics-X (ANC on, Hifi)	n
+Rose Technics North Forest	b
+Rose Technics OpenFree (ANC off, balanced)	n
+Rose Technics QuietSea	hk
+Rose Technics Star City 5	k
+Rosson Audio Design RAD-0	y
+RØDE NTH-100	my
+RØDE NTH-100 (front dampening removed)	m
+RØDE NTH-100M	g
+SGOR Venus	e
+SPC Gear Viro (breathable earpads)	g
+SPC Gear Viro (leather earpads)	g
+SPC Gear Viro (velour earpads)	g
+SPC Gear Viro 101M	f
+SWEEAR SR11	k
+Samsung AKG EO-IG955	jx
+Samsung EO-IC100 Type-C	v
+Samsung EO-IC500 ANC Type-C	x
+Samsung Earphones Tuned by AKG	q
+Samsung Earphones Tuned by AKG (2019)	q
+Samsung Galaxy Buds	x
+Samsung Galaxy Buds FE	dn
+Samsung Galaxy Buds FE (ANC on, balanced)	n
+Samsung Galaxy Buds Plus	q
+Samsung Galaxy Buds Pro	jpvx
+Samsung Galaxy Buds2	lx
+Samsung Galaxy Buds2 Pro	jqx
+Samsung Galaxy Buds3 Pro	d
+Sash Tres 45	m
+Sash Tres 45 (closed back, leather earpads)	y
+Sash Tres 45 (open back, leather earpads)	y
+Sash Tres 45 (perforated leather earpads)	y
+Sash Tres 45 (velour earpads)	y
+Sash Tres SE Exclusive (leather earpads)	m
+Sash Tres Second Edition (S-style grill)	m
+Sash Tres Second Edition (closed cups, hybrid earpads)	m
+Sash Tres Second Edition (closed cups, leather earpads)	m
+Sash Tres Second Edition (closed cups, suede earpads)	m
+Sash Tres Second Edition (honeycomb grill)	m
+Sash Tres Second Edition (hybrid earpads)	m
+Sash Tres Second Edition (leather earpads)	m
+Sash Tres Second Edition (suede earpads)	m
+SeeAudio Bravery	pq
+SeeAudio Bravery AE	k
+SeeAudio Yume	jq
+SeeAudio Yume 2	h
+SeeAudio x Crinacle Yume Midnight	kq
+Sendy Aiva	bry
+Sendy Peacock	y
+Sennheiser ACCENTUM	gy
+Sennheiser ACCENTUM Plus	y
+Sennheiser Accentum TWS	d
+Sennheiser CX 2.00	x
+Sennheiser CX 3.00	x
+Sennheiser CX 400BT	px
+Sennheiser CX Plus True Wireless	d
+Sennheiser GAME ONE	y
+Sennheiser HD 201	w
+Sennheiser HD 280 Pro	bgy
+Sennheiser HD 280 Pro (SPC Gear velour earpads)	g
+Sennheiser HD 4.50 BTNC	y
+Sennheiser HD 400 Pro	b
+Sennheiser HD 424	g
+Sennheiser HD 424-X	g
+Sennheiser HD 450BT	y
+Sennheiser HD 490 Pro (mixing earpads)	r
+Sennheiser HD 490 Pro (producing earpads)	r
+Sennheiser HD 505	ry
+Sennheiser HD 505 Copper Edition	m
+Sennheiser HD 515	y
+Sennheiser HD 518	y
+Sennheiser HD 540 reference-II	y
+Sennheiser HD 545 Reference	g
+Sennheiser HD 550	ry
+Sennheiser HD 555	y
+Sennheiser HD 558	b
+Sennheiser HD 559	y
+Sennheiser HD 560S	bmry
+Sennheiser HD 560S (worn earpads)	g
+Sennheiser HD 569	y
+Sennheiser HD 580 precision	mwy
+Sennheiser HD 58X	bry
+Sennheiser HD 58X (Brainwavz microsuede oval earpads)	y
+Sennheiser HD 598	y
+Sennheiser HD 598 CS	y
+Sennheiser HD 599	y
+Sennheiser HD 600	bgry
+Sennheiser HD 600 (2020)	m
+Sennheiser HD 620S	my
+Sennheiser HD 630VB	y
+Sennheiser HD 650	bmy
+Sennheiser HD 660 S	ry
+Sennheiser HD 660S (Dekoni Fenestrated Sheepskin Earpads)	y
+Sennheiser HD 660S2	gmy
+Sennheiser HD 6XX	bmry
+Sennheiser HD 700	y
+Sennheiser HD 700 (Dekoni elite velours earpads)	y
+Sennheiser HD 800	ry
+Sennheiser HD 800 (SDR mod)	my
+Sennheiser HD 800 (SDR mod, Dekoni fenestrated sheepskin earpads)	y
+Sennheiser HD 800 S	bwy
+Sennheiser HD 800 S (Dekoni fenestrated sheepskin earpads)	y
+Sennheiser HD 800 S (ZMF sheepskin earpads)	y
+Sennheiser HD 820	ry
+Sennheiser HD 8XX	y
+Sennheiser HD25-1 II	y
+Sennheiser HD25-1 II (bad seal)	y
+Sennheiser HD490 Pro (mixing earpads)	gwy
+Sennheiser HD490 Pro (producing earpads)	gwy
+Sennheiser HE 1 Orpheus 2	y
+Sennheiser HE 90 Orpheus	y
+Sennheiser IE 200	cekx
+Sennheiser IE 200 (AZLA Max eartips)	q
+Sennheiser IE 200 (JVC Spiral Dot++ eartips)	q
+Sennheiser IE 200 (SoftEars UC eartips)	q
+Sennheiser IE 200 (long nozzle)	lqu
+Sennheiser IE 200 (short nozzle)	lqu
+Sennheiser IE 300	jlq
+Sennheiser IE 300 (AZLA Sedna Light eartips)	q
+Sennheiser IE 300 (Final Audio Type E eartips)	q
+Sennheiser IE 4	x
+Sennheiser IE 40 Pro	qx
+Sennheiser IE 400 Pro	x
+Sennheiser IE 600	eklux
+Sennheiser IE 600 (AZLA Sedna eartips)	q
+Sennheiser IE 600 (Final Audio Type E eartips)	q
+Sennheiser IE 600 (Moondrop Spring eartips)	q
+Sennheiser IE 600 (Spinfit eartips)	q
+Sennheiser IE 600 (foam eartips)	jq
+Sennheiser IE 600 (silicone eartips)	jq
+Sennheiser IE 80 S	x
+Sennheiser IE 800	x
+Sennheiser IE 800 S	jx
+Sennheiser IE 900	lqux
+Sennheiser IE 900 (Final Audio Type E eartips)	q
+Sennheiser IE 900 (foam eartips)	j
+Sennheiser IE 900 (silicone eartips)	j
+Sennheiser MOMENTUM True Wireless 4	x
+Sennheiser Momentum 2.0 (wireless)	y
+Sennheiser Momentum 3 Wireless	y
+Sennheiser Momentum 4 Wireless	my
+Sennheiser Momentum 4 Wireless (passive)	m
+Sennheiser Momentum In-Ear	x
+Sennheiser Momentum True Wireless	x
+Sennheiser Momentum True Wireless 2	jqx
+Sennheiser Momentum True Wireless 3	jqx
+Sennheiser Momentum True Wireless 3 (ANC off)	d
+Sennheiser Momentum True Wireless 3 (ANC on)	d
+Sennheiser Momentum True Wireless 4 (ANC Off)	d
+Sennheiser Momentum True Wireless 4 (ANC On)	d
+Sennheiser OCX 685	x
+Sennheiser PC 373D	y
+Sennheiser PC37X	y
+Sennheiser PC38X	y
+Sennheiser PC38X (velour earpads)	gy
+Sennheiser PX 100 II	y
+Sennheiser PXC 550-II Wireless	y
+Sennheiser RS 175	g
+Shanling ME600 (black nozzle)	t
+Shanling ME600 (clear nozzle)	t
+Shanling ME600 (red nozzle)	t
+Shanling ME700 Lite	q
+Shanling MG100 (red nozzle)	h
+Shanling MG100 (silver nozzle)	h
+Shanling Sono	h
+Shanling Sono (black nozzle)	h
+Shanling TINO (USB cable)	t
+Shanling TINO (analog cable)	t
+Shortbus Audio Fat Earth	k
+Shortbus Audio Glamdring	k
+Shozy & Neo BG	i
+Shozy & Neo CP	q
+Shozy Form 1.1	hp
+Shozy Magma	h
+Shozy P20	ik
+Shozy Rouge	q
+Shozy T1	e
+Shozy V33	ei
+Shuoer Aoshida E20 (narrow bore eartips)	v
+Shuoer Aoshida E20 (wide bore eartips)	v
+Shuoer Cadenza	q
+Shuoer Cadenza 12	jqtv
+Shuoer Cadenza 12 2024	k
+Shuoer Cadenza 12 2025 Edition	t
+Shuoer Cadenza 4	ikqt
+Shuoer Conductor	t
+Shuoer D13 (gold nozzle)	hiq
+Shuoer D13 (silver nozzle)	hiq
+Shuoer DZ4	eiqt
+Shuoer Dx1	klqt
+Shuoer EJ07	hkt
+Shuoer EJ07M	hpqtv
+Shuoer EJ07M (CIEM)	v
+Shuoer EJ07M Kinda Lava Edition	chlq
+Shuoer EJ09	t
+Shuoer Galileo	ceqt
+Shuoer Mystic 8	iklt
+Shuoer Mystic 8 (black eartips)	q
+Shuoer Mystic 8 (clear eartips)	q
+Shuoer Mystic 8 (wide eartips)	q
+Shuoer S08	eikqt
+Shuoer S12	ehiqtx
+Shuoer S12 2024	ik
+Shuoer S12 2024 Special Edition	t
+Shuoer S12 Pro	iklx
+Shuoer S15	ikq
+Shuoer Singer	q
+Shuoer Soloist	t
+Shuoer Tape	px
+Shuoer Tape Pro	p
+Shure AONIC 50	ry
+Shure KSE1200	x
+Shure KSE1500	x
+Shure SE112	x
+Shure SE215	qx
+Shure SE535	x
+Shure SE846	x
+Shure SE846 (white)	x
+Shure SRH1540	y
+Shure SRH1840	by
+Shure SRH440	bgy
+Shure SRH440A	y
+Shure SRH840	y
+Shure SRH840A	y
+Silver Monkey Arago	g
+Simgot Audio EA1000 (black nozzle)	iklpqt
+Simgot Audio EA1000 (blue nozzle)	n
+Simgot Audio EA1000 (gold nozzle)	eiklnpt
+Simgot Audio EA1000 (red nozzle)	iklnpqt
+Simgot Audio EA1000 (silver black nozzle)	e
+Simgot Audio EA1000 (silver red nozzle)	e
+Simgot Audio EA1000 (white nozzle)	q
+Simgot Audio EA500	h
+Simgot Audio EA500 (Moondrop Kato brass nozzle)	e
+Simgot Audio EA500 (Moondrop Kato steel nozzle)	e
+Simgot Audio EA500 (black nozzle)	aeilpq
+Simgot Audio EA500 (red nozzle)	eilpqt
+Simgot Audio EA500LM	k
+Simgot Audio EA500LM (black nozzle)	ehilnpt
+Simgot Audio EA500LM (bronze nozzle)	h
+Simgot Audio EA500LM (gold nozzle)	eilnpq
+Simgot Audio EA500LM (red nozzle)	ehilnpt
+Simgot Audio EM10	klt
+Simgot Audio EM6L	aehiklnpqt
+Simgot Audio EN1000 (black plug)	l
+Simgot Audio EN1000 (blue plug)	l
+Simgot Audio EN1000 (red plug)	l
+Simgot Audio EN700 Pro	jq
+Simgot Audio EP5	r
+Simgot Audio ET 142 (short black nozzle)	k
+Simgot Audio ET142 (black circle nozzle)	il
+Simgot Audio ET142 (blazed titanium transparent nozzle)	il
+Simgot Audio ET142 (red circle nozzle)	ikl
+Simgot Audio ET142 (yellow ring nozzle)	i
+Simgot Audio EW100	l
+Simgot Audio EW100P	hiltx
+Simgot Audio EW200	ehiklnpt
+Simgot Audio EW300	l
+Simgot Audio EW300 (gold)	efip
+Simgot Audio EW300 (silver)	efip
+Simgot Audio EW300 DSP	kl
+Simgot Audio SuperMix 4	eiklnqt
+Sineaptic SE-1 (passive, pleather earpads)	m
+Sineaptic SE-1 (wireless, pleather earpads)	m
+Sivga Anser	br
+Sivga Audio Phoenix	y
+Sivga Audio Robin	by
+Sivga Luan	bry
+Sivga Nightingale	iq
+Sivga Oriole	by
+Sivga P2 Pro	b
+Sivga Que	kqt
+Sivga Que UTG	t
+Skullcandy Crusher Wireless	b
+Skullcandy Crusher Wireless (bass boost)	b
+Skullcandy Grind Wireless	y
+Skullcandy Inkd 2.0	v
+Skullcandy Smokin Buds 2	j
+Smabat M0	i
+Smabat M0 + Super Point	i
+Smabat M2 Pro	i
+Smabat M2s (gold driver)	i
+Smabat M2s Pro	i
+Smabat M4 (balanced armature driver)	i
+Smabat ST-10S	i
+Smabat X1 (H switch down)	i
+Smabat X1 (H switch up)	i
+Snab Overtone EP-101M	f
+SoftEars Enigma	q
+SoftEars RS10	k
+SoftEars RSV	kq
+SoftEars Studio 2	kq
+SoftEars Studio 4	hkq
+SoftEars Studio4 Starry Version	q
+SoftEars Turii	l
+SoftEars Turii Ti	l
+SoftEars Twilight	ehkt
+SoftEars Volume	hkpq
+SoftEars Volume S	k
+SoftEars Volume S (high impedance)	qt
+SoftEars Volume S (low impedance)	qt
+Somic V2	g
+Soncie Meory SW500H	q
+Sonos Ace (ANC off)	m
+Sonos Ace (ANC on)	m
+Sonos Ace (ANC on, loudness on)	m
+Sony IER-M7	x
+Sony IER-M9	jtux
+Sony IER-NW510N	q
+Sony IER-Z1R	jqux
+Sony IER-Z1R (AZLA Sedna eartips)	q
+Sony IER-Z1R (Symbio eartips)	q
+Sony LinkBuds Fit	d
+Sony LinkBuds S	j
+Sony LinkBuds S (ANC Off)	d
+Sony LinkBuds S (ANC on)	d
+Sony MDR-1000X	y
+Sony MDR-7506	ry
+Sony MDR-7550	x
+Sony MDR-AS800	q
+Sony MDR-CD900ST	ry
+Sony MDR-EX10	x
+Sony MDR-EX1000	p
+Sony MDR-EX15LP	qvx
+Sony MDR-EX15LP (BGVP W01 eartips)	v
+Sony MDR-EX15LP (Moondrop KXXS)	v
+Sony MDR-EX15LP (SpinFit CP100 eartips)	v
+Sony MDR-EX800ST	p
+Sony MDR-F1	y
+Sony MDR-M1	m
+Sony MDR-MA900	y
+Sony MDR-MV1	ry
+Sony MDR-R10	y
+Sony MDR-V6	r
+Sony MDR-V6 (Yaxi earpads)	r
+Sony MDR-XB41EX	h
+Sony MDR-XB50	x
+Sony MDR-XB55AP	v
+Sony MDR-XB75AP	p
+Sony MDR-XB80BS	x
+Sony MDR-Z1R	y
+Sony MDR-Z7	y
+Sony MDR-Z7M2	y
+Sony MDR-ZX110	b
+Sony MDR-ZX310	y
+Sony MH1	qx
+Sony MH750	px
+Sony MH755	jpqx
+Sony PULSE 3D	y
+Sony PULSE Explore	x
+Sony Pulse Elite	y
+Sony ULT WEAR	m
+Sony ULT WEAR (passive)	m
+Sony WF-1000X	x
+Sony WF-1000XM3	jpqx
+Sony WF-1000XM4	ajx
+Sony WF-1000XM4 (ANC off)	q
+Sony WF-1000XM4 (ANC on)	q
+Sony WF-1000XM4 (AZLA Sedna Light Short eartips)	q
+Sony WF-1000XM4 (Bass Boost preset)	q
+Sony WF-1000XM4 (Bright preset)	q
+Sony WF-1000XM4 (EQ off)	q
+Sony WF-1000XM4 (Excited preset)	q
+Sony WF-1000XM4 (Final Audio Type E eartips)	q
+Sony WF-1000XM4 (Mellow preset)	q
+Sony WF-1000XM4 (Relaxed preset)	q
+Sony WF-1000XM4 (Sony WF-1000XM3 silicone eartips)	q
+Sony WF-1000XM4 (Speech preset)	q
+Sony WF-1000XM4 (SpinFit eartips)	q
+Sony WF-1000XM4 (Tanchjim APB eartips)	q
+Sony WF-1000XM4 (Treble Boost preset)	q
+Sony WF-1000XM4 (Vocal preset)	q
+Sony WF-1000XM5	dlqx
+Sony WF-C500	lx
+Sony WF-XB700	x
+Sony WH-1000XM2	y
+Sony WH-1000XM3	ry
+Sony WH-1000XM3 (ANC off)	m
+Sony WH-1000XM3 (ANC on)	m
+Sony WH-1000XM4	y
+Sony WH-1000XM5	ry
+Sony WH-1000XM6	mr
+Sony WH-1000XM6 (analog cable)	r
+Sony WH-CH510	y
+Sony WH-H900N	y
+Sony WI-1000X	x
+Sony WI-C100	l
+Sony XBA-A2	p
+Sony XBA-A3	pq
+Sony XBA-H3	x
+Sony XBA-N1	x
+Sony XBA-N3	kqx
+Sony XBA-N3AP	p
+Sony XBA-Z5	p
+Soratune YI01	t
+Sound Rhyme DTE900 (off-off)	t
+Sound Rhyme DTE900 (off-on)	t
+Sound Rhyme DTE900 (on-off)	t
+Sound Rhyme DTE900 (on-on)	t
+Sound Rhyme Prado (off-off)	t
+Sound Rhyme Prado (off-on)	t
+Sound Rhyme Prado (on-off)	t
+Sound Rhyme Prado (on-on)	t
+Sound Rhyme SR5	tv
+Sound Rhyme SR7 (off-off)	t
+Sound Rhyme SR7 (off-on)	t
+Sound Rhyme SR7 (on-off)	t
+Sound Rhyme SR7 (on-on)	t
+SoundMAGIC E50C	x
+SoundMAGIC T60BT	i
+SoundPeats Air3	n
+SoundPeats Air3 Deluxe HS	n
+SoundPeats Air4 (ANC off)	n
+SoundPeats Air4 (ANC on)	n
+SoundPeats Air4 Pro	n
+SoundPeats Air4 Pro (ANC Off)	d
+SoundPeats Air4 Pro (ANC on)	d
+SoundPeats Air4 Pro (ANC on, SoundPEATS Classic)	n
+SoundPeats Air5 (ANC off, SoundPEATS Classic)	n
+SoundPeats Air5 (ANC on, SoundPEATS Classic)	n
+SoundPeats Air5 Pro	l
+SoundPeats Air5 Pro (ANC off, SoundPEATS Classic)	n
+SoundPeats Air5 Pro (ANC on, SoundPEATS Classic)	n
+SoundPeats Capsule 3 Pro	eln
+SoundPeats Capsule3 Pro+	k
+SoundPeats Capsule3 Pro+ (ANC off, SoundPEATS Classic)	n
+SoundPeats Capsule3 Pro+ (ANC on, SoundPEATS Classic)	n
+SoundPeats Clear	n
+SoundPeats Engine	d
+SoundPeats Engine 4	hln
+SoundPeats Free 2 Classic	d
+SoundPeats H1	n
+SoundPeats H2	n
+SoundPeats Life	n
+SoundPeats Life Classic	n
+SoundPeats Mini	n
+SoundPeats Mini Pro	d
+SoundPeats Mini Pro HS	n
+SoundPeats Mini Pro HS (ANC off)	v
+SoundPeats Mini Pro HS (ANC on)	v
+SoundPeats Opera05	ln
+SoundPeats Space (ANC on)	o
+Spiral Ear SE 5-Way Ultimate	x
+Spirit Torino Centauri	w
+Spirit Torino Pulsar	w
+Spirit Torino Superleggera	w
+Status Audio BT One (wired)	y
+Status Audio BT One (wireless)	y
+Status Audio Between 3ANC (ANC Off)	d
+Status Audio Between 3ANC (ANC on)	d
+Status Audio IEM-2X	q
+Stax Lambda Nova Basic	y
+Stax SR Lambda Pro Classic (bad seal)	y
+Stax SR-003MK2	x
+Stax SR-003MK2 (CES-A1)	x
+Stax SR-007	y
+Stax SR-007A v2.9	y
+Stax SR-007A v2.9 (blu-tac mod)	y
+Stax SR-009	y
+Stax SR-009S	y
+Stax SR-404	y
+Stax SR-404 (with perfect seal)	y
+Stax SR-404LE	y
+Stax SR-404LE (with perfect seal)	y
+Stax SR-5 Gold	y
+Stax SR-L300 LTD	y
+Stax SR-L300 LTD (L700 earpads)	y
+Stax SR-L500	y
+Stax SR-L500 (Vesper earpads)	y
+Stax SR-L500 (blu-tac mod)	y
+Stax SR-L700	my
+Stax SR-L700 (blu-tac mod)	y
+Stax SR-Lambda Pro	y
+Stax SR-Lambda Pro Classic	y
+Stax SR-Lambda Spirit	m
+Stax SR-X1	my
+Stax SR-X1 (weak seal)	m
+Stax SR-X9000	y
+SteelSeries Arctis Nova Pro Wireless (Bluetooth, ANC off)	y
+SteelSeries Arctis Nova Pro Wireless (Bluetooth, ANC on)	y
+SteelSeries Arctis Nova Pro Wireless (wired)	y
+SteelSeries GameBuds (ANC off)	f
+SteelSeries GameBuds (ANC on)	f
+Steven Slate Audio VSX (passive plugin inactive))	y
+Superlux HD 651	y
+Superlux HD 660	y
+Superlux HD 660 Pro 150 Ohm	y
+Superlux HD 662F	y
+Superlux HD 662F (Brainwavz round XL pleather earpads)	y
+Superlux HD 668B	y
+Superlux HD 668B (velour earpads)	y
+Superlux HD 681	y
+Superlux HD 681 (velour earpads)	y
+Superlux HD 681B (pleather earpads)	y
+Superlux HD 681B (velour earpads)	y
+Superlux Hd 681B (Brainwavz round hybrid earpads)	y
+Symphonium Audio Crimson	kl
+Symphonium Audio Giant	k
+Symphonium Audio Helios	ijqu
+Symphonium Audio Helios SE	qu
+Symphonium Audio Meteor	ekqsu
+Symphonium Audio Meteor (AZLA eartips)	u
+Symphonium Audio Meteor (Comply eartips)	u
+Symphonium Audio Meteor (JVC Spiral Dot eartips)	u
+Symphonium Audio Meteor (SpinFit CP145 eartips)	u
+Symphonium Audio Titan	qt
+Symphonium Audio Triton	q
+Symphonium Audio X Elise Audio Europa	k
+SymphonyEars Hexad	k
+SymphonyEars Tetrad MK1	t
+T+A Solitaire P	my
+T+A Solitaire PSE	my
+T+A Solitaire T (ANC on)	m
+T+A Solitaire T (passive)	m
+TANGZU BaJie	k
+TANGZU Fudu	hp
+TANGZU Princess Chang Le	ce
+TANGZU Shimin Li	e
+TANGZU Wan'er 2	k
+TANGZU Wan'er S.G	cehlq
+TANGZU YuXuanJi	k
+TANGZU Yuan Li Dark Force	e
+TANGZU Zetian Wu	cehkq
+TANGZU x HBB XuanNv	k
+TANGZU x HBB Zetian Wu Heyday Edition	ceq
+TANGZU x SeeAudio Shimin Li Encounter Edition	c
+TCL SOCL300	v
+TENHZ 3BA	q
+TENHZ P4 Pro	q
+TFZ Athena	i
+TFZ Force King	i
+TFZ Force1	i
+TFZ Live 1	i
+TFZ Live 3	i
+TFZ Live X	i
+TFZ MY LOVE 4	i
+TFZ MY LOVE III	i
+TFZ My Love Edition	p
+TFZ No.3	ipq
+TFZ T2 Galaxy	qx
+TFZ T2 Pro	hi
+TFZ Tequila 1	i
+TFZ Tequila Pro	i
+TFZ x Angelears Athena	k
+TForce Yuan Li	hp
+TKZK Ouranos	ei
+TOZO A1	q
+TRI Draco	t
+TRI Kai	hi
+TRI Meteor	hi
+TRI i ONE	ei
+TRI i3 MK3	kt
+TRI i3 Pro	ehp
+TRN Azure Dragon (Atmospheric Immersion)	t
+TRN Azure Dragon (Reference nozzle)	t
+TRN Azure Dragon (Transparency nozzle)	t
+TRN BAX Pro (off-off-off)	t
+TRN BAX Pro (off-off-on)	t
+TRN BAX Pro (off-on-on)	t
+TRN BAX Pro (on-off-off)	t
+TRN BAX Pro (on-on-off)	t
+TRN BAX Pro (on-on-on)	t
+TRN CS4	e
+TRN Conch (black nozzle)	et
+TRN Conch (blue nozzle)	et
+TRN Conch (red nozzle)	et
+TRN IM1	q
+TRN Jaws	t
+TRN Kirin (Atmospheric Immersion nozzle)	i
+TRN Kirin (reference nozzle)	i
+TRN Kirin (transparency nozzle)	i
+TRN MT3	h
+TRN MT4	t
+TRN MT4 Pro	t
+TRN Medusa	kt
+TRN ORCA (off-off-off)	t
+TRN ORCA (off-off-on)	t
+TRN ORCA (off-on-on)	t
+TRN ORCA (on-off-off)	t
+TRN ORCA (on-off-on)	t
+TRN ORCA (on-on-off)	t
+TRN ORCA (on-on-on)	t
+TRN SHELL (black nozzle)	t
+TRN SHELL (green nozzle)	t
+TRN SHELL (red nozzle)	t
+TRN ST5	h
+TRN TA3	t
+TRN TA4	t
+TRN V10 PRO	t
+TRN V20	v
+TRN V30	q
+TRN V80	h
+TRN V90	q
+TRN V90 PRO	t
+TRN VX PRO+	t
+TRN White Tiger (black nozzle)	t
+TRN White Tiger (green nozzle)	t
+TRN White Tiger (red nozzle)	t
+TWISTURA Woodnote (gold nozzle)	q
+TWISTURA Woodnote (instrumental nozzle)	k
+TWISTURA Woodnote (silver nozzle)	q
+TWISTURA Woodnote (standard nozzle)	k
+TWISTURA Woodnote (steel nozzle)	q
+TWISTURA Woodnote (vocal nozzle)	k
+TXN Audio Dest Ti	l
+Takstar Pro 82	y
+Tanchjim 4U	k
+Tanchjim 4U (atmophere)	kq
+Tanchjim 4U (monitoring)	kq
+Tanchjim 4U (natural)	kq
+Tanchjim 4U (pop)	kq
+Tanchjim Bunny	k
+Tanchjim Bunny (USB)	qt
+Tanchjim Bunny (analog)	qt
+Tanchjim Cora	i
+Tanchjim Darling	jq
+Tanchjim Echo	pq
+Tanchjim Echo (Tanchjim Echo filter)	p
+Tanchjim Fission (USB cable)	t
+Tanchjim Fission (gold nozzle, atmosphere switch)	q
+Tanchjim Fission (nickel nozzle, atmosphere switch)	q
+Tanchjim Fission (silver nozzle, atmosphere switch)	q
+Tanchjim Fission (silver nozzle, monitoring switch)	q
+Tanchjim Fission (silver nozzle, natural switch)	q
+Tanchjim Fission (silver nozzle, pop switch)	q
+Tanchjim Fission Gold	k
+Tanchjim HANA 2021	chk
+Tanchjim Hana	pq
+Tanchjim Hana (AZLA Sedna Light eartips)	q
+Tanchjim Hana (Final Audio Type E eartips)	q
+Tanchjim Hana 2021	q
+Tanchjim Kara	ikq
+Tanchjim Mino	k
+Tanchjim ONE (3.5 mm cable)	q
+Tanchjim Ola	fhquv
+Tanchjim Ola (no filter)	q
+Tanchjim One	eht
+Tanchjim One (USB)	q
+Tanchjim One DSP	ev
+Tanchjim Origin	k
+Tanchjim Origin (D nozzle)	qt
+Tanchjim Origin (L nozzle)	qt
+Tanchjim Origin (S nozzle)	qt
+Tanchjim Oxygen	pq
+Tanchjim Prism (bass eartips)	q
+Tanchjim Prism (treble eartips)	q
+Tanchjim Tanya	efhpqu
+Tanchjim Tanya DSP	v
+Tanchjim Zero	fq
+Tansio Mirai (TSMR) X 10th Anniversary (off-off-off)	e
+Tansio Mirai (TSMR) X 10th Anniversary (off-off-on)	e
+Tansio Mirai (TSMR) X 10th Anniversary (off-on-off)	e
+Tansio Mirai (TSMR) X 10th Anniversary (off-on-on)	e
+Tansio Mirai (TSMR) X 10th Anniversary (on-off-off)	e
+Tansio Mirai (TSMR) X 10th Anniversary (on-off-on)	e
+Tansio Mirai (TSMR) X 10th Anniversary (on-on-off)	e
+Tansio Mirai (TSMR) X 10th Anniversary (on-on-on)	e
+Tansio Mirai HALO	t
+Tansio Mirai RGB	t
+Tansio Mirai Shock (yellow 0, brown 0)	q
+Tansio Mirai Shock (yellow 0, brown 4)	q
+Tansio Mirai Shock (yellow 4, brown 0)	q
+Tansio Mirai Shock (yellow 4, brown 4)	q
+Tansio Mirai Spark (off-on-off)	q
+Tansio Mirai Spark (on-on-off)	q
+Tansio Mirai Spark (on-on-on)	q
+Tansio Mirai TSMR-4 Pro (on-on-off)	p
+Technics EAH-AZ100	d
+Technics EAH-AZ80	dn
+Technics EAH-TZ700	k
+TempoTec IM05	i
+Teufel CAGE (active)	g
+Teufel CAGE (passive)	g
+Teufel Real Blue NC (ANC on)	g
+Teufel Real Blue NC (ANC on, classic EQ)	g
+Teufel Real Blue NC (passive)	g
+Teufel Real Blue Pro (ANC on)	g
+Teufel Real Blue Pro (passive)	g
+Teufel Real Z	y
+Teufel Zola (USB)	g
+Teufel Zola (passive)	g
+ThieAudio Clairvoyance	q
+ThieAudio Elixir	q
+ThieAudio Hype 10	kt
+ThieAudio Hype 2	cklpq
+ThieAudio Hype 4	kqv
+ThieAudio Legacy 2	q
+ThieAudio Legacy 4 (off-off)	q
+ThieAudio Legacy 4 (on-on)	q
+ThieAudio Legacy 5	q
+ThieAudio Monarch	qx
+ThieAudio Monarch MKII	hkqt
+ThieAudio Monarch MKII (JVC Spring eartips)	q
+ThieAudio Monarch MKIII	cjkqt
+ThieAudio Oracle	kqt
+ThieAudio Oracle MKII	chkq
+ThieAudio Oracle MKIII	q
+ThieAudio Origin	kq
+ThieAudio Prestige LTD	ck
+ThieAudio Valhalla	k
+ThieAudio Voyager 3 (on-off)	p
+ThieAudio ghost	by
+Thinksound Rain3	q
+Thinksound ov21	y
+Tiandirenhe TD15	h
+Tiandirenhe TD19	h
+Timsok TS-316	t
+Tin HiFi C0	hiqt
+Tin HiFi C1	qt
+Tin HiFi C2	iq
+Tin HiFi C2 2025	q
+Tin HiFi C3	iqt
+Tin HiFi C3 MKII	t
+Tin HiFi C5	q
+Tin HiFi DUDU	kt
+Tin HiFi Dudu (USB)	q
+Tin HiFi Dudu (analog)	q
+Tin HiFi P1	pqx
+Tin HiFi P1 Max	iq
+Tin HiFi P1 Max II	k
+Tin HiFi P1 Plus	pq
+Tin HiFi P2	i
+Tin HiFi T1 Plus	i
+Tin HiFi T2	aqx
+Tin HiFi T2 (foam eartips)	x
+Tin HiFi T2 (front vent mod)	x
+Tin HiFi T2 DLC	eq
+Tin HiFi T2 DLC 2022	i
+Tin HiFi T2 Evo	eq
+Tin HiFi T2 MKII	ik
+Tin HiFi T2 Plus	hiqx
+Tin HiFi T2 Plus (AZLA Sedna Light Short eartips)	q
+Tin HiFi T2 Pro	q
+Tin HiFi T2 Pro (Comply eartips with Waxguard)	q
+Tin HiFi T2 Pro (white grill, Comply eartips with Waxguard)	q
+Tin HiFi T3	pqx
+Tin HiFi T3 Plus	pq
+Tin HiFi T4	iq
+Tin HiFi T4 Plus	iklq
+Tin HiFi T5	q
+Tin HiFi T5 (Comply eartips with Waxguard)	q
+Tin HiFi T5S	ikq
+Tin HiFi T7	q
+Tin HiFi Tin Buds 3	dq
+Tingker H6	t
+Tingker TK200	p
+Tipsy Dunmer Pro 4	k
+Tipsy Spica 260	k
+Tipsy TTROMSO	h
+Toneking TK12s	i
+Tripowin Cencibel	hq
+Tripowin Kailua	hikq
+Tripowin Leá	hq
+Tripowin Olina	qx
+Tripowin Olina (Tanchjim Tanya filter)	e
+Tripowin Olina SE	ckq
+Tripowin Piccolo	chil
+Tripowin Rhombus	q
+Tripowin x 0diBi Vivace	fiq
+Tripowin x HBB Mele	hq
+Tronsmart Apollo Air	n
+Tronsmart Apollo Bold (ANC off)	v
+Tronsmart Apollo Bold (ANC off, classic)	v
+Tronsmart Apollo Bold (ANC off, jazz)	v
+Tronsmart Apollo Bold (ANC off, pop)	v
+Tronsmart Apollo Bold (ANC off, rock)	v
+Tronsmart Apollo Bold (ANC on)	v
+Tronsmart Apollo Bold (ANC on, classic)	v
+Tronsmart Apollo Bold (ANC on, jazz)	v
+Tronsmart Apollo Bold (ANC on, pop)	v
+Tronsmart Apollo Bold (ANC on, rock)	v
+Tronsmart Apollo Bold (classic)	i
+Tronsmart Apollo Bold (jazz)	i
+Tronsmart Apollo Bold (normal)	i
+Tronsmart Apollo Bold (pop)	i
+Tronsmart Apollo Bold (rock)	i
+Tronsmart Onyx Free	v
+Tronsmart Onyx Neo	v
+Tronsmart Onyx Prime	i
+Tronsmart Onyx Pure	n
+Truthear Gate	efkqx
+Truthear Hexa	cefhjkqvx
+Truthear Hola	fhkqtuv
+Truthear Nova	klnx
+Truthear Nova (black double flange eartips)	q
+Truthear Nova (foam eartips)	q
+Truthear Nova (silicone eartips)	q
+Truthear Nova (white double flange eartips)	q
+Truthear Pure	q
+Truthear x Crinacle Zero	efhqvx
+Truthear x Crinacle Zero Blue 2	kl
+Truthear x Crinacle Zero Blue 2 (foam eartips)	q
+Truthear x Crinacle Zero Blue 2 (ohm adapter)	k
+Truthear x Crinacle Zero Blue 2 (silicone eartips)	q
+Truthear x Crinacle Zero RED	acdefhklqtux
+Truthear x Crinacle Zero RED (Bass+)	cefhkqt
+Ucotech RE-2	q
+UiiSii BA-T6	h
+Ultimate Ears Reference Monitor	x
+Ultimate Ears Reference Remastered	j
+Ultimate Ears Reference Remastered (CIEM)	u
+Ultimate Ears UE18+ Pro	j
+Ultrasone Signature Pure	w
+Ultrasone Tribute 7	wy
+Unique Melody Jet Black	k
+Unique Melody MEST	q
+Unique Melody MEST Mk2	lqtu
+Unique Melody MEST Mk2 (AZLA SoundFit Xelastec eartips)	u
+Unique Melody MEST Mk2 (AZLA eartips)	u
+Unique Melody MEST Mk2 (Moondrop Spring eartips)	u
+Unique Melody MEST Mk2 (SpinFit CP100 eartips)	u
+Unique Melody MEST mk3	l
+Unique Melody Stardust	kt
+Urbanfun YBF-ISS014	p
+V-MODA Crossfade LP2	y
+V-MODA M-200	y
+V-MODA Zn	x
+VJJB N1	p
+VSonic GR07	q
+VSonic GR07 Bass Edition	q
+VSonic VS7	qx
+Valco VMK20	y
+Valco VMK20 (ANC off)	m
+Valco VMK20 (ANC on)	m
+Valco VMK20 (passive)	m
+Valco VMK20 (wired, ANC on)	m
+Valco VMK20 (wireled, power off)	m
+Valco VMK20 (wireless, ANC off)	m
+Valco VMK20 (wireless, ANC on)	m
+Valco VMK25 (ANC off)	m
+Valco VMK25 (ANC on)	m
+Valco VMK25 (passive)	m
+Valco VMK25 (wired, ANC off)	m
+Valco VMK25 (wired, ANC on)	m
+Valco VMK25 (wired, power off)	m
+Valco VMK25 (wireless, ANC off)	m
+Valco VMK25 (wireless, ANC on)	m
+Vento Conductor T-500 Pro	p
+Venture Electronics Bonus In-Ears (BIE)	p
+Venture Electronics Grand Duke	l
+Verum One	y
+Verum One (ZMF Ori earpads)	y
+Verum One (leather earpads)	y
+Vision Ears EVE 20	j
+Vision Ears EXT MK II	lt
+Vision Ears Elysium	jx
+Vision Ears Erlkönig	x
+Vision Ears PHöNIX	j
+Vision Ears VE10	k
+Vision Ears VE7	q
+Vision Ears VE8	jq
+Vivo TWS 4 (ANC on, Default)	n
+Vivo XE800	x
+Warwick Acoustics Aperio	y
+Warwick Acoustics Bravura	y
+Warwick Acoustics Sonoma Model One	y
+Westone UM3X	x
+Westone W10	x
+Whizzer BS1	h
+Whizzer Kylin HE01B	e
+Whizzer Kylin HE10	e
+XINHS HS3 (off-off)	e
+XINHS HS3 (on-on)	e
+XINHS x Akros Erasmus (off-off)	eh
+XINHS x Akros Erasmus (off-on)	h
+XINHS x Akros Erasmus (on-off)	h
+XINHS x Akros Erasmus (on-on)	eh
+XK-Audio Avalon mk2	m
+XK-Audio Avalon mk2 (alternative earpads)	m
+XPG PRECOG S	g
+XSL X8	t
+Xenns Mangird Tea	q
+Xenns Mangird Tea Pro 2024	k
+Xenns Mangird Tea2	kq
+Xenns Mangird Top	cqt
+Xenns Mangird Top Pro	kq
+Xenns Mangrid Tea PRO	t
+Xenns UP	kt
+Xiaomi Mi ANC	x
+Xiaomi Mi True Wireless Earbuds Basic 2	q
+YU9 Audio U-556	v
+Yamaha HPH-200	y
+Yamaha RH5Ma	y
+Yamaha YH-5000SE	y
+Yamaha YH-5000SE (leather earpads)	m
+Yamaha YH-5000SE (suede earpads)	m
+Yamaha YH-E700A (ANC on)	y
+Yanyin Aladdin	i
+Yanyin Cannon II	k
+Yanyin Canon (off-off-off)	t
+Yanyin Canon (off-off-on)	t
+Yanyin Canon (off-on-off)	t
+Yanyin Canon (off-on-on)	t
+Yanyin Canon (on-off-off)	t
+Yanyin Canon 2 (off-off)	t
+Yanyin Canon 2 (off-on)	t
+Yanyin Canon 2 (on-off)	t
+Yanyin Canon 2 (on-on)	t
+Yanyin Canon II (off-off)	q
+Yanyin Canon II (off-on)	q
+Yanyin Canon II (on-off)	q
+Yanyin Canon II (on-on)	q
+Yanyin Canon Pro (off-off)	iq
+Yanyin Canon Pro (off-on)	iq
+Yanyin Canon Pro (on-off)	iq
+Yanyin Canon Pro (on-on)	iq
+Yanyin Carmen	k
+Yanyin Mahina	q
+Yanyin Moonlight (2023 version)	c
+Yinfu MD51	q
+Yinyoo ST7	v
+Yinyoo V2	q
+ZEMPIREAUDIO ZE51B	k
+ZMF Aeolus (ZMF BE2 perforated suede earpads)	m
+ZMF Aeolus (ZMF Universe perforated leather earpads)	m
+ZMF Aeolus (ZMF Universe perforated suede earpads)	m
+ZMF Atrium (ZMF Auteur perforated leather earpads)	m
+ZMF Atrium (ZMF BE2 perforated suede earpads)	m
+ZMF Atrium (ZMF Universe perforated leather earpads)	m
+ZMF Atrium (ZMF Universe perforated suede earpads)	m
+ZMF Atrium (solid mesh, perforated lambskin earpads)	r
+ZMF Atrium (solid mesh, perforated suede earpads)	r
+ZMF Atrium Closed (ZMF Caldera thin lambskin earpads)	w
+ZMF Atticus	y
+ZMF Atticus (ZMF Eikon suede earpads)	m
+ZMF Atticus (ZMF Ori leather earpads)	m
+ZMF Auteur (ZMF Auteur perforated hybrid earpads)	m
+ZMF Auteur (ZMF Auteur perforated leather earpads)	m
+ZMF Auteur (ZMF Auteur perforated suede earpads)	m
+ZMF Auteur (ZMF Eikon perforated leather earpads)	m
+ZMF Auteur (ZMF Eikon perforated suede earpads)	m
+ZMF Auteur (ZMF Universe perforated leather earpads)	m
+ZMF Auteur (ZMF Universe perforated suede earpads)	m
+ZMF Auteur Classic	r
+ZMF Auteur Classic (ZMF Auteur perforated hybrid earpads)	m
+ZMF Auteur Classic (ZMF Auteur perforated lambskin earpads)	w
+ZMF Auteur Classic (ZMF Auteur perforated leather earpads)	m
+ZMF Auteur Classic (ZMF Auteur perforated suede earpads)	m
+ZMF Auteur Classic (ZMF BE2 perforated suede earpads)	m
+ZMF Auteur Classic (ZMF Caldera hybrid earpads)	r
+ZMF Auteur Classic (ZMF Caldera lambskin earpads)	r
+ZMF Auteur Classic (ZMF Caldera suede earpads)	r
+ZMF Auteur Classic (ZMF Eikon perforated leather earpads)	m
+ZMF Auteur Classic (ZMF Eikon perforated suede earpads)	mw
+ZMF Auteur Classic (ZMF Universe perforated lambskin earpads)	w
+ZMF Auteur Classic (ZMF Universe perforated leather earpads)	m
+ZMF Auteur Classic (ZMF Universe perforated suede earpads)	mw
+ZMF Bokeh	w
+ZMF Bokeh (hybrid earpads, burst mesh)	m
+ZMF Bokeh (hybrid earpads, no mesh)	m
+ZMF Bokeh (hybrid earpads, solid mesh)	m
+ZMF Bokeh (protein earpads, burst mesh)	m
+ZMF Bokeh (protein earpads, no mesh)	m
+ZMF Bokeh (suede earpads, no mesh)	m
+ZMF Bokeh Closed (hybrid earpads, black mesh)	r
+ZMF Bokeh Closed (hybrid earpads, burst mesh)	r
+ZMF Bokeh Closed (hybrid earpads, green mesh)	r
+ZMF Bokeh Closed (hybrid earpads, no mesh)	r
+ZMF Bokeh Closed (hybrid earpads, red mesh)	r
+ZMF Bokeh Closed (hybrid earpads, solid mesh)	r
+ZMF Bokeh Closed (lambskin earpads, red mesh)	r
+ZMF Bokeh Closed (protein earpads, burst mesh)	r
+ZMF Bokeh Closed (protein earpads, red mesh)	r
+ZMF Bokeh Closed (suede earpads, burst mesh)	r
+ZMF Bokeh Closed (suede earpads, red mesh)	r
+ZMF Bokeh S2 (suede earpads)	w
+ZMF Bokeh S2 (thin hybrid earpads)	w
+ZMF Bokeh S2 (thin protein earpads)	w
+ZMF Caldera (cowhide earpads)	m
+ZMF Caldera (lambskin earpads)	m
+ZMF Caldera (suede earpads)	m
+ZMF Caldera (thick earpads)	m
+ZMF Caldera (thin lambskin earpads)	w
+ZMF Eikon (Protein earpads)	y
+ZMF Eikon (ZMF Auteur leather earpads)	m
+ZMF Eikon (ZMF Eikon leather earpads)	m
+ZMF Eikon (ZMF Eikon suede earpads)	m
+ZMF Eikon (ZMF Universe leather earpads)	m
+ZMF Verite	y
+ZMF Verite (ZMF Auteur perforated hybrid earpads)	m
+ZMF Verite (ZMF BE2 perforated hybrid earpads)	m
+ZMF Verite (ZMF BE2 perforated leather earpads)	m
+ZMF Verite (ZMF Universe perforated leather earpads)	m
+ZMF Verite (ZMF Universe perforated suede earpads)	m
+ZMF Verite Closed (ZMF Auteur hybrid earpads)	m
+ZMF Verite Closed (ZMF Auteur leather earpads)	m
+ZMF Verite Closed (ZMF Eikon leather earpads)	m
+ZMF Verite Closed (ZMF Eikon suede earpads)	m
+ZMF Verite Closed (ZMF Universe hybrid earpads)	m
+ZMF Verite Closed (ZMF Universe leather earpads)	m
+ZiiGaat Arcanis	kq
+ZiiGaat Cincotres	hk
+ZiiGaat Cinno	ikt
+ZiiGaat Doscinco	hk
+ZiiGaat Estrella	qt
+ZiiGaat Luna	k
+ZiiGaat Lush	kq
+ZiiGaat Nuo	ekt
+ZiiGaat Odyssey	kt
+ZiiGaat x Fresh Reviews Arete	kt
+ZiiGaat x HBB Arcadia	k
+ZiiGaat x HBB Jupiter	k
+ZiiGaat x Jays Audio Estrella	k
+ddHiFi Janus3	t
+ddHiFi Surface	t
+iBasso 3T-154	t
+iBasso IT00	p
+iBasso IT01X	q
+iBasso IT07	l
+iBasso Jr. KLEE	t
+iKF Y3	r
+iSK HD-9999 (thick earpads)	g
+iSK HD-9999 (thin earpads)	g
+ivipQ Ker Meng	p
+ivipQ Q-09 Phoenixia	t
+nb Audio SkeLeTon	f
+qdc Anole V14 (off-off-off-off)	q
+qdc Anole V14 (off-off-off-on)	q
+qdc Anole V14 (off-off-on-off)	q
+qdc Anole V14 (off-on-off-off)	q
+qdc Anole V14 (on-off-off-off)	q
+qdc Anole VX (off-off-off)	q
+qdc Anole VX (off-off-on)	q
+qdc Anole VX (off-on-off)	q
+qdc Anole VX (on-off-off)	q
+qdc Neptune	q
+qdc Uranus	q
+realme Buds Air 3S	n
+realme Buds Air 5 Pro	fn
+realme Buds Air 5 Pro (ANC on)	n
+realme Buds Air 5 Pro (original sound effect mode)	h
+realme Buds Air 6 Pro (ANC on)	n
+realme Buds Air 7 Pro (ANC off)	n
+realme Buds Air 7 Pro (ANC on)	n
+realme Buds Air6 Pro	f
+realme Buds Air6 Pro (Nature Balance eq)	d
+tekkusai Lucid	k
+écoute Audio TH1 (ANC off, Harman curve)	m
+écoute Audio TH1 (ANC on, Harman curve)	m
+écoute Audio TH1 (passive)	m

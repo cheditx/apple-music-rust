@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 pub mod location;
 
 use am_core::effect::{Effect, SavedEffect};
+use am_core::equalizer::{SavedBands, SavedFilters};
 use am_core::{AudioFormat, CoreError, SampleKind};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -117,6 +118,12 @@ pub struct AudioConfig {
     pub equalizer_expert: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub equalizer_points: Vec<am_core::equalizer::Point>,
+    /// The equalizers the user saved. Left out when there are none, for the
+    /// versions that do not know them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub band_presets: Vec<SavedBands>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub filter_presets: Vec<SavedFilters>,
     /// Faster, slower or in a room.
     #[serde(skip_serializing_if = "Effect::is_plain")]
     pub effect: Effect,
@@ -230,6 +237,8 @@ impl Default for AudioConfig {
             preamp_fit: false,
             equalizer_expert: false,
             equalizer_points: Vec::new(),
+            band_presets: Vec::new(),
+            filter_presets: Vec::new(),
             effect: Effect::default(),
             effects: Vec::new(),
         }
@@ -1492,6 +1501,57 @@ mod tests {
             .warnings
             .iter()
             .any(|warning| warning == "preload_count clamped"));
+    }
+
+    #[test]
+    fn saved_equalizers_are_written_only_when_there_are_some() {
+        use am_core::equalizer::{Point, PointKind};
+        let mut cfg: Config =
+            toml::from_str("[audio]\nequalizer_on = true\npreamp = -3.0").expect("older config");
+        assert!(cfg.audio.band_presets.is_empty() && cfg.audio.filter_presets.is_empty());
+        assert!(!toml::to_string(&cfg).expect("save").contains("_presets"));
+
+        cfg.audio.band_presets = vec![SavedBands {
+            name: "Car \"loud\"".into(),
+            preamp: -2.5,
+            gains: [3.57, 6.55, 4.99, 0.1, 1.92, 3.65, 5.15, 4.54, 3.59, -12.0],
+        }];
+        let point = |kind, frequency| Point {
+            kind,
+            frequency,
+            gain: -3.3,
+            q: 0.707,
+            on: kind != PointKind::Notch,
+        };
+        cfg.audio.filter_presets = vec![
+            SavedFilters {
+                name: "Studio".into(),
+                preamp: -6.1,
+                points: vec![
+                    point(PointKind::LowShelf, 105.3),
+                    point(PointKind::Notch, 50.0),
+                ],
+            },
+            SavedFilters {
+                name: "Nothing".into(),
+                preamp: 0.0,
+                points: Vec::new(),
+            },
+        ];
+        // What was in the file before the presets stays what it was.
+        cfg.audio.effects = vec![SavedEffect {
+            name: "Night".into(),
+            effect: Effect::new(0.8, 0.5),
+        }];
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("config.toml");
+        cfg.save(&path).expect("save");
+        assert_eq!(Config::load_strict(&path).expect("load"), cfg);
+
+        // Without presets an older version reads the file again.
+        cfg.audio.band_presets.clear();
+        cfg.audio.filter_presets.clear();
+        assert!(!toml::to_string(&cfg).expect("save").contains("_presets"));
     }
 
     #[test]
