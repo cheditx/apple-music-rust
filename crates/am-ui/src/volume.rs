@@ -18,6 +18,9 @@ fn curve(position: f32) -> f32 {
 /// The gain at a position of the slider. The end is exactly 1, which leaves the
 /// samples alone.
 pub fn gain(position: f32) -> f32 {
+    if !position.is_finite() {
+        return 0.0;
+    }
     let position = position.clamp(0.0, 1.0);
     if position < FADE {
         curve(FADE) * position / FADE
@@ -28,6 +31,9 @@ pub fn gain(position: f32) -> f32 {
 
 /// The position of the slider that gives this gain.
 pub fn position(gain: f32) -> f32 {
+    if !gain.is_finite() {
+        return 0.0;
+    }
     let gain = gain.clamp(0.0, 1.0);
     if gain < curve(FADE) {
         gain / curve(FADE) * FADE
@@ -81,5 +87,13 @@ mod tests {
     fn the_sound_returns_where_it_was_or_where_it_is_heard() {
         assert_eq!(unmuted(0.02), 0.02);
         assert!((unmuted(0.0) - 0.35).abs() < 0.001);
+    }
+
+    #[test]
+    fn non_finite_values_become_silence() {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(gain(bad), 0.0);
+            assert_eq!(position(bad), 0.0);
+        }
     }
 }

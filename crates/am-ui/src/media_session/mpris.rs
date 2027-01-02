@@ -19,6 +19,10 @@ use crate::{Message, Repeat};
 const NAME: &str = "org.mpris.MediaPlayer2.apple_music_rust";
 const PATH: &str = "/org/mpris/MediaPlayer2";
 
+fn clamp_volume(volume: f64) -> Option<f32> {
+    volume.is_finite().then(|| volume.clamp(0.0, 1.0) as f32)
+}
+
 type Send_ = Arc<dyn Fn(Message) + Send + Sync>;
 
 #[derive(Default)]
@@ -321,7 +325,9 @@ impl Player {
 
     #[zbus(property)]
     fn set_volume(&self, volume: f64) {
-        let volume = volume.clamp(0.0, 1.0) as f32;
+        let Some(volume) = clamp_volume(volume) else {
+            return;
+        };
         // Told back at once, before the app has heard.
         self.state.lock().volume = volume;
         (self.send)(Message::SetVolume(volume));
@@ -719,5 +725,15 @@ mod tests {
                 .expect("a shell");
             assert!(status.success());
         }
+    }
+
+    #[test]
+    fn non_finite_volume_is_ignored() {
+        assert_eq!(clamp_volume(f64::NAN), None);
+        assert_eq!(clamp_volume(f64::INFINITY), None);
+        assert_eq!(clamp_volume(f64::NEG_INFINITY), None);
+        assert_eq!(clamp_volume(-0.5), Some(0.0));
+        assert_eq!(clamp_volume(0.5), Some(0.5));
+        assert_eq!(clamp_volume(2.0), Some(1.0));
     }
 }
