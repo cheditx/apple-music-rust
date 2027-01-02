@@ -182,6 +182,7 @@ fn find(query: &str) -> Vec<Hit> {
             Quality => &["Song Format", "Audio Output", "Bit-perfect", "Volume Step"],
             Effects => &[
                 "Even volume",
+                "Channel Balance",
                 "Equalizer by Genre",
                 "Equalizer",
                 "Equalizer type",
@@ -280,6 +281,7 @@ fn find(query: &str) -> Vec<Hit> {
                 "Gapless Playback" => "gapless seamless transition silence",
                 "Preload Next Songs" => "preload prefetch buffer cache next memory",
                 "Equalizer" => "eq bass equaliser filters late night dynamic range compression drc",
+                "Channel Balance" => "balance left right pan stereo",
                 "Preset" => "late night drc",
                 "Language" => "english",
                 "Remember Library" => "startup cache playlists songs",
@@ -838,6 +840,10 @@ mod tests {
             ("hide pages", Page::Appearance, "Sidebar"),
             ("tray", Page::General, "Keep Running When Closed"),
             ("minimize tray", Page::General, "Hide When Minimised"),
+            ("balance", Page::Effects, "Channel Balance"),
+            ("left", Page::Effects, "Channel Balance"),
+            ("right", Page::Effects, "Channel Balance"),
+            ("pan", Page::Effects, "Channel Balance"),
         ] {
             let hits = find(term);
             let found = |hit: &Hit| hit.page == page && hit.key == Some(key);

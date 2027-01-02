@@ -48,6 +48,7 @@ pub enum SoundMsg {
     /// The text of a profile, unless none was chosen.
     Profile(Option<String>),
     ToggleEven,
+    Balance(f32),
     Effect(Effect),
     /// The effect belongs to the current song alone, or to all.
     EffectOfSong(bool),
@@ -195,6 +196,7 @@ impl App {
             level: audio.even_volume,
             late_night: audio.equalizer_on
                 && audio.equalizer_preset == am_config::EqualizerPreset::LateNight,
+            balance: audio.channel_balance,
         }
     }
 
@@ -457,6 +459,19 @@ impl App {
             SoundMsg::ToggleEven => {
                 let audio = &mut self.services.config.lock().audio;
                 audio.even_volume = !audio.even_volume;
+            }
+            SoundMsg::Balance(balance) => {
+                let clamped = if balance.is_finite() {
+                    let value = balance.clamp(-1.0, 1.0);
+                    if value == 0.0 {
+                        0.0
+                    } else {
+                        value
+                    }
+                } else {
+                    0.0
+                };
+                self.services.config.lock().audio.channel_balance = clamped;
             }
             SoundMsg::Effect(effect) => return self.change_effect(effect.sane()),
             SoundMsg::EffectOfSong(only) => {
@@ -858,6 +873,26 @@ mod tests {
             am_config::EqualizerPreset::None
         );
         assert!(!app.tone().late_night);
+
+        app.services.engine.shutdown();
+    }
+
+    #[tokio::test]
+    async fn channel_balance_message_updates_tone_clamps_and_sanitizes() {
+        let mut app = app().await;
+        assert_eq!(app.tone().balance, 0.0);
+
+        let _ = app.update_sound(SoundMsg::Balance(-0.42));
+        assert_eq!(app.config().audio.channel_balance, -0.42);
+        assert_eq!(app.tone().balance, -0.42);
+
+        let _ = app.update_sound(SoundMsg::Balance(2.0));
+        assert_eq!(app.config().audio.channel_balance, 1.0);
+        assert_eq!(app.tone().balance, 1.0);
+
+        let _ = app.update_sound(SoundMsg::Balance(f32::NAN));
+        assert_eq!(app.config().audio.channel_balance, 0.0);
+        assert_eq!(app.tone().balance, 0.0);
 
         app.services.engine.shutdown();
     }

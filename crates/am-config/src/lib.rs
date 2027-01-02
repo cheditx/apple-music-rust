@@ -106,6 +106,9 @@ pub struct AudioConfig {
     /// Every song as loud as the others.
     #[serde(skip_serializing_if = "is_off")]
     pub even_volume: bool,
+    /// Stereo L/R channel balance in `[-1.0, 1.0]` (`-1.0` full left, `0.0` center, `1.0` full right).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub channel_balance: f32,
     /// Gain before the equalizer, in dB.
     #[serde(skip_serializing_if = "is_zero")]
     pub preamp: f32,
@@ -226,6 +229,7 @@ impl Default for AudioConfig {
             equalizer_preset: EqualizerPreset::default(),
             genre_equalizer: false,
             even_volume: false,
+            channel_balance: 0.0,
             preamp: 0.0,
             preamp_fit: false,
             equalizer_expert: false,
@@ -246,7 +250,20 @@ impl AudioConfig {
         self.fade_secs = self.fade_secs.clamp(Self::FADES.0, Self::FADES.1);
         self.buffer_frames = self.buffer_frames.clamp(64, 65_536);
         self.volume_step = self.volume_step.clamp(0.01, 0.5);
-        let changed = before != (self.buffer_frames, self.volume_step, self.fade_secs);
+        let balance_before = self.channel_balance;
+        self.channel_balance = if balance_before.is_finite() {
+            let clamped = balance_before.clamp(-1.0, 1.0);
+            if clamped == 0.0 {
+                0.0
+            } else {
+                clamped
+            }
+        } else {
+            0.0
+        };
+        let balance_changed = !balance_before.is_finite() || balance_before != self.channel_balance;
+        let changed =
+            before != (self.buffer_frames, self.volume_step, self.fade_secs) || balance_changed;
         (self, changed)
     }
 }
@@ -1431,6 +1448,40 @@ mod tests {
         assert!(!cfg.apple_music.clone().normalized().1);
         assert_eq!(cfg.audio.equalizer_preset, EqualizerPreset::None);
         assert_eq!(cfg.audio.volume_step, 0.05);
+        assert_eq!(cfg.audio.channel_balance, 0.0);
+    }
+
+    #[test]
+    fn channel_balance_defaults_omits_center_clamps_and_sanitizes() {
+        let mut cfg: Config = toml::from_str("[audio]").expect("older config");
+        assert_eq!(cfg.audio.channel_balance, 0.0);
+        assert!(!toml::to_string(&cfg)
+            .expect("save default")
+            .contains("channel_balance"));
+
+        cfg.audio.channel_balance = -0.0;
+        assert!(!toml::to_string(&cfg)
+            .expect("save negative zero")
+            .contains("channel_balance"));
+        let (norm_neg_zero, changed) = cfg.audio.clone().normalized();
+        assert!(!changed);
+        assert_eq!(norm_neg_zero.channel_balance.to_bits(), 0.0f32.to_bits());
+
+        cfg.audio.channel_balance = -0.35;
+        let saved = toml::to_string(&cfg).expect("save left balance");
+        assert!(saved.contains("channel_balance ="), "{saved}");
+        let loaded: Config = toml::from_str(&saved).expect("reload left balance");
+        assert_eq!(loaded.audio.channel_balance, -0.35);
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("config.toml");
+        for (raw, expected) in [("2.5", 1.0), ("-4.0", -1.0), ("nan", 0.0), ("inf", 0.0)] {
+            std::fs::write(&path, format!("[audio]\nchannel_balance = {raw}\n")).expect("write");
+            let (loaded, warnings) = Config::load(&path);
+            assert!(warnings.is_empty(), "{raw}: {warnings:?}");
+            assert_eq!(loaded.audio.channel_balance, expected, "{raw}");
+            assert!(!loaded.warnings.is_empty(), "{raw} should warn as clamped");
+        }
     }
 
     #[test]

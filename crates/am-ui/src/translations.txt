@@ -17791,3 +17791,78 @@ ko Sing이 보컬을 낮추는 중입니다. 샘플 레이트와 비트 심도�
 en-US Sing is turning the voice down: the song keeps its sample rate and bit depth, but its samples change.
 tr Sing sesi kısıyor: şarkının örnekleme hızı ve bit derinliği korunur, ancak örnekleri değişir.
 ar يخفض Sing الصوت: تحتفظ الأغنية بمعدل العينة وعمق البت، لكن عيناتها تتغير.
+
+Channel Balance
+it Bilanciamento canali
+zh-Hans 声道平衡
+zh-Hant 聲道平衡
+ja チャンネルバランス
+es Balance de canales
+fr Balance des canaux
+de Kanalbalance
+ru Баланс каналов
+pt Balanço de canais
+ko 채널 밸런스
+en-US Channel Balance
+tr Kanal dengesi
+ar توازن القنوات
+
+Adjusts left and right loudness. Skipped in Bit-perfect mode.
+it Regola il volume sinistro e destro. Ignorato in modalità Bit-perfect.
+zh-Hans 调节左右声道响度。在 Bit-perfect 模式下跳过。
+zh-Hant 調整左右聲道響度。在 Bit-perfect 模式下略過。
+ja 左右の音量バランスを調整します。Bit-perfect モードではスキップされます。
+es Ajusta el volumen izquierdo y derecho. Se omite en modo Bit-perfect.
+fr Ajuste le volume gauche et droit. Ignoré en mode Bit-perfect.
+de Passt die linke und rechte Lautstärke an. Im Bit-perfect-Modus übersprungen.
+ru Регулирует громкость левого и правого каналов. Пропускается в режиме Bit-perfect.
+pt Ajusta o volume esquerdo e direito. Ignorado no modo Bit-perfect.
+ko 왼쪽 및 오른쪽 음량을 조절합니다. Bit-perfect 모드에서는 건너뜁니다.
+en-US Adjusts left and right loudness. Skipped in Bit-perfect mode.
+tr Sol ve sağ ses düzeyini ayarlar. Bit-perfect modunda atlanır.
+ar يضبط مستوى الصوت الأيسر والأيمن. يُتخطى في وضع Bit-perfect.
+
+Center
+it Centro
+zh-Hans 居中
+zh-Hant 置中
+ja 中央
+es Centro
+fr Centre
+de Mitte
+ru Центр
+pt Centro
+ko 중앙
+en-US Center
+tr Orta
+ar الوسط
+
+L {0}%
+it S {0}%
+zh-Hans 左 {0}%
+zh-Hant 左 {0}%
+ja 左 {0}%
+es I {0}%
+fr G {0}%
+de L {0}%
+ru Л {0}%
+pt E {0}%
+ko 좌 {0}%
+en-US L {0}%
+tr Sol %{0}
+ar يسار {0}%
+
+R {0}%
+it D {0}%
+zh-Hans 右 {0}%
+zh-Hant 右 {0}%
+ja 右 {0}%
+es D {0}%
+fr D {0}%
+de R {0}%
+ru П {0}%
+pt D {0}%
+ko 우 {0}%
+en-US R {0}%
+tr Sağ %{0}
+ar يمين {0}%
