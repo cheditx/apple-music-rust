@@ -1228,6 +1228,12 @@ impl GlassApp {
                 if button(ui, tr("Look for New Songs"), &text, tr("Search")) {
                     self.send(Message::RescanFolders);
                 }
+                let watch = app.services.config.lock().library.watch;
+                let text =
+                    tr("Looks in your music folders every few seconds while the app is open.");
+                if switch(ui, tr("Add New Songs Automatically"), text, watch) {
+                    self.send(Message::ToggleWatchFolders);
+                }
             }
             let text = tr("The choice already made when you add a song.");
             let on = usize::from(app.add_only_here);

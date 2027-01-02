@@ -318,6 +318,21 @@ impl Db {
         Ok(id.get::<i64, _>("id"))
     }
 
+    /// The size of each local song's file and when it was last read, by path: what
+    /// tells a file that changed since from one that did not.
+    pub async fn local_scan_stamps(&self) -> Result<HashMap<String, (u64, i64)>, DbError> {
+        let rows = sqlx::query("SELECT path, size_bytes, modified_at FROM local_tracks")
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| {
+                let size = row.get::<i64, _>("size_bytes") as u64;
+                (row.get("path"), (size, row.get("modified_at")))
+            })
+            .collect())
+    }
+
     /// Resolve a single local song by its row id, without sorting the library.
     pub async fn local_track(&self, id: i64) -> Result<Option<LocalTrack>, DbError> {
         sqlx::query("SELECT * FROM local_tracks WHERE id = ?1")

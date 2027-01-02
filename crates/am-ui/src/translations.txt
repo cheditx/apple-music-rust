@@ -17791,3 +17791,31 @@ ko Sing이 보컬을 낮추는 중입니다. 샘플 레이트와 비트 심도�
 en-US Sing is turning the voice down: the song keeps its sample rate and bit depth, but its samples change.
 tr Sing sesi kısıyor: şarkının örnekleme hızı ve bit derinliği korunur, ancak örnekleri değişir.
 ar يخفض Sing الصوت: تحتفظ الأغنية بمعدل العينة وعمق البت، لكن عيناتها تتغير.
+
+Add New Songs Automatically
+it Aggiungi automaticamente i nuovi brani
+zh-Hans 自动添加新歌曲
+zh-Hant 自動加入新歌曲
+ja 新しい曲を自動で追加
+es Añadir canciones nuevas automáticamente
+fr Ajouter automatiquement les nouveaux morceaux
+de Neue Titel automatisch hinzufügen
+ru Добавлять новые песни автоматически
+pt Adicionar músicas novas automaticamente
+ko 새로운 노래 자동 추가
+tr Yeni Şarkıları Otomatik Ekle
+ar إضافة الأغاني الجديدة تلقائيًا
+
+Looks in your music folders every few seconds while the app is open.
+it Controlla le cartelle della musica ogni pochi secondi mentre l’app è aperta.
+zh-Hans 应用打开时，每隔几秒检查一次你的音乐文件夹。
+zh-Hant App 開啟時，每隔幾秒檢查一次你的音樂檔案夾。
+ja アプリを開いている間、数秒ごとに音楽フォルダを確認します。
+es Revisa tus carpetas de música cada pocos segundos mientras la app está abierta.
+fr Vérifie vos dossiers de musique toutes les quelques secondes tant que l’app est ouverte.
+de Prüft deine Musikordner alle paar Sekunden, solange die App geöffnet ist.
+ru Проверяет папки с музыкой каждые несколько секунд, пока приложение открыто.
+pt Verifica suas pastas de música a cada poucos segundos enquanto o app está aberto.
+ko 앱이 열려 있는 동안 몇 초마다 음악 폴더를 확인합니다.
+tr Uygulama açıkken müzik klasörlerinize birkaç saniyede bir bakar.
+ar يتفقد مجلدات الموسيقى كل بضع ثوانٍ أثناء فتح التطبيق.

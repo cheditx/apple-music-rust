@@ -6,11 +6,14 @@
 //! track is missing instead of silently dropping it.
 
 mod custom;
+mod watch;
 
 pub use custom::{cover, embedded_cover, load_custom, save_custom, CustomError, CustomTrack};
+pub use watch::fingerprint;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use am_core::{ChannelLayout, Codec, SampleKind, SourceQuality};
 use am_db::{Db, DbError, LocalTrack};
@@ -82,6 +85,42 @@ pub async fn scan_folder(
     folder: &Path,
     config: &ScanConfig,
 ) -> Result<ScanReport, ScanError> {
+    scan(db, folder, config, HashMap::new()).await
+}
+
+/// As [`scan_folder`], without reading again the songs whose file has not changed
+/// since it was last read.
+pub async fn scan_changed(
+    db: &Db,
+    folder: &Path,
+    config: &ScanConfig,
+) -> Result<ScanReport, ScanError> {
+    let stamps = db.local_scan_stamps().await?;
+    scan(db, folder, config, stamps).await
+}
+
+/// A file written this close to its last reading, in seconds, is read again.
+const STAMP_MARGIN: i64 = 2;
+
+/// Whether the file still has the size it was read with, and was written before.
+fn unchanged(path: &Path, (size, read_at): (u64, i64)) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    let written = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok());
+    meta.len() == size
+        && written.is_some_and(|time| (time.as_secs() as i64) < read_at - STAMP_MARGIN)
+}
+
+async fn scan(
+    db: &Db,
+    folder: &Path,
+    config: &ScanConfig,
+    stamps: HashMap<String, (u64, i64)>,
+) -> Result<ScanReport, ScanError> {
     if !folder.is_dir() {
         return Err(ScanError::NotADirectory(folder.display().to_string()));
     }
@@ -119,6 +158,13 @@ pub async fn scan_folder(
         }
         report.visited += 1;
         seen.push(path.to_path_buf());
+
+        let stamp = stamps.get(path.to_string_lossy().as_ref());
+        if stamp.is_some_and(|stamp| unchanged(path, *stamp)) {
+            report.skipped += 1;
+            found_song = true;
+            continue;
+        }
 
         match import_file(db, path, config).await {
             Ok(true) => {
@@ -331,6 +377,55 @@ mod tests {
             .expect("scan");
         assert_eq!(report.imported, 0);
         assert_eq!(db.folders().await.expect("folders").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_rescan_reads_only_what_changed() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let song = dir.path().join("song.wav");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        let write = |samples: u32| {
+            let data = samples * 2;
+            let mut bytes = b"RIFF".to_vec();
+            bytes.extend((36 + data).to_le_bytes());
+            bytes.extend(b"WAVEfmt ");
+            bytes.extend([16, 0, 0, 0, 1, 0, 1, 0]);
+            bytes.extend(8_000_u32.to_le_bytes());
+            bytes.extend(16_000_u32.to_le_bytes());
+            bytes.extend([2, 0, 16, 0]);
+            bytes.extend(b"data");
+            bytes.extend(data.to_le_bytes());
+            bytes.resize(bytes.len() + data as usize, 0);
+            std::fs::write(&song, bytes).expect("wav");
+        };
+        let age = || {
+            let file = std::fs::File::options().write(true).open(&song);
+            file.and_then(|file| file.set_modified(old)).expect("age");
+        };
+        let db = Db::open_memory().await.expect("db");
+        let config = ScanConfig::default();
+        write(8_000);
+        age();
+        let first = scan_changed(&db, dir.path(), &config).await.expect("scan");
+        assert_eq!(first.imported, 1);
+        let again = scan_changed(&db, dir.path(), &config).await.expect("scan");
+        assert_eq!((again.imported, again.removed), (0, 0));
+        // A full scan still reads it.
+        let full = scan_folder(&db, dir.path(), &config).await.expect("scan");
+        assert_eq!(full.imported, 1);
+
+        // Another size, whatever its date.
+        write(16_000);
+        age();
+        let longer = scan_changed(&db, dir.path(), &config).await.expect("scan");
+        assert_eq!(longer.imported, 1);
+
+        // The same size, written since it was read.
+        write(16_000);
+        let rewritten = scan_changed(&db, dir.path(), &config).await.expect("scan");
+        assert_eq!(rewritten.imported, 1);
+
+        assert_eq!(db.local_track_count().await.expect("count"), 1);
     }
 
     #[test]

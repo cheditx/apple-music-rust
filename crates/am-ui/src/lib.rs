@@ -28,6 +28,7 @@ mod data_move;
 mod discord;
 mod download_groups;
 mod downloads;
+mod folder_watch;
 mod fonts;
 mod glass;
 mod glyphs;
@@ -809,6 +810,9 @@ pub enum Message {
     PickFolder,
     /// Looks for new songs in the folders already added.
     RescanFolders,
+    ToggleWatchFolders,
+    /// What the music folders hold, looked at in the background.
+    FoldersLooked(Option<u64>),
     MeasureStorage,
     StorageMeasured(Storage),
     ClearCovers,
@@ -1539,6 +1543,7 @@ pub struct App {
     dark: bool,
     /// When the theme of the system was last looked up.
     theme_checked: Instant,
+    folder_watch: folder_watch::FolderWatch,
     path: PathReport,
     devices: Vec<DeviceInfo>,
     lyrics: Vec<am_applemusic::lyrics::LyricLine>,
@@ -1887,6 +1892,7 @@ impl App {
                 .filter(|_| config.ui.follow_system_theme)
                 .unwrap_or(config.ui.dark),
             theme_checked: Instant::now(),
+            folder_watch: Default::default(),
             path: PathReport::empty(),
             devices: Vec::new(),
             lyrics: Vec::new(),
@@ -4335,6 +4341,9 @@ impl App {
             Message::Tick => {
                 self.follow_system_theme();
                 self.save_config_if_changed();
+                if let Some(look) = self.watch_folders() {
+                    return Task::batch([look, Task::done(Message::Tick)]);
+                }
                 if self.update_due() {
                     let check = UpdateMessage::Check { asked: false };
                     return Task::batch([self.update_updater(check), Task::done(Message::Tick)]);
@@ -4415,6 +4424,7 @@ impl App {
             | Message::ToggleRestartOnPrevious
             | Message::PickFolder
             | Message::RescanFolders
+            | Message::ToggleWatchFolders
             | Message::MeasureStorage
             | Message::StorageMeasured(_)
             | Message::ClearCovers
@@ -4433,6 +4443,7 @@ impl App {
                 Err(e) => self.error = Some(e),
             },
             Message::FolderChanged(value) => self.folder_input = value,
+            Message::FoldersLooked(now) => return self.folders_looked(now),
             Message::ImportFolder => {
                 let path = self.folder_input.trim().to_string();
                 if path.is_empty() {
