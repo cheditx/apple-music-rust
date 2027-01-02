@@ -9,6 +9,8 @@
 //! Technical properties (sample rate, depth, channels, duration) come from the same
 //! probe, so the library records *measured* values and never guesses from a filename.
 
+mod adts;
+
 use std::path::Path;
 
 use am_core::{ChannelLayout, Codec, SampleKind, SourceQuality};
@@ -84,8 +86,14 @@ pub enum MetaError {
 
 /// Reads tags and technical properties.
 pub fn read_tags(path: &Path) -> Result<Tags, MetaError> {
-    let tagged = Probe::open(path)
-        .map_err(|_| MetaError::Format(path.display().to_string()))?
+    let probe = Probe::open(path).map_err(|_| MetaError::Format(path.display().to_string()))?;
+    // Lofty looks for the frames of a raw AAC file inside the sound too, and gives
+    // up on the file when it takes some of it for a header. Count them here.
+    let frames = (probe.file_type() == Some(FileType::Aac))
+        .then(|| adts::read(path))
+        .flatten();
+    let tagged = probe
+        .options(ParseOptions::new().read_properties(frames.is_none()))
         .read()
         .map_err(|_| MetaError::Format(path.display().to_string()))?;
 
@@ -114,9 +122,14 @@ pub fn read_tags(path: &Path) -> Result<Tags, MetaError> {
         bitrate: properties.audio_bitrate().map(|kbps| kbps * 1_000),
     };
 
+    let (quality, duration) = match frames {
+        Some(frames) => (frames.quality, frames.duration),
+        None => (quality, properties.duration()),
+    };
+
     let mut tags = Tags {
         duration_ms: {
-            let ms = properties.duration().as_millis() as u64;
+            let ms = duration.as_millis() as u64;
             (ms > 0).then_some(ms)
         },
         quality: Some(quality),
