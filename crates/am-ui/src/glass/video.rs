@@ -12,7 +12,7 @@ use parking_lot::Mutex;
 use rust_glass::prelude::*;
 
 use super::GlassApp;
-use crate::chrome::{self, TITLE_BAR};
+use crate::chrome::TITLE_BAR;
 use crate::lang::tr;
 use crate::theme::colors;
 use crate::video::VideoMsg;
@@ -349,10 +349,10 @@ impl GlassApp {
     }
 }
 
-pub(super) fn title_insets(buttons: am_config::WindowButtons) {
+pub(super) fn title_insets(ctx: &Context, buttons: am_config::WindowButtons) {
     // The button that closes the video is on the left.
     let right = super::shell::title_insets(buttons).1;
-    chrome::set_title_bar_insets(128.0, right);
+    super::shell::keep_from_title_bar(ctx, 128.0, right);
 }
 
 fn asked(request: &Request) -> String {

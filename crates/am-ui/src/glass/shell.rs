@@ -1104,6 +1104,12 @@ pub(super) fn shown_corner_radius(corners: Corners, system: bool, filled: bool) 
     }
 }
 
+/// Gives clicks to the app at the two ends of the title strip. Windows measures
+/// it without the zoom of the page.
+pub(super) fn keep_from_title_bar(ctx: &Context, left: f32, right: f32) {
+    crate::chrome::set_title_bar_insets(left * ctx.zoom, right * ctx.zoom);
+}
+
 /// Widths at the two ends of the title strip that do not drag the window: the
 /// window buttons.
 pub(super) fn title_insets(buttons: WindowButtons) -> (f32, f32) {
