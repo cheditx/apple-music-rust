@@ -20,6 +20,7 @@ import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -76,6 +77,7 @@ public class PlaybackService extends Service {
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.MulticastLock multicastLock;
     private NotificationManager notificationManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService artworkExecutor = Executors.newSingleThreadExecutor();
@@ -206,6 +208,17 @@ public class PlaybackService extends Service {
         if (pm != null) {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AppleMusicRust:Playback");
             wakeLock.setReferenceCounted(false);
+        }
+
+        try {
+            WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wifi != null) {
+                multicastLock = wifi.createMulticastLock("apple-music-rust-connect");
+                multicastLock.setReferenceCounted(false);
+                multicastLock.acquire();
+            }
+        } catch (Throwable ignored) {
+            // Best-effort: emulators or devices without Wi-Fi may not grant multicast lock.
         }
 
         mediaSession = new MediaSession(this, "AppleMusicRust");
@@ -548,6 +561,13 @@ public class PlaybackService extends Service {
         }
         abandonAudioFocus();
         releaseWakeLock();
+        try {
+            if (multicastLock != null && multicastLock.isHeld()) {
+                multicastLock.release();
+            }
+        } catch (Throwable ignored) {
+        }
+        multicastLock = null;
         if (mediaSession != null) {
             mediaSession.setActive(false);
             mediaSession.release();
