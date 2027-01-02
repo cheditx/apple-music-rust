@@ -375,10 +375,27 @@ impl LyricsResponse {
 }
 
 impl SongResource {
+    /// A playlist can carry the catalog link without a catalogId in playParams.
+    /// Never pick an edition from a list or treat a music video as a song.
+    fn catalog_twin(&self) -> Option<&Self> {
+        let catalog = &self.relationships.catalog;
+        let [song] = catalog.data.as_slice() else {
+            return None;
+        };
+        (self.kind.as_deref() == Some("library-songs")
+            && self.id.starts_with("i.")
+            && catalog.next.is_none()
+            && song.kind.as_deref() == Some("songs")
+            && !song.id.is_empty()
+            && !song.id.starts_with('0')
+            && song.id.bytes().all(|b| b.is_ascii_digit()))
+        .then_some(song)
+    }
+
     /// Catalog id used by the stream resolver.
     ///
     /// Library songs have an `i.*` identifier which the catalog endpoint does not
-    /// understand. Apple includes the corresponding catalog id in `playParams`.
+    /// understand. Prefer the corresponding catalog id in `playParams`.
     pub fn playback_id(&self) -> &str {
         let is_library = self.id.starts_with("i.")
             || self.kind.as_deref() == Some("library-songs")
@@ -394,6 +411,8 @@ impl SongResource {
                 .play_params
                 .as_ref()
                 .and_then(|params| params.catalog_id.as_deref())
+                .filter(|id| !id.is_empty() && *id != "0")
+                .or_else(|| self.catalog_twin().map(|song| song.id.as_str()))
             {
                 // The catalog may not answer for it: keep the way back (see `webplay`).
                 crate::webplay::remember(catalog_id, &self.id);
@@ -407,6 +426,7 @@ impl SongResource {
     /// the manifest, not here.
     pub fn to_track(&self) -> Track {
         let a = &self.attributes;
+        let id = self.playback_id();
         let album_id = self
             .relationships
             .albums
@@ -415,7 +435,7 @@ impl SongResource {
             .or_else(|| self.relationships.album.data.first())
             .map(|album| Id::new(album.id.clone()));
         Track {
-            id: Id::new(self.playback_id()),
+            id: Id::new(id),
             title: a.name.clone(),
             artist: a.artist_name.clone(),
             album: a.album_name.clone(),
@@ -428,19 +448,17 @@ impl SongResource {
             qualities: Vec::new(),
             has_lyrics: a.has_lyrics.unwrap_or(false),
             is_favourite: false,
-            info: self.info(),
+            info: self.info(id),
         }
     }
 
     /// Explicit flag, genre and format; a library song borrows from its
     /// catalog twin what it does not carry itself.
-    fn info(&self) -> TrackInfo {
+    fn info(&self, playback_id: &str) -> TrackInfo {
         let own = &self.attributes;
         let twin = self
-            .relationships
-            .catalog
-            .data
-            .first()
+            .catalog_twin()
+            .filter(|song| song.id == playback_id)
             .map(|song| &song.attributes);
         let explicit = |a: &SongAttributes| a.content_rating.as_deref() == Some("explicit");
         let traits = if own.audio_traits.is_empty() {
@@ -775,6 +793,68 @@ mod tests {
             resource.track_list().data[0].to_track().id.as_str(),
             "123456"
         );
+    }
+
+    #[test]
+    fn a_playlist_song_can_share_the_search_download_without_a_play_params_catalog_id() {
+        let catalog = serde_json::json!({
+            "id":"12345", "type":"songs", "attributes":{
+                "name":"Song", "audioTraits":["lossless"], "contentRating":"explicit"
+            }
+        });
+        let entry: SongResource = serde_json::from_value(serde_json::json!({
+            "id":"i.saved", "type":"library-songs",
+            "attributes":{"name":"My title", "playParams":{"id":"i.saved","isLibrary":true}},
+            "relationships":{"catalog":{"data":[catalog]}}
+        }))
+        .unwrap();
+        let search: SongResource = serde_json::from_value(catalog).unwrap();
+        let track = entry.to_track();
+        assert_eq!(track.id, search.to_track().id);
+        assert_eq!(track.info.audio, Some(AudioBadge::Lossless));
+        assert!(track.info.explicit);
+        assert!(!track.info.unavailable);
+        assert_eq!(track.title, "My title");
+        assert_eq!(entry.id, "i.saved");
+    }
+
+    #[test]
+    fn a_playlist_song_does_not_borrow_another_editions_format() {
+        let entry: SongResource = serde_json::from_value(serde_json::json!({
+            "id":"i.saved", "type":"library-songs",
+            "attributes":{"playParams":{"catalogId":"12345"}},
+            "relationships":{"catalog":{"data":[{
+                "id":"98765","type":"songs","attributes":{"audioTraits":["lossless"]}
+            }]}}
+        }))
+        .unwrap();
+        let track = entry.to_track();
+        assert_eq!(track.id.as_str(), "12345");
+        assert_eq!(track.info.audio, None);
+    }
+
+    #[test]
+    fn only_one_unambiguous_catalog_song_can_supply_a_missing_id() {
+        use serde_json::json;
+
+        let song = json!({"id":"12345","type":"songs"});
+        for catalog in [
+            json!({"data":[]}),
+            json!({"data":[song, {"id":"98765","type":"songs"}]}),
+            json!({"data":[song],"next":"/next"}),
+            json!({"data":[{"id":"98765","type":"music-videos"}]}),
+            json!({"data":[{"id":"i.other","type":"songs"}]}),
+            json!({"data":[{"id":"0","type":"songs"}]}),
+            json!({"data":[{"id":"","type":"songs"}]}),
+        ] {
+            let entry: SongResource = serde_json::from_value(json!({
+                "id":"i.saved", "type":"library-songs",
+                "attributes":{"playParams":{"id":"i.saved"}},
+                "relationships":{"catalog":catalog}
+            }))
+            .unwrap();
+            assert_eq!(entry.playback_id(), "i.saved", "{catalog}");
+        }
     }
 
     #[test]
