@@ -852,4 +852,41 @@ mod tests {
         activate_context_menu(&mut ctx, second);
         assert!(ctx.popup_open(second));
     }
+
+    /// The button of the player draws its menu only while it is open.
+    #[test]
+    fn a_menu_opens_with_every_click_and_closes_when_its_page_is_left() {
+        use crate::prelude::*;
+        let mut ctx = Context::new();
+        let (mut time, mut menu) = (0.0, None);
+        let mut frame = |clicked: bool, closes: bool, page: bool| {
+            time += 0.1;
+            ctx.begin_frame(vec2(600.0, 400.0), 1.0, time, &[]);
+            region(&mut ctx, "page", rect(100.0, 20.0, 60.0, 30.0), |ui| {
+                let mut button = ui.allocate_response(vec2(60.0, 30.0), Sense::Click);
+                button.secondary_clicked = clicked;
+                let id = button.id.with("ctx");
+                menu = Some(id);
+                if page && (clicked || ui.ctx.popup_open(id)) {
+                    context_menu(ui.ctx, &button, 200.0, |ui| {
+                        ui.add(MenuItem::new("Play"));
+                    });
+                }
+                if closes {
+                    ui.ctx.set_popup(id, false);
+                }
+            });
+            ctx.end_frame();
+            ctx.popup_open(menu.unwrap())
+        };
+        for _ in 0..3 {
+            assert!(frame(true, false, true));
+            assert!(frame(false, false, true));
+            assert!(!frame(false, true, true));
+            assert!(!frame(false, false, true));
+        }
+        assert!(frame(true, false, true));
+        assert!(frame(false, false, false), "another page");
+        assert!(!frame(false, false, true), "back on its page");
+    }
 }

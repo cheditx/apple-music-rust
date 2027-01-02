@@ -2,7 +2,7 @@
 //! measurements glass adapts to.
 
 use std::any::{Any, TypeId};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
 use crate::accessibility::{Access, Action, LayerInfo, Node, Role};
@@ -449,7 +449,8 @@ pub struct Context {
     tilt: Vec2,
     scroll_energy: f32,
     toasts: Vec<crate::widgets::toast::ToastState>,
-    open_popups: HashSet<Id>,
+    /// Each with the frame it was opened in.
+    open_popups: HashMap<Id, u64>,
     access: Access,
     drawn: Vec<usize>,
     drag: Option<Drag>,
@@ -583,7 +584,7 @@ impl Context {
             tilt: Vec2::ZERO,
             scroll_energy: 0.0,
             toasts: Vec::new(),
-            open_popups: HashSet::new(),
+            open_popups: HashMap::new(),
             access: Access::default(),
             drawn: Vec::new(),
             drag: None,
@@ -2354,12 +2355,12 @@ impl Context {
 
     /// Returns `true` if the popup `id` is open.
     pub fn popup_open(&self, id: Id) -> bool {
-        self.open_popups.contains(&id)
+        self.open_popups.contains_key(&id)
     }
     /// Opens or closes the popup `id`.
     pub fn set_popup(&mut self, id: Id, open: bool) {
         if open {
-            self.open_popups.insert(id);
+            self.open_popups.insert(id, self.frame);
         } else {
             self.open_popups.remove(&id);
         }
@@ -2377,7 +2378,8 @@ impl Context {
     /// whether it was open in that frame.
     pub(crate) fn popup_left(&mut self, id: Id, seen: (u64, bool)) -> bool {
         let left = seen.0 + 1 < self.frame;
-        if left && seen.1 {
+        let again = self.open_popups.get(&id).is_some_and(|opened| *opened > seen.0);
+        if left && seen.1 && !again {
             self.set_popup(id, false);
         }
         left
