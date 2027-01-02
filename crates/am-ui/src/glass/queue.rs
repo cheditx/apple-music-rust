@@ -49,6 +49,10 @@ const NAMES: f32 = 76.0;
 /// Where the page left the area of its songs.
 const SONGS: &str = "queue-songs-view";
 
+fn row_artwork(row: Rect) -> Rect {
+    rect(row.min.x, row.center().y - ART * 0.5, ART, ART)
+}
+
 /// Whether the cover stands beside the songs in a page `width` wide. The songs
 /// then scroll alone, in an area of their own.
 pub(super) fn stands_beside(app: &App, width: f32) -> bool {
@@ -567,7 +571,14 @@ impl GlassApp {
                         zone: 0.0,
                         target: place,
                     });
-                } else if super::song_click::play(ui, app, &response, track, false) {
+                } else if super::song_click::play_with_art(
+                    ui,
+                    app,
+                    &response,
+                    track,
+                    false,
+                    Some(row_artwork(response.rect)),
+                ) {
                     self.send(app.play_queue_row(index));
                 }
             }
@@ -578,7 +589,7 @@ impl GlassApp {
     /// Cover, names and the grip that says the row can be moved.
     fn queue_row(&self, ui: &mut Ui, app: &App, area: Rect, track: &am_core::Track) {
         let middle = area.center().y;
-        let art = rect(area.min.x, middle - ART * 0.5, ART, ART);
+        let art = row_artwork(area);
         let image = self.listed_artwork(track.artwork.as_ref());
         widgets::cover(ui, art, image, 6.0, app.dark);
         let (ink, soft) = (colors::label(app.dark), colors::secondary(app.dark));

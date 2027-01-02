@@ -211,6 +211,11 @@ pub const UNAVAILABLE: f32 = 0.38;
 /// Height of a track row: the cover plus a hair of air, as in Apple Music.
 pub const TRACK_ROW: f32 = 48.0;
 
+/// The cover in a track row, shared by drawing and pointer hit testing.
+pub fn track_artwork(row: Rect) -> Rect {
+    rect(row.min.x + 4.0, row.min.y + 4.0, 40.0, 40.0)
+}
+
 /// Widths from which the genre column and the format name have room.
 const GENRE_FROM: f32 = 680.0;
 const FORMAT_NAME_FROM: f32 = 520.0;
@@ -259,12 +264,7 @@ pub fn track_row(
             colors::label(dark).alpha(0.045),
         );
     }
-    let artwork = rect(
-        response.rect.min.x + 4.0,
-        response.rect.min.y + 4.0,
-        40.0,
-        40.0,
-    );
+    let artwork = track_artwork(response.rect);
     cover(ui, artwork, image, rounded::SMALL_COVER, dark);
     if active {
         playing_cover(ui, artwork, row.playing);

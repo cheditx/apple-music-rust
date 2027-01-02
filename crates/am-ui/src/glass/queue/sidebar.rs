@@ -366,7 +366,14 @@ impl GlassApp {
                         track.artwork.as_ref(),
                     );
                     if !track.info.unavailable
-                        && super::super::song_click::play(ui, app, &row, track, false)
+                        && super::super::song_click::play_with_art(
+                            ui,
+                            app,
+                            &row,
+                            track,
+                            false,
+                            Some(super::super::account::song_line_artwork(row.rect)),
+                        )
                     {
                         self.send(Message::PlayTrack(Box::new(track.clone())));
                     }

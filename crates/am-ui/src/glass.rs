@@ -1185,7 +1185,14 @@ impl GlassApp {
             }
             // A click that became a drag plays nothing.
             if self.track_drag.is_none()
-                && song_click::play(ui, app, &response, track, row.show_play && !active)
+                && song_click::play_with_art(
+                    ui,
+                    app,
+                    &response,
+                    track,
+                    row.show_play && !active,
+                    Some(widgets::track_artwork(response.rect)),
+                )
             {
                 let (tracks, start) = if let Some((order, start)) = smart {
                     (crate::smart_playlists::queue(app, order), start)

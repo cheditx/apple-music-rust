@@ -536,7 +536,7 @@ impl GlassApp {
         );
         ui.opacity = opacity;
 
-        if super::song_click::play(ui, app, &row, track, false) {
+        if super::song_click::play_with_art(ui, app, &row, track, false, Some(art)) {
             self.send(Message::PlayTracks {
                 tracks: page.top.clone(),
                 start: index,

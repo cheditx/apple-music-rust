@@ -16,6 +16,11 @@ const PICTURE: f32 = 112.0;
 const SUBSCRIPTION: &str = "https://apps.apple.com/account/subscriptions";
 const APPLE_ACCOUNT: &str = "https://account.apple.com";
 
+/// Cover in the compact song line used by Account and listening history.
+pub(super) fn song_line_artwork(row: Rect) -> Rect {
+    rect(row.min.x + 14.0, row.center().y - 20.0, 40.0, 40.0)
+}
+
 fn play_count(plays: i64) -> String {
     match plays {
         1 => tr("1 play").to_string(),
@@ -268,7 +273,8 @@ impl GlassApp {
                     let at = at - vec2(0.0, layout.size.y * 0.5);
                     ui.painter().text(at, &layout, soft);
                 });
-                if super::song_click::play(ui, app, &response, track, false) {
+                let cover = song_line_artwork(response.rect);
+                if super::song_click::play_with_art(ui, app, &response, track, false, Some(cover)) {
                     self.send(Message::PlayTrack(Box::new(track.clone())));
                 }
                 if ui.ctx.shows_focus(response.id) {
@@ -303,7 +309,7 @@ impl GlassApp {
             ui.painter().fill(area.shrink(4.0), 12.0, ink.alpha(0.05));
         }
         let middle = area.center().y;
-        let cover = rect(area.min.x + 14.0, middle - 20.0, 40.0, 40.0);
+        let cover = song_line_artwork(area);
         let image = self.artwork(track.artwork.as_ref());
         widgets::cover(ui, cover, image, 6.0, ui.ctx.theme.dark);
         let left = cover.max.x + 14.0;

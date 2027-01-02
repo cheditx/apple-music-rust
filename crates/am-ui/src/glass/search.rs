@@ -28,6 +28,10 @@ const SONG_ROWS: usize = 4;
 /// Height of a horizontal row: cover, title and subtitle.
 const ROW: f32 = 64.0;
 
+fn row_artwork(row: Rect) -> Rect {
+    rect(row.min.x + 8.0, row.min.y + 8.0, 48.0, 48.0)
+}
+
 impl GlassApp {
     pub(super) fn draw_search(&mut self, ui: &mut Ui, app: &App, metrics: Metrics) {
         widgets::page_title(ui, tr("Search"), None, app.dark);
@@ -529,12 +533,7 @@ impl GlassApp {
             if item.track.as_ref().is_some_and(|t| t.info.unavailable) {
                 ui.opacity = opacity * widgets::UNAVAILABLE;
             }
-            let art = rect(
-                response.rect.min.x + 8.0,
-                response.rect.min.y + 8.0,
-                48.0,
-                48.0,
-            );
+            let art = row_artwork(response.rect);
             let radius = if item.kind == Kind::Artist {
                 24.0
             } else {
@@ -584,7 +583,14 @@ impl GlassApp {
         }
         self.request_visible_artwork(visible, item.artwork.as_ref());
         let open = match (&item.kind, &item.track) {
-            (Kind::Song, Some(track)) => super::song_click::play(ui, app, &response, track, false),
+            (Kind::Song, Some(track)) => super::song_click::play_with_art(
+                ui,
+                app,
+                &response,
+                track,
+                false,
+                Some(row_artwork(response.rect)),
+            ),
             _ => response.clicked(),
         };
         if open {
