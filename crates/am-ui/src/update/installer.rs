@@ -166,13 +166,15 @@ mod tests {
 #[test]
 fn the_program_is_replaced_or_left_as_it_was() {
     // Use disposable executables, never the running test binary or installed app.
-    let folder = tempfile::tempdir().unwrap();
-    let app = folder.path().join("Player's Music.exe");
-    let source = folder.path().join("fixture.rs");
-    let package = folder.path().join("package.exe");
     let original =
         PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join(r"System32\hostname.exe");
     for succeeds in [false, true] {
+        // Rollback starts the original asynchronously. Never overwrite an
+        // executable that the other case may still be running.
+        let folder = tempfile::tempdir().unwrap();
+        let app = folder.path().join("Player's Music.exe");
+        let source = folder.path().join("fixture.rs");
+        let package = folder.path().join("package.exe");
         std::fs::copy(&original, &app).unwrap();
         let seconds = if succeeds { 5 } else { 0 };
         std::fs::write(
@@ -197,6 +199,21 @@ fn the_program_is_replaced_or_left_as_it_was() {
             .unwrap()
             .success());
         assert!(!prepared.stage.path().exists());
+        // The helper exits before the relaunched process. Wait for Windows
+        // to release its image lock so the temporary directory can be removed.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            match std::fs::OpenOptions::new().write(true).open(&app) {
+                Ok(_) => break,
+                Err(e)
+                    if matches!(e.raw_os_error(), Some(5 | 32))
+                        && std::time::Instant::now() < deadline =>
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                Err(e) => panic!("test executable was not released: {e}"),
+            }
+        }
         assert_eq!(
             std::fs::read(&app).unwrap() == std::fs::read(&package).unwrap(),
             succeeds
