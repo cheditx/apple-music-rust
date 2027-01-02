@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use am_auth::fps::ContentKey;
 use base64::engine::general_purpose::STANDARD;
@@ -126,7 +127,13 @@ impl KeySource for WebKeys {
         request["key-system"] = "com.apple.fps".into();
         request["uri"] = uri.into();
         let reply = post(&self.http, &self.credentials, &self.license_url, &request).await?;
-        let license = reply["license"].as_str().ok_or_else(|| refusal(&reply))?;
+        let license = reply["license"].as_str().ok_or_else(|| {
+            let refused = refusal(&reply);
+            if matches!(refused, AppleError::Busy { .. }) {
+                REST.begin(Instant::now());
+            }
+            refused
+        })?;
         let ckc = STANDARD
             .decode(license.trim())
             .map_err(|error| AppleError::FairPlay(format!("CKC base64: {error}")))?;
@@ -152,6 +159,36 @@ impl KeySource for WebKeys {
 /// The license server's answer after many songs were opened in a short time. It
 /// refuses every song for some minutes, then works again (issue #67).
 const TOO_MANY: i64 = -1002;
+/// How long the web player is left alone after that answer, which names no time.
+const REST_TIME: Duration = Duration::from_secs(60);
+
+/// Shared by playback, mixes and preloading: any of them asking again while the
+/// server refuses every song would only add to the requests it counts.
+static REST: Rest = Rest(Mutex::new(None));
+
+/// When the web player was last told that it asks too much.
+struct Rest(Mutex<Option<Instant>>);
+
+impl Rest {
+    fn begin(&self, now: Instant) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
+    }
+
+    /// Refuses a request made before the rest is over, saying how much is left.
+    fn check(&self, now: Instant) -> Result<()> {
+        let begun = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let left = begun
+            .and_then(|begun| REST_TIME.checked_sub(now.saturating_duration_since(begun)))
+            .filter(|left| !left.is_zero());
+        match left {
+            Some(left) => Err(AppleError::Busy {
+                reason: "resting after too many requests".into(),
+                retry_after: Some(left),
+            }),
+            None => Ok(()),
+        }
+    }
+}
 
 /// Why the license server gave no license.
 fn refusal(reply: &Value) -> AppleError {
@@ -162,7 +199,7 @@ fn refusal(reply: &Value) -> AppleError {
     if reply["status"].as_i64() == Some(TOO_MANY) {
         return AppleError::Busy {
             reason,
-            retry_after: None,
+            retry_after: Some(REST_TIME),
         };
     }
     AppleError::KeySource(reason)
@@ -170,6 +207,7 @@ fn refusal(reply: &Value) -> AppleError {
 
 /// A signed-in POST the way the web player sends it.
 async fn post(http: &Client, credentials: &Credentials, url: &str, body: &Value) -> Result<Value> {
+    REST.check(Instant::now())?;
     let user = credentials
         .user_token
         .as_deref()
@@ -334,6 +372,21 @@ mod tests {
         assert!(matches!(busy, AppleError::Busy { .. }), "{busy}");
         let other = refusal(&json!({"status": -1003, "errorCode": 0}));
         assert!(matches!(other, AppleError::KeySource(_)), "{other}");
+    }
+
+    #[test]
+    fn a_busy_license_server_is_left_alone_for_a_while() {
+        let rest = Rest(Mutex::new(None));
+        let begun = Instant::now();
+        assert!(rest.check(begun).is_ok());
+        rest.begin(begun);
+        let soon = rest.check(begun + Duration::from_secs(20));
+        assert!(
+            matches!(soon, Err(AppleError::Busy { retry_after: Some(left), .. })
+                if left == Duration::from_secs(40)),
+            "{soon:?}"
+        );
+        assert!(rest.check(begun + REST_TIME).is_ok());
     }
 
     #[test]
