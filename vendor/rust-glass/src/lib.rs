@@ -92,7 +92,9 @@ pub mod prelude {
     pub use crate::widgets::dialog::{Action, alert, confirmation, modal};
     pub use crate::widgets::image::Image;
     pub use crate::widgets::list::{SettingsRow, nav_list, section, table};
-    pub use crate::widgets::menu::{ComboBox, ContextMenu, MenuButton, MenuItem, MenuPalette, context_menu};
+    pub use crate::widgets::menu::{
+        ComboBox, ContextMenu, MenuButton, MenuItem, MenuPalette, context_menu, menu_heading, menu_under,
+    };
     pub use crate::widgets::page_dots::PageDots;
     pub use crate::widgets::panel::{Panel, region};
     pub use crate::widgets::popup::{

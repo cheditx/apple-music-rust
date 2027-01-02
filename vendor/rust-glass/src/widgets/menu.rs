@@ -12,10 +12,13 @@ use crate::paint::{Feather, Painter};
 use crate::text::{TextStyle, Weight};
 use crate::ui::{Ui, Widget};
 use crate::widgets::popup::{
-    PopupFrom, popup_cover, popup_from, popup_presence, popup_progress, popup_shown,
+    PopupFrom, popup, popup_cover, popup_from, popup_presence, popup_progress, popup_shown,
 };
 use crate::widgets::press::PressEffect;
 use crate::widgets::submenu::{self, MenuHost};
+
+pub(crate) mod desktop;
+pub use desktop::menu_heading;
 
 /// Row inside a menu.
 pub struct MenuItem<'a> {
@@ -96,6 +99,9 @@ impl<'a> MenuItem<'a> {
 
 impl Widget for MenuItem<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
+        if let Some(highlight) = desktop::highlight(ui) {
+            return desktop::row(self, ui, highlight);
+        }
         let w = ui.available_width();
         // The label, its shortcut and the room around them.
         let st = TextStyle::new(ui.ctx.theme.body_size).weight(Weight::Medium);
@@ -115,17 +121,7 @@ impl Widget for MenuItem<'_> {
                 n.selected(true);
             }
         }
-        // Press on the menu button, slide, release on an item.
-        if ui.live()
-            && !MenuHost::covered(ui.ctx, ui.layer)
-            && r.rect.contains(ui.ctx.pointer_or(vec2(-1.0, -1.0)))
-            && ui.ctx.input.released
-            && ui.ctx.input.press_origin != ui.ctx.pointer_or(Vec2::ZERO)
-            && ui.opacity > 0.6
-            && (ui.ctx.input.press_origin - ui.ctx.pointer_or(Vec2::ZERO)).length() > 12.0
-        {
-            r.clicked = true;
-        }
+        r.clicked |= slid_onto(ui, &r);
         let h = ui.ctx.animate_bool(r.id, r.hovered, Tuning::SNAP);
         // While its submenu is open, the row shows at the top of that.
         if self.chevron && self.turn.is_none() && submenu::lifted(ui.ctx, r.id) {
@@ -171,6 +167,17 @@ impl Widget for MenuItem<'_> {
         ui.focus_ring(r.id, r.rect, 14.0);
         r
     }
+}
+
+/// Press on the menu button, slide, release on an item.
+fn slid_onto(ui: &mut Ui, r: &Response) -> bool {
+    ui.live()
+        && !MenuHost::covered(ui.ctx, ui.layer)
+        && r.rect.contains(ui.ctx.pointer_or(vec2(-1.0, -1.0)))
+        && ui.ctx.input.released
+        && ui.ctx.input.press_origin != ui.ctx.pointer_or(Vec2::ZERO)
+        && ui.opacity > 0.6
+        && (ui.ctx.input.press_origin - ui.ctx.pointer_or(Vec2::ZERO)).length() > 12.0
 }
 
 /// Width of the lines of check marks and chevrons, which are bolder than the
@@ -258,8 +265,11 @@ impl<'a> MenuButton<'a> {
             let input = &mut ui.ctx.input;
             input.take_key(Key::Down) | input.take_key(Key::Up)
         };
+        let desktop = ui.ctx.theme.desktop_menu.is_some();
         if (r.clicked || arrow) && !ui.ctx.popup_open(r.id) {
             ui.ctx.set_popup(r.id, true);
+        } else if r.clicked && desktop {
+            ui.ctx.set_popup(r.id, false);
         }
         let open = ui.ctx.popup_open(r.id);
         let role = if self.chevron { Role::ComboBox } else { Role::Button };
@@ -267,7 +277,7 @@ impl<'a> MenuButton<'a> {
             n.label(if has_text { self.label } else { self.icon.map_or("Menu", Icon::name) }).expanded(open);
         }
         let t = popup_progress(ui.ctx, r.id);
-        let shown = popup_shown(ui.ctx, r.id);
+        let shown = !desktop && popup_shown(ui.ctx, r.id);
         let gel = PressEffect::update(ui.ctx, &r, 1.0);
         let fade = 1.0 - popup_presence(t);
         let mut s = ui.surface;
@@ -298,13 +308,17 @@ impl<'a> MenuButton<'a> {
         };
         ui.focus_ring(r.id, gel.rect, Corner::Capsule);
         let width = self.width.max(gel.rect.width());
-        // A menu from a control draws its content once a frame.
-        let mut f = Some(f);
-        popup_from(ui.ctx, r.id, from, width, |ui| {
-            if let Some(f) = f.take() {
-                f(ui);
-            }
-        });
+        if desktop {
+            desktop::show(ui.ctx, r.id, r.rect, (r.rect.width(), width), f);
+        } else {
+            // A menu from a control draws its content once a frame.
+            let mut f = Some(f);
+            popup_from(ui.ctx, r.id, from, width, |ui| {
+                if let Some(f) = f.take() {
+                    f(ui);
+                }
+            });
+        }
 
         // The label sits on the glass. While the menu has the glass, the
         // label is drawn on top of it, so it stays sharp as the menu flows
@@ -401,15 +415,41 @@ fn activate_context_menu(ctx: &mut Context, id: Id) {
 /// shrinks back into it when it closes. A secondary click elsewhere on the
 /// target while it is open closes it there and opens a new one at the new
 /// place, so `f` may run twice in a frame while the old one leaves.
+///
+/// A button that opens its menu with a click sets `secondary_clicked` too. With
+/// [`Theme::desktop_menu`](crate::Theme::desktop_menu) the menu then hangs from
+/// the button, and another click closes it.
 pub fn context_menu(ctx: &mut Context, target: &Response, width: f32, f: impl FnMut(&mut Ui)) {
     let id = target.id.with("ctx");
-    if target.secondary_clicked {
+    let desktop = ctx.theme.desktop_menu.is_some();
+    if target.clicked && desktop && ctx.popup_open(id) {
+        ctx.set_popup(id, false);
+    } else if target.secondary_clicked {
         let p = ctx.pointer_or(target.rect.center());
         ctx.set(id, p);
+        ctx.set(id, target.clicked);
         activate_context_menu(ctx, id);
     }
     let at: Vec2 = ctx.get(id);
+    if desktop {
+        let hangs: bool = ctx.get(id);
+        let anchor = if hangs { target.rect } else { Rect { min: at, max: at } };
+        desktop::show(ctx, id, anchor, (0.0, width), f);
+        return;
+    }
     popup_from(ctx, id, PopupFrom::Point(at), width, f);
+}
+
+/// A menu under the button `anchor`, open while
+/// [`Context::popup_open`](crate::Context::popup_open) is set for `id`: a
+/// [`popup`] of this `width`, or a menu as wide as its rows need with
+/// [`Theme::desktop_menu`](crate::Theme::desktop_menu).
+pub fn menu_under(ctx: &mut Context, id: Id, anchor: Rect, width: f32, f: impl FnMut(&mut Ui)) {
+    if ctx.theme.desktop_menu.is_some() {
+        desktop::show(ctx, id, anchor, (0.0, width), f);
+    } else {
+        popup(ctx, id, anchor, width, f);
+    }
 }
 
 /// How a context menu with a preview moves, measured on the Favorites album

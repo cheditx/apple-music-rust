@@ -54,6 +54,10 @@ pub struct Theme {
     /// Material that bends the tab labels under the lifted selection.
     pub blob_labels: Material,
 
+    /// Draws menus as macOS 27 does instead of iOS 27, with the row under the
+    /// pointer in this color.
+    pub desktop_menu: Option<Color>,
+
     /// Height of buttons and fields, in points.
     pub control_height: f32,
     /// Default gap between widgets, in points.
@@ -127,6 +131,7 @@ impl Default for Theme {
             lens: Material::LENS,
             blob: Material::BLOB,
             blob_labels: Material::BLOB_LABELS,
+            desktop_menu: None,
             control_height: 36.0,
             spacing: 10.0,
             body_size: 14.0,

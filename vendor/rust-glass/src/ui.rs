@@ -11,6 +11,7 @@ use crate::material::{Corner, Glass, Material};
 use crate::paint::Painter;
 use crate::text::{TextLayout, TextStyle, Weight};
 use crate::theme::Surface;
+use crate::widgets::menu::desktop;
 
 /// How children line up across the direction of a layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1108,8 +1109,12 @@ impl<'a> Ui<'a> {
         self.layout_text(text, &one_line).size.x
     }
 
-    /// Adds a thin line across the layout direction.
+    /// Adds a thin line across the layout direction, or between two rows of a
+    /// menu drawn with [`Theme::desktop_menu`](crate::Theme::desktop_menu).
     pub fn separator(&mut self) {
+        if desktop::Host::line(self) {
+            return;
+        }
         let c = self.surface.separator_color();
         match self.dir {
             Dir::Vertical => {
