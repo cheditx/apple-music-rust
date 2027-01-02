@@ -871,6 +871,9 @@ pub struct UiConfig {
     /// Show artwork beside album and playlist titles in wide windows.
     #[serde(skip_serializing_if = "is_default")]
     pub square_covers: bool,
+    /// Install verified releases during the startup check.
+    #[serde(skip_serializing_if = "is_default")]
+    pub automatic_updates: bool,
     /// Open Up Next beside the current page when the window has room.
     #[serde(skip_serializing_if = "is_default")]
     pub queue_sidebar: bool,
@@ -942,6 +945,7 @@ impl Default for UiConfig {
             glass: GlassClarity::default(),
             window_buttons: WindowButtons::default(),
             graphics: GraphicsCard::default(),
+            automatic_updates: false,
             corners: Corners::default(),
             square_covers: false,
             queue_sidebar: false,

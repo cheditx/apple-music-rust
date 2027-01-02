@@ -414,6 +414,16 @@ impl GlassApp {
                     }
                     self.graphics_setting(ui, app);
                     self.update_setting(ui, app);
+                    if crate::update::supported()
+                        && switch(
+                            ui,
+                            tr("Install Updates Automatically"),
+                            tr("Download updates at startup and restart the app to install them."),
+                            config.ui.automatic_updates,
+                        )
+                    {
+                        self.send(Message::Update(UpdateMessage::ToggleAutomatic));
+                    }
                 });
                 self.tray_settings(ui, &app.config());
                 #[cfg(windows)]
