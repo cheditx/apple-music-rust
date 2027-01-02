@@ -14,8 +14,11 @@ impl AppleClient {
         if let Some(description) = description {
             attributes["description"] = description.into();
         }
+        // Sent once: after an error of the server the playlist may be there
+        // anyway, and sending it again would make a copy.
         let response: serde_json::Value = self
-            .request(
+            .request_with(
+                0,
                 Method::POST,
                 "/v1/me/library/playlists",
                 &[],
@@ -81,8 +84,11 @@ impl AppleClient {
         id: &str,
         kind: &str,
     ) -> Result<()> {
+        // Sent once: after an error of the server the song may be appended
+        // anyway, and sending it again would append it twice.
         let _: serde_json::Value = self
-            .request(
+            .request_with(
+                0,
                 Method::POST,
                 &format!("/v1/me/library/playlists/{playlist}/tracks"),
                 &[],
@@ -106,8 +112,11 @@ impl AppleClient {
                 serde_json::json!({ "id": id, "type": kind })
             })
             .collect();
+        // Sent once, like adding one song: a second send would append the
+        // whole batch again.
         let _: serde_json::Value = self
-            .request(
+            .request_with(
+                0,
                 Method::POST,
                 &format!("/v1/me/library/playlists/{playlist}/tracks"),
                 &[],
@@ -320,6 +329,51 @@ mod tests {
         client.add_playlist_track("p.1", "101").await.expect("add");
         let requests = handle.await.expect("server task");
         assert!(requests[0].starts_with("POST /v1/me/library/playlists/p.1/tracks "));
+    }
+
+    #[tokio::test]
+    async fn creating_a_playlist_is_sent_once_even_when_apple_answers_500() {
+        use std::sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        };
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("test server");
+        let address = listener.local_addr().expect("server address");
+        let received = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&received);
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    return;
+                };
+                counter.fetch_add(1, Ordering::SeqCst);
+                let mut buffer = [0u8; 4096];
+                let _ = socket.read(&mut buffer).await;
+                let _ = socket
+                    .write_all(
+                        b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+                    )
+                    .await;
+            }
+        });
+        let client = AppleClient::new(ClientConfig {
+            host: format!("http://{address}"),
+            timeout: Duration::from_secs(2),
+            base_backoff: Duration::from_millis(1),
+            ..ClientConfig::default()
+        })
+        .expect("client");
+        client.set_credentials(Credentials::new("developer"));
+        client.set_user_token("user");
+
+        // Apple may have made the playlist before answering 500; asking again
+        // would make a second one, so the error surfaces after one send.
+        assert!(client.create_playlist("Trip", None).await.is_err());
+        assert!(client.add_playlist_track("p.1", "101").await.is_err());
+        assert_eq!(received.load(Ordering::SeqCst), 2);
     }
 
     #[tokio::test]
