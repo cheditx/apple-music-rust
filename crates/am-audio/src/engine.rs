@@ -25,6 +25,7 @@ use crate::sing::{take_out, Sing, Splitter};
 use am_output::{AudioSink, DefaultWatch, DeviceFormat, DeviceInfo, OpenMode, OpenRequest, Packer};
 use parking_lot::Mutex;
 
+use crate::balance::ChannelBalance;
 use crate::blend::Blend;
 use crate::diagnostics::{plan, Limitation, PathReport};
 use am_core::effect::Effect;
@@ -920,7 +921,7 @@ pub struct Mixer {
     /// The gain follows a curve, which the ear hears as even in a longer fade.
     soft: bool,
     levels: Arc<Levels>,
-    tone: Tone,
+    pub tone: Tone,
     pub effect: Effect,
     /// The volume the sink applies after everything else.
     after: Arc<AtomicU32>,
@@ -1308,6 +1309,7 @@ pub struct MixerPacker {
     converted: Vec<u8>,
     meter: Meter,
     late_night: LateNight,
+    balance: ChannelBalance,
     limiter: Limiter,
     reverb: Reverb,
     mover: Mover,
@@ -1332,6 +1334,7 @@ impl MixerPacker {
                 converted: Vec::new(),
                 meter,
                 late_night: LateNight::default(),
+                balance: ChannelBalance::default(),
                 limiter: Limiter::default(),
                 reverb: Reverb::default(),
                 mover: Mover::default(),
@@ -1361,7 +1364,7 @@ impl Packer for MixerPacker {
         let sink = *self.sink.lock();
         let channels = usize::from(sink.channels);
         let width = channels * MIXED.bytes();
-        let (wanted, volume, levels, room, orbit, late_night) = {
+        let (wanted, volume, levels, room, orbit, late_night, balance) = {
             let mixer = self.mixer.lock();
             let volume = f32::from_bits(mixer.after.load(Ordering::Relaxed));
             let room = mixer.effect.reverb;
@@ -1372,6 +1375,7 @@ impl Packer for MixerPacker {
                 room,
                 mixer.effect.orbit,
                 mixer.tone.late_night,
+                mixer.tone.balance,
             )
         };
         let end = (frames * width).min(out.len());
@@ -1381,6 +1385,9 @@ impl Packer for MixerPacker {
         let filled = self.reverb.apply(&mut out[..end], filled, format, room);
         self.late_night
             .apply(&mut out[..end], filled, format, late_night);
+        // Attenuation-only after Late Night: keeps peak detection panning-independent
+        // and never triggers the lookahead limiter on its own.
+        self.balance.apply(&mut out[..end], filled, format, balance);
         let wanted = wanted
             || self.mover.is_heard()
             || self.reverb.is_heard()
@@ -4581,5 +4588,98 @@ mod tests {
             let want = f32::from(value(from + index / 2)) / 32_768.0;
             assert_eq!(*sample, want, "sample {index}");
         }
+    }
+
+    #[test]
+    fn balance_runs_after_late_night_without_triggering_limiter_and_direct_skips_it() {
+        const RATE: u32 = 48_000;
+        const BLOCK: usize = 480;
+        let data: Vec<u8> = (0..RATE * 2)
+            .flat_map(|i| {
+                let s = (std::f64::consts::TAU * 440.0 * f64::from(i) / f64::from(RATE)).sin();
+                let l = (s * 0.9 * 32_767.0) as i16;
+                let r = (s * 0.15 * 32_767.0) as i16;
+                let [l0, l1] = l.to_le_bytes();
+                let [r0, r1] = r.to_le_bytes();
+                [l0, l1, r0, r1]
+            })
+            .collect();
+        let sink = am_output::DeviceFormat::new(SampleKind::S16, RATE, 2);
+
+        // 1) Attenuation-only balance alone does not trigger may_exceed or the lookahead limiter.
+        let deck = Deck::start(
+            Box::new(PatternSource::new(data.clone()).with_rate(RATE)),
+            1 << 20,
+        );
+        wait_for_fill(&deck, BLOCK * 4 * 20);
+        let mixer = Arc::new(Mutex::new(Mixer::new(1.0)));
+        {
+            let mut m = mixer.lock();
+            m.a = Some(deck.clone());
+            m.tone.balance = -0.8;
+            assert!(!m.may_exceed());
+        }
+        let (mut packer, _) = MixerPacker::new(mixer.clone(), sink);
+        let mut out = vec![0u8; BLOCK * 2 * MIXED.bytes()];
+        for _ in 0..4 {
+            assert_eq!(packer.fill(&mut out, BLOCK), BLOCK);
+        }
+        assert_eq!(packer.limiter.lowest, 1.0);
+        deck.join();
+
+        // 2) With Late Night active, panning full right (attenuating the loud L channel)
+        //    must produce the exact same R output as centered after the ramp settles.
+        let run_late_night = |balance: f32| {
+            let deck = Deck::start(
+                Box::new(PatternSource::new(data.clone()).with_rate(RATE)),
+                1 << 20,
+            );
+            wait_for_fill(&deck, BLOCK * 4 * 20);
+            let mixer = Arc::new(Mutex::new(Mixer::new(1.0)));
+            {
+                let mut m = mixer.lock();
+                m.a = Some(deck.clone());
+                m.tone.late_night = true;
+                m.tone.balance = balance;
+            }
+            let (mut packer, _) = MixerPacker::new(mixer, sink);
+            let mut out = vec![0u8; BLOCK * 2 * MIXED.bytes()];
+            for _ in 0..10 {
+                assert_eq!(packer.fill(&mut out, BLOCK), BLOCK);
+            }
+            deck.join();
+            out.chunks_exact(4)
+                .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                .collect::<Vec<f32>>()
+        };
+        let centered = run_late_night(0.0);
+        let right = run_late_night(1.0);
+        for frame in 0..BLOCK {
+            assert_eq!(right[frame * 2].to_bits(), 0.0f32.to_bits());
+            assert!(
+                (right[frame * 2 + 1] - centered[frame * 2 + 1]).abs() < 1e-6,
+                "frame {frame}: R drifted {} vs {}",
+                right[frame * 2 + 1],
+                centered[frame * 2 + 1]
+            );
+        }
+
+        // 3) DirectPacker (Bit-perfect/Exclusive) ignores Tone::balance completely.
+        let deck = Deck::start(
+            Box::new(PatternSource::new(data.clone()).with_rate(RATE)),
+            1 << 20,
+        );
+        wait_for_fill(&deck, BLOCK * 4);
+        let mixer = Arc::new(Mutex::new(Mixer::new(1.0)));
+        {
+            let mut m = mixer.lock();
+            m.a = Some(deck.clone());
+            m.tone.balance = -1.0;
+        }
+        let mut direct = DirectPacker::new(mixer, sink);
+        let mut direct_out = vec![0u8; BLOCK * 4];
+        assert_eq!(direct.fill(&mut direct_out, BLOCK), BLOCK);
+        assert_eq!(direct_out, data[..BLOCK * 4]);
+        deck.join();
     }
 }

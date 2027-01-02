@@ -241,6 +241,19 @@ pub struct Tone {
     pub level: bool,
     /// Engage the Late Night soft-knee dynamic range compressor.
     pub late_night: bool,
+    /// Stereo L/R balance in `[-1.0, 1.0]` (`-1.0` full left, `0.0` center, `1.0` full right).
+    pub balance: f32,
+}
+
+impl Tone {
+    /// Whether `other` feeds the exact same EQ/loudness [`Chain`] into [`Voice`].
+    /// Excludes stages applied later in `MixerPacker` (`late_night`, `balance`).
+    fn same_chain(&self, other: &Self) -> bool {
+        self.equalizer == other.equalizer
+            && self.preamp == other.preamp
+            && self.fit == other.fit
+            && self.level == other.level
+    }
 }
 
 /// What one song asks for itself.
@@ -621,7 +634,7 @@ impl Voice {
     }
 
     fn aim(&mut self, tone: &Tone) {
-        let same = |asked: &(Tone, Rules)| asked.0 == *tone && asked.1 == self.rules;
+        let same = |asked: &(Tone, Rules)| asked.0.same_chain(tone) && asked.1 == self.rules;
         if self.asked.as_ref().is_some_and(same) {
             return;
         }
@@ -1141,5 +1154,95 @@ mod tests {
             Ruled::over(Box::new(Steady(0)), late).rules(),
             Rules::default()
         );
+    }
+
+    #[test]
+    fn balance_only_changes_do_not_rebuild_chain_or_shape() {
+        let rate = 48_000;
+        let sound = wave(440.0, rate, 0.02, 0.5);
+        let mut voice = Voice::new(Rules::default(), None);
+
+        // Warm initial Chain with centered default Tone.
+        let base = Tone::default();
+        let out_base = heard(&mut voice, &sound, rate, &base);
+        assert_eq!(out_base, sound);
+        assert!(!voice.changing);
+        assert!(!voice.is_shaping());
+        let initial_ptr = voice.now.as_ref().map(|c| &**c as *const Chain);
+
+        // Full Tone PartialEq still distinguishes balance, while same_chain ignores it.
+        let panned = Tone {
+            balance: -0.5,
+            ..Tone::default()
+        };
+        assert_ne!(base, panned);
+        assert!(base.same_chain(&panned));
+
+        // Sweeping balance (including non-finite) must never rebuild Chain or activate shaping.
+        for balance in [-1.0, -0.5, 0.0, 0.5, 1.0, f32::NAN] {
+            let tone = Tone {
+                balance,
+                ..Tone::default()
+            };
+            let out = heard(&mut voice, &sound, rate, &tone);
+            assert_eq!(out, sound, "balance={balance}");
+            assert!(!voice.changing, "balance={balance}");
+            assert!(!voice.is_shaping(), "balance={balance}");
+            assert_eq!(voice.asked.as_ref().map(|a| a.0.balance), Some(0.0));
+            assert_eq!(
+                voice.now.as_ref().map(|c| &**c as *const Chain),
+                initial_ptr
+            );
+        }
+
+        // Also holds when an EQ curve is active and settled (no redundant rebuild or glide).
+        let eq = with(Curve::Bands(preset("Bass Booster").expect("preset")));
+        let settle = wave(440.0, rate, 0.06, 0.5);
+        let _ = heard(&mut voice, &settle, rate, &eq);
+        assert!(!voice.changing);
+        assert!(voice.is_shaping());
+        let eq_ptr = voice.now.as_ref().map(|c| &**c as *const Chain);
+        let eq_panned = Tone {
+            balance: 0.75,
+            ..eq
+        };
+        let _ = heard(&mut voice, &sound, rate, &eq_panned);
+        assert!(!voice.changing);
+        assert_eq!(voice.asked.as_ref().map(|a| a.0.balance), Some(0.0));
+        assert_eq!(voice.now.as_ref().map(|c| &**c as *const Chain), eq_ptr);
+    }
+
+    #[test]
+    fn chain_field_changes_still_rebuild_chain() {
+        let rate = 48_000;
+        let sound = wave(1_000.0, rate, 0.02, 0.5);
+        let mut voice = Voice::new(Rules::default(), None);
+
+        // Warm plain Chain.
+        let _ = heard(&mut voice, &sound, rate, &Tone::default());
+        assert!(!voice.changing);
+        assert!(!voice.is_shaping());
+
+        // Enabling equalizer must rebuild Chain and activate shaping.
+        let eq = with(Curve::Bands([0.0; BANDS]));
+        assert!(!Tone::default().same_chain(&eq));
+        let _ = heard(&mut voice, &sound, rate, &eq);
+        assert!(voice.changing);
+        assert!(voice.is_shaping());
+        assert!(voice
+            .asked
+            .as_ref()
+            .is_some_and(|a| a.0.equalizer.is_some()));
+
+        // Let the glide finish, then change preamp: must rebuild Chain and lower gain.
+        let settle = wave(1_000.0, rate, 0.06, 0.5);
+        let _ = heard(&mut voice, &settle, rate, &eq);
+        assert!(!voice.changing);
+        let preamp = Tone { preamp: -6.0, ..eq };
+        assert!(!Tone::default().same_chain(&preamp));
+        let _ = heard(&mut voice, &sound, rate, &preamp);
+        assert!(voice.changing);
+        assert_eq!(voice.asked.as_ref().map(|a| a.0.preamp), Some(-6.0));
+        assert!((voice.next.gain - 10f64.powf(-6.0 / 20.0)).abs() < 1e-9);
     }
 }

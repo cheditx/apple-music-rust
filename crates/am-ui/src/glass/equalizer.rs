@@ -41,6 +41,32 @@ fn decibels(gain: f32) -> String {
     format!("{sign}{size}")
 }
 
+/// Clamps and rounds channel balance to 1% (`0.01`) steps with clean `0.0`.
+fn balance_value(raw: f32) -> f32 {
+    let clamped = if raw.is_finite() {
+        raw.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    };
+    let rounded = (clamped * 100.0).round() / 100.0;
+    if rounded == 0.0 {
+        0.0
+    } else {
+        rounded
+    }
+}
+
+fn balance_label(balance: f32) -> String {
+    let pct = (balance_value(balance) * 100.0).round() as i32;
+    if pct == 0 {
+        tr("Center").to_owned()
+    } else if pct < 0 {
+        fill("L {0}%", &[&(-pct)])
+    } else {
+        fill("R {0}%", &[&pct])
+    }
+}
+
 /// The presets shown in Settings, inserting Late Night between Latin and Lounge
 /// without disturbing `track_sync::EQUALIZERS` indices used by cloud `aseq` tags.
 fn presets() -> Vec<(&'static str, Gains, bool)> {
@@ -68,6 +94,7 @@ impl GlassApp {
             if switch(ui, tr("Even volume"), text, config.audio.even_volume) {
                 self.send(Message::Sound(SoundMsg::ToggleEven));
             }
+            self.balance(ui, &config.audio);
             let text = tr(
                 "Experimental. Picks a preset from the genre of each song. Songs with an \
                  equalizer of their own keep it.",
@@ -123,6 +150,33 @@ impl GlassApp {
             }
             self.preamp(ui, &config.audio);
         });
+    }
+
+    fn balance(&mut self, ui: &mut Ui, audio: &am_config::AudioConfig) {
+        let text = tr("Adjusts left and right loudness. Skipped in Bit-perfect mode.");
+        let moved = row(ui, tr("Channel Balance"), text, 260.0, |ui, width| {
+            let mut value = audio.channel_balance;
+            let start = ui.next_pos();
+            let place = rect(start.x, start.y, width - 76.0, 32.0);
+            let moved = ui.in_rect("channel-balance", place, |ui| {
+                let slider = Slider::new(&mut value, -1.0..=1.0)
+                    .step(0.01)
+                    .key_step(0.01)
+                    .width(width - 76.0);
+                ui.add(slider).changed()
+            });
+            let value = balance_value(value);
+            let ink = ui.surface.text_color();
+            let label = balance_label(value);
+            let label = ui.layout_text(&label, &TextStyle::new(14.0));
+            let x = start.x + width - label.size.x;
+            let at = vec2(x, start.y + (32.0 - label.size.y) * 0.5);
+            ui.painter().text(at, &label, ink);
+            (moved && value != audio.channel_balance).then_some(value)
+        });
+        if let Some(value) = moved {
+            self.send(Message::Sound(SoundMsg::Balance(value)));
+        }
     }
 
     fn preamp(&mut self, ui: &mut Ui, audio: &am_config::AudioConfig) {
@@ -630,5 +684,22 @@ mod tests {
             assert!((back / frequency - 1.0).abs() < 1e-4, "{back}");
         }
         assert_eq!((along(20.0), frequency_at(2.0)), (0.0, 20_000.0));
+    }
+
+    #[test]
+    fn channel_balance_rounding_and_labels() {
+        crate::lang::tests::only_here(crate::lang::DEFAULT);
+        assert_eq!(balance_value(0.0).to_bits(), 0.0f32.to_bits());
+        assert_eq!(balance_value(-0.0).to_bits(), 0.0f32.to_bits());
+        assert_eq!(balance_value(f32::NAN).to_bits(), 0.0f32.to_bits());
+        assert_eq!(balance_value(-2.0), -1.0);
+        assert_eq!(balance_value(2.0), 1.0);
+        assert_eq!(balance_value(0.01), 0.01);
+        assert_eq!(balance_value(-0.01), -0.01);
+        assert_eq!(balance_label(0.0), "Center");
+        assert_eq!(balance_label(-0.35), "L 35%");
+        assert_eq!(balance_label(0.42), "R 42%");
+        assert_eq!(balance_label(-1.0), "L 100%");
+        assert_eq!(balance_label(1.0), "R 100%");
     }
 }
