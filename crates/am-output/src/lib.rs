@@ -146,6 +146,15 @@ pub trait AudioSink: Send {
     fn underruns(&self) -> u64;
     fn describe(&self) -> String;
 
+    /// The gain of [`OpenRequest::volume`] changed. Only a sink that moves the volume of
+    /// the device has something to do.
+    fn set_volume(&mut self, _gain: f32) {}
+
+    /// Whether the device applies the volume, so the samples reach it untouched.
+    fn volume_is_outside(&self) -> bool {
+        false
+    }
+
     /// Last backend error seen by the stream thread, if any.
     fn last_error(&self) -> Option<String> {
         None

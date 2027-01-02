@@ -177,7 +177,7 @@ pub fn measured(
     if !caps.format_matches_source {
         limitations.push(Limitation::BitDepth);
     }
-    if volume < 1.0 {
+    if volume < 1.0 && !sink.volume_is_outside() {
         limitations.push(Limitation::Volume);
     }
     PathReport {
@@ -238,6 +238,55 @@ mod tests {
         let dev = device(vec![DeviceFormat::new(SampleKind::S24, 48_000, 2)]);
         let report = plan(&source(), &dev, OpenMode::Exclusive, 1.0, false);
         assert!(report.limitations.contains(&Limitation::FormatUnsupported));
+    }
+
+    /// An output of its own, that may move the volume of the device.
+    struct Alone(bool);
+
+    impl am_output::AudioSink for Alone {
+        fn format(&self) -> DeviceFormat {
+            DeviceFormat::new(SampleKind::S24, 96_000, 2)
+        }
+        fn caps(&self) -> SinkCaps {
+            SinkCaps {
+                format_matches_source: true,
+                path_untouched: true,
+                exclusive: true,
+                open_mode: OpenMode::Exclusive,
+            }
+        }
+        fn latency_ms(&self) -> f32 {
+            0.0
+        }
+        fn is_running(&self) -> bool {
+            true
+        }
+        fn start(&mut self) -> Result<(), am_output::OutputError> {
+            Ok(())
+        }
+        fn stop(&mut self) -> Result<(), am_output::OutputError> {
+            Ok(())
+        }
+        fn frames_written(&self) -> u64 {
+            0
+        }
+        fn underruns(&self) -> u64 {
+            0
+        }
+        fn describe(&self) -> String {
+            "alone".into()
+        }
+        fn volume_is_outside(&self) -> bool {
+            self.0
+        }
+    }
+
+    #[test]
+    fn a_volume_of_the_device_leaves_the_samples_alone() {
+        let song = source();
+        assert!(measured(&song, &song, &Alone(true), 0.3).is_bit_perfect());
+        let lowered = measured(&song, &song, &Alone(false), 0.3);
+        assert!(lowered.limitations.contains(&Limitation::Volume));
     }
 
     #[test]

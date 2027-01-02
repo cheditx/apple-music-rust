@@ -1164,11 +1164,20 @@ impl GlassApp {
     fn output_settings(&mut self, ui: &mut Ui, app: &App, config: &am_config::Config) {
         self.choose_output(ui, &app.devices, &config.audio);
         let direct = config.audio.output_mode.is_exclusive();
-        let text = tr(
-            "The sound card receives the exact samples of the song, at its own rate. \
-             Equalizer, effects, even volume and transitions are skipped, the volume of \
-             the system may not count and the other apps are silent while music plays.",
-        );
+        let text = if cfg!(target_os = "macos") {
+            tr(
+                "The sound card receives the exact samples of the song, at its own rate. \
+                 Equalizer, effects, even volume and transitions are skipped, and the other \
+                 apps are silent while music plays. Change the volume in this app: the \
+                 volume keys of the Mac may not work meanwhile.",
+            )
+        } else {
+            tr(
+                "The sound card receives the exact samples of the song, at its own rate. \
+                 Equalizer, effects, even volume and transitions are skipped, the volume of \
+                 the system may not count and the other apps are silent while music plays.",
+            )
+        };
         if switch(ui, "Bit-perfect", text, direct) {
             self.send(Message::ToggleBitPerfect);
         }

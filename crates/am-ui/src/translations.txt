@@ -13919,6 +13919,20 @@ ko 사운드 카드가 노래의 원본 샘플을 원래 샘플레이트로 받�
 tr Ses kartı, şarkının özgün örneklerini kendi örnekleme hızında alır. Ekolayzer, efektler, ses düzeyi eşitleme ve geçişler devre dışı kalır; sistem ses ayarı etkisiz olabilir ve müzik çalarken diğer uygulamalardan ses gelmez.
 ar تستقبل بطاقة الصوت العيّنات الأصلية بمعدلها الأصلي. يُتجاوز المعادل والمؤثرات وتوحيد الصوت والانتقالات. قد لا يؤثر مستوى صوت النظام وتصمت التطبيقات الأخرى أثناء التشغيل.
 
+The sound card receives the exact samples of the song, at its own rate. Equalizer, effects, even volume and transitions are skipped, and the other apps are silent while music plays. Change the volume in this app: the volume keys of the Mac may not work meanwhile.
+it La scheda audio riceve i campioni esatti della canzone, alla sua frequenza. Equalizzatore, effetti, volume uniforme e transizioni vengono saltati e le altre app restano mute mentre la musica suona. Regola il volume in questa app: nel frattempo i tasti del volume del Mac potrebbero non funzionare.
+zh-Hans 声卡按歌曲自身的采样率接收原始采样。均衡器、效果、统一音量和过渡会被跳过，播放音乐时其他应用没有声音。请在本应用中调节音量：此时 Mac 的音量键可能不起作用。
+zh-Hant 音效卡會以歌曲本身的取樣率接收原始取樣。等化器、效果、統一音量和轉場會略過，播放音樂時其他 App 沒有聲音。請在本 App 中調整音量：此時 Mac 的音量鍵可能無效。
+ja サウンドカードは曲本来のサンプルをそのままのレートで受け取ります。イコライザ、エフェクト、音量の均一化、トランジションは省かれ、音楽の再生中はほかのアプリの音が出ません。音量はこのアプリで変えてください。その間、Macの音量キーは効かないことがあります。
+es La tarjeta de sonido recibe las muestras exactas de la canción, a su propia frecuencia. Se omiten el ecualizador, los efectos, el volumen uniforme y las transiciones, y las demás apps callan mientras suena la música. Cambia el volumen en esta app: mientras tanto, las teclas de volumen del Mac pueden no funcionar.
+fr La carte son reçoit les échantillons exacts du morceau, à sa propre fréquence. L’égaliseur, les effets, le volume uniforme et les transitions sont ignorés, et les autres apps se taisent pendant la musique. Réglez le volume dans cette app : pendant ce temps, les touches de volume du Mac peuvent ne pas fonctionner.
+de Die Soundkarte erhält die genauen Samples des Titels in seiner eigenen Abtastrate. Equalizer, Effekte, gleichmäßige Lautstärke und Übergänge entfallen, und andere Apps sind stumm, solange Musik läuft. Ändere die Lautstärke in dieser App: Die Lautstärketasten des Mac funktionieren währenddessen eventuell nicht.
+ru Звуковая карта получает точные сэмплы песни на ее собственной частоте. Эквалайзер, эффекты, ровная громкость и переходы пропускаются, а другие приложения молчат, пока играет музыка. Меняйте громкость в этом приложении: клавиши громкости Mac в это время могут не работать.
+pt A placa de som recebe as amostras exatas da música, à sua própria frequência. O equalizador, os efeitos, o volume uniforme e as transições são ignorados, e as outras apps ficam mudas enquanto há música. Altere o volume nesta app: entretanto, as teclas de volume do Mac podem não funcionar.
+ko 사운드 카드가 노래의 원본 샘플을 원래 샘플레이트로 받습니다. 이퀄라이저, 효과, 균일한 음량, 전환은 건너뛰고, 음악이 재생되는 동안 다른 앱은 소리가 나지 않습니다. 음량은 이 앱에서 조절하세요. 그동안 Mac의 음량 키가 작동하지 않을 수 있습니다.
+tr Ses kartı, şarkının özgün örneklerini kendi örnekleme hızında alır. Ekolayzer, efektler, ses düzeyi eşitleme ve geçişler devre dışı kalır ve müzik çalarken diğer uygulamalardan ses gelmez. Ses düzeyini bu uygulamadan değiştirin: bu sırada Mac’in ses tuşları çalışmayabilir.
+ar تستقبل بطاقة الصوت العيّنات الأصلية بمعدلها الأصلي. يُتجاوز المعادل والمؤثرات وتوحيد الصوت والانتقالات، وتصمت التطبيقات الأخرى أثناء التشغيل. غيّر مستوى الصوت من هذا التطبيق: قد لا تعمل مفاتيح الصوت في Mac في هذه الأثناء.
+
 You see here whether the song arrives intact, while it plays.
 it Qui vedi se la canzone arriva intatta, mentre suona.
 zh-Hans 播放歌曲时，这里会显示它是否原样送达。

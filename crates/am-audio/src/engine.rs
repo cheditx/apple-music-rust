@@ -1811,8 +1811,16 @@ fn control_loop(
                 let v = v.clamp(0.0, 4.0);
                 ctl.mixer.lock().volume = v.min(1.0) * 0.0 + 1.0;
                 let before = std::mem::replace(&mut ctl.config.volume, v);
-                // Only the maximum leaves the samples alone.
-                if ctl.is_exclusive() && (before < 1.0) != (v < 1.0) {
+                let outside = |ctl: &Control| {
+                    let sink = ctl.sink.as_ref();
+                    sink.is_some_and(|sink| sink.volume_is_outside())
+                };
+                let was = before >= 1.0 || outside(&ctl);
+                if let Some(sink) = ctl.sink.as_mut() {
+                    sink.set_volume(v);
+                }
+                // Only the maximum, or a device that does it, leaves the samples alone.
+                if ctl.is_exclusive() && was != (v >= 1.0 || outside(&ctl)) {
                     if let Some(path) = ctl.current_path() {
                         let _ = events.send(Event::PathChanged(path));
                     }

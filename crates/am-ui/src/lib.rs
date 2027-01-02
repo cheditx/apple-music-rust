@@ -85,6 +85,8 @@ mod tray;
 mod update;
 mod video;
 mod volume;
+#[cfg(target_os = "macos")]
+mod volume_keys;
 mod widgets;
 
 pub(crate) use collections::{

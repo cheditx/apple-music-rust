@@ -308,7 +308,10 @@ pub(crate) fn take() -> (Option<Shown>, Vec<Order>) {
 /// Adds, changes or removes the icon. Only from the thread of the window.
 pub(crate) fn apply(shown: Shown) {
     #[cfg(target_os = "macos")]
-    mac_menu::apply(&shown);
+    {
+        mac_menu::apply(&shown);
+        crate::volume_keys::listen();
+    }
     native::apply(shown);
 }
 

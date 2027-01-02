@@ -7,10 +7,11 @@
 //! one of 32 is said not to.
 //!
 //! The device is given back as it was: its format is put back and hog mode is left.
+//! Its volume meanwhile is in [`level`].
 
 use std::ffi::{c_char, c_void};
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use am_core::SampleKind;
@@ -20,6 +21,10 @@ use super::{
     AudioSink, DeviceFormat, DeviceInfo, OpenMode, OpenRequest, OutputError, Packer, SinkCaps,
     DIRECT_RATES,
 };
+
+mod level;
+
+pub use level::{turn, Turn};
 
 type ObjectId = u32;
 type OsStatus = i32;
@@ -203,6 +208,7 @@ fn checked(what: &str, status: OsStatus) -> Result<(), OutputError> {
 trait Plain: Copy + Default {}
 impl Plain for u32 {}
 impl Plain for i32 {}
+impl Plain for f32 {}
 impl Plain for f64 {}
 impl Plain for Description {}
 impl Plain for Ranged {}
@@ -593,7 +599,17 @@ pub fn open(
     let frames = get::<u32>(device, at(BUFFER_FRAMES, GLOBAL)).unwrap_or(least);
 
     let count = channels as usize;
-    let volume = request.volume.clone();
+    // Lowered before the first sound. A device without a volume leaves it to the samples.
+    let level = level::Level::of(device, channels);
+    let volume = match &level {
+        Some(level) => {
+            let mut level = level.lock().unwrap_or_else(|p| p.into_inner());
+            level.set(f32::from_bits(request.volume.load(Ordering::Relaxed)));
+            level.settle();
+            level.left()
+        }
+        None => request.volume.clone(),
+    };
     let most = frames as usize * 2;
     let feed = Feed::new(packer, source, Wire::F32, count, volume, most);
     let status = feed.status.clone();
@@ -626,6 +642,7 @@ pub fn open(
         frames,
         status,
         running,
+        level,
         _hogged: hogged,
     }))
 }
@@ -658,6 +675,8 @@ pub struct CoreAudioSink {
     status: Arc<Status>,
     /// Goes before the device is given back: fields are dropped in order.
     running: Running,
+    /// Put back once nothing plays, while the device is still ours.
+    level: Option<Arc<Mutex<level::Level>>>,
     _hogged: Hogged,
 }
 
@@ -710,6 +729,17 @@ impl AudioSink for CoreAudioSink {
             "coreaudio/hog {} Hz/{} ch/{:?}",
             self.format.sample_rate, self.format.channels, self.format.sample_kind
         )
+    }
+
+    fn set_volume(&mut self, gain: f32) {
+        if let Some(level) = &self.level {
+            level.lock().unwrap_or_else(|p| p.into_inner()).set(gain);
+        }
+    }
+
+    fn volume_is_outside(&self) -> bool {
+        let level = self.level.as_ref();
+        level.is_some_and(|level| level.lock().unwrap_or_else(|p| p.into_inner()).is_whole())
     }
 
     fn last_error(&self) -> Option<String> {
