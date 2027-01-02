@@ -126,13 +126,17 @@ pub fn user_token_from_netscape(text: &str) -> Option<String> {
             continue;
         }
         let mut fields = line.split('\t');
-        let _domain = fields.next()?;
-        let _flag = fields.next()?;
-        let _path = fields.next()?;
-        let _secure = fields.next()?;
-        let _expiry = fields.next()?;
-        let name = fields.next()?;
-        let value = fields.next()?;
+        let (Some(_), Some(_), Some(_), Some(_), Some(_), Some(name), Some(value)) = (
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+        ) else {
+            continue;
+        };
         if name == "media-user-token" && !value.is_empty() {
             return Some(value.to_string());
         }
@@ -231,5 +235,11 @@ mod tests {
         assert!(!dbg.contains("secret-media-user-token"));
         assert!(dbg.contains("[REDACTED]"));
         assert!(dbg.contains("us"));
+    }
+
+    #[test]
+    fn netscape_import_skips_malformed_lines() {
+        let text = "# Netscape HTTP Cookie File\n            bad line without tabs\n            only\tthree\tfields\n            .music.apple.com\tTRUE\t/\tTRUE\t0\tmedia-user-token\ttok-123\n";
+        assert_eq!(user_token_from_netscape(text).as_deref(), Some("tok-123"));
     }
 }
