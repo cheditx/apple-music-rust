@@ -1864,6 +1864,17 @@ fn format_dmap(bytes: &[u8]) -> String {
     }
 }
 
+fn truncate_utf8(text: &mut String, max: usize) {
+    if text.len() <= max {
+        return;
+    }
+    let mut end = max;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.truncate(end);
+}
+
 async fn attempt(
     client: &DaapClient,
     label: &str,
@@ -1883,7 +1894,7 @@ async fn attempt(
             }
             let mut formatted = format_dmap(&response);
             if formatted.len() > 16_000 {
-                formatted.truncate(16_000);
+                truncate_utf8(&mut formatted, 16_000);
                 formatted.push_str("\n… output cut …\n");
             }
             format!("=== {label} {path} ===\n{formatted}")
@@ -2677,5 +2688,17 @@ mod tests {
         };
         assert!(snapshot.station("p.station").is_some());
         assert!(snapshot.stations().next().is_some());
+    }
+
+    #[test]
+    fn truncate_utf8_respects_char_boundaries() {
+        let mut text = format!("a{}", "é".repeat(9_000));
+        truncate_utf8(&mut text, 16_000);
+        assert_eq!(text.len(), 15_999);
+        assert!(text.ends_with('é'));
+
+        let mut short = "hello".to_string();
+        truncate_utf8(&mut short, 16_000);
+        assert_eq!(short, "hello");
     }
 }
