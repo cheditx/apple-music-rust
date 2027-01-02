@@ -471,25 +471,34 @@ async fn post_gzip_with_headers(
     }
 
     // The answer can be gzip or plain.
-    let text = if bytes.starts_with(&[0x1f, 0x8b]) {
-        let mut decoder = flate2::read::GzDecoder::new(&bytes[..]);
-
-        let mut out = Vec::new();
-
-        decoder
-            .read_to_end(&mut out)
-            .map_err(|e| CloudSyncError::Plist(format!("unpacking the answer: {e}")))?;
-
-        out
-    } else {
-        bytes.to_vec()
-    };
+    let text = gunzip_bounded(&bytes, MAX_PLIST_BYTES)?;
 
     if allow_empty && text.is_empty() {
         return Ok(Value::Dictionary(plist::Dictionary::new()));
     }
     Value::from_reader(std::io::Cursor::new(text))
         .map_err(|e| CloudSyncError::Plist(format!("the answer can't be parsed: {e}")))
+}
+
+/// Maximum uncompressed size accepted for a gzipped plist response.
+const MAX_PLIST_BYTES: usize = 16 * 1024 * 1024;
+
+fn gunzip_bounded(bytes: &[u8], limit: usize) -> Result<Vec<u8>, CloudSyncError> {
+    if !bytes.starts_with(&[0x1f, 0x8b]) {
+        return Ok(bytes.to_vec());
+    }
+    let decoder = flate2::read::GzDecoder::new(bytes);
+    let mut out = Vec::new();
+    decoder
+        .take(limit as u64 + 1)
+        .read_to_end(&mut out)
+        .map_err(|e| CloudSyncError::Plist(format!("unpacking the answer: {e}")))?;
+    if out.len() > limit {
+        return Err(CloudSyncError::Plist(format!(
+            "unpacked answer exceeds {limit} bytes"
+        )));
+    }
+    Ok(out)
 }
 
 /// The value of a parameter in the query string of a URL.
@@ -529,16 +538,8 @@ async fn should_pre_fingerprint(context: &SgContext) -> Option<String> {
                 let bytes = response.bytes().await.unwrap_or_default();
 
                 // The answer can be gzip: unpack it before parsing.
-                let text_bytes = if bytes.starts_with(&[0x1f, 0x8b]) {
-                    use std::io::Read as _;
-                    let mut decoder = flate2::read::GzDecoder::new(&bytes[..]);
-                    let mut out = Vec::new();
-                    if decoder.read_to_end(&mut out).is_err() {
-                        return None;
-                    }
-                    out
-                } else {
-                    bytes.to_vec()
+                let Ok(text_bytes) = gunzip_bounded(&bytes, MAX_PLIST_BYTES) else {
+                    return None;
                 };
 
                 let text = String::from_utf8_lossy(&text_bytes);
@@ -2298,5 +2299,28 @@ mod tests {
             Some("Artist")
         );
         assert!(!dictionary.contains_key("lacks-cover-art"));
+    }
+
+    #[test]
+    fn gunzip_bounded_rejects_oversized_gzip_and_allows_plain_or_small_gzip() {
+        let plain = b"<plist/>".to_vec();
+        assert_eq!(gunzip_bounded(&plain, 64).expect("plain"), plain);
+
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(&plain).expect("write small gzip");
+        let small_gzip = encoder.finish().expect("finish small gzip");
+        assert_eq!(gunzip_bounded(&small_gzip, 64).expect("small gzip"), plain);
+
+        let mut bomb = GzEncoder::new(Vec::new(), Compression::fast());
+        let chunk = [0u8; 64 * 1024];
+        let mut written = 0usize;
+        let target = MAX_PLIST_BYTES + 4 * 1024 * 1024;
+        while written < target {
+            bomb.write_all(&chunk).expect("write bomb chunk");
+            written += chunk.len();
+        }
+        let compressed = bomb.finish().expect("finish bomb");
+        assert!(compressed.len() < 1024 * 1024);
+        assert!(gunzip_bounded(&compressed, MAX_PLIST_BYTES).is_err());
     }
 }
