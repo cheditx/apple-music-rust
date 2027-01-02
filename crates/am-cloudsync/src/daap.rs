@@ -122,8 +122,15 @@ fn known_container(tag: &str) -> bool {
     )
 }
 
+/// Maximum nesting depth accepted when parsing or formatting DMAP containers.
+const MAX_DMAP_DEPTH: usize = 32;
+
 /// Parses a whole sequence of DMAP elements.
 pub fn parse_dmap(data: &[u8]) -> Result<Vec<DmapNode>, CloudSyncError> {
+    parse_dmap_depth(data, 0)
+}
+
+fn parse_dmap_depth(data: &[u8], depth: usize) -> Result<Vec<DmapNode>, CloudSyncError> {
     let mut nodes = Vec::new();
     let mut offset = 0usize;
     while offset < data.len() {
@@ -151,11 +158,19 @@ pub fn parse_dmap(data: &[u8]) -> Result<Vec<DmapNode>, CloudSyncError> {
         }
         let payload = data[payload_start..end].to_vec();
         let children = if known_container(&tag) {
-            parse_dmap(&payload)?
+            if depth >= MAX_DMAP_DEPTH {
+                return Err(dmap_error(format!(
+                    "nesting deeper than {MAX_DMAP_DEPTH} levels"
+                )));
+            }
+            parse_dmap_depth(&payload, depth + 1)?
+        } else if depth >= MAX_DMAP_DEPTH {
+            // Stop speculative descent at the depth limit and keep the payload raw.
+            Vec::new()
         } else {
             // Some new containers aren't in the list yet: accept recursive parsing only
             // if it consumes the whole payload.
-            parse_dmap(&payload).unwrap_or_default()
+            parse_dmap_depth(&payload, depth + 1).unwrap_or_default()
         };
         nodes.push(DmapNode {
             tag,
@@ -1835,6 +1850,14 @@ fn format_node(node: &DmapNode, depth: usize, out: &mut String) {
         ));
         return;
     }
+    if depth >= MAX_DMAP_DEPTH {
+        out.push_str(&format!(
+            "{indent}{} container[{}] (max depth)\n",
+            node.tag,
+            node.payload.len()
+        ));
+        return;
+    }
     out.push_str(&format!(
         "{indent}{} container[{}]\n",
         node.tag,
@@ -2677,5 +2700,44 @@ mod tests {
         };
         assert!(snapshot.station("p.station").is_some());
         assert!(snapshot.stations().next().is_some());
+    }
+
+    #[test]
+    fn parse_dmap_and_format_node_cap_nesting_depth() {
+        let mut known = dmap_u32(b"miid", 1);
+        for _ in 0..=MAX_DMAP_DEPTH {
+            known = dmap_container(b"mlit", vec![known]);
+        }
+        assert!(parse_dmap(&known).is_err());
+
+        let mut unknown = dmap_u32(b"miid", 1);
+        for _ in 0..=MAX_DMAP_DEPTH + 4 {
+            unknown = dmap_container(b"xxxx", vec![unknown]);
+        }
+        let parsed = parse_dmap(&unknown).expect("unknown container stops at depth limit");
+        let mut node = &parsed[0];
+        let mut depth = 0usize;
+        while let Some(child) = node.children.first() {
+            depth += 1;
+            node = child;
+        }
+        assert_eq!(depth, MAX_DMAP_DEPTH);
+        assert!(node.children.is_empty());
+
+        let mut deep = DmapNode {
+            tag: "mlit".into(),
+            payload: Vec::new(),
+            children: Vec::new(),
+        };
+        for _ in 0..=MAX_DMAP_DEPTH + 5 {
+            deep = DmapNode {
+                tag: "mlit".into(),
+                payload: Vec::new(),
+                children: vec![deep],
+            };
+        }
+        let mut out = String::new();
+        format_node(&deep, 0, &mut out);
+        assert!(out.contains("(max depth)"));
     }
 }
