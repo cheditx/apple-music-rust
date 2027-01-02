@@ -99,6 +99,7 @@ pub fn read_tags(path: &Path) -> Result<Tags, MetaError> {
     let quality = TagQuality {
         codec,
         sample_kind: match (properties.bit_depth(), codec) {
+            (Some(8), _) => Some(SampleKind::U8),
             (Some(16), _) => Some(SampleKind::S16),
             (Some(24), _) => Some(SampleKind::S24),
             (Some(32), _) => Some(SampleKind::S32),
@@ -292,5 +293,37 @@ mod tests {
         let path = dir.path().join("x.flac");
         std::fs::write(&path, b"nope").expect("write");
         assert!(matches!(read_tags(&path), Err(MetaError::Format(_))));
+    }
+
+    #[test]
+    fn eight_bit_pcm_wav_preserves_u8_sample_kind() {
+        let data_len = 8_000_u32;
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + data_len).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16_u32.to_le_bytes());
+        wav.extend(1_u16.to_le_bytes());
+        wav.extend(1_u16.to_le_bytes());
+        wav.extend(8_000_u32.to_le_bytes());
+        wav.extend(8_000_u32.to_le_bytes());
+        wav.extend(1_u16.to_le_bytes());
+        wav.extend(8_u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend(data_len.to_le_bytes());
+        wav.resize(wav.len() + data_len as usize, 128);
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("eight.wav");
+        std::fs::write(&path, wav).expect("write");
+        let tags = read_tags(&path).expect("read_tags");
+        let quality = tags
+            .quality
+            .expect("quality")
+            .to_quality()
+            .expect("to_quality");
+        assert_eq!(quality.codec, Codec::Pcm);
+        assert_eq!(quality.sample_kind, SampleKind::U8);
+        assert_eq!(quality.sample_rate, 8_000);
+        assert_eq!(quality.channels, ChannelLayout::Mono);
     }
 }
