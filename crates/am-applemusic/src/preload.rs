@@ -9,6 +9,7 @@
 //! skip, shuffle, repeat, format or queue changes. Network fetches are capped at
 //! [`MAX_CONCURRENT_PRELOADS`] permits so active playback is never starved or throttled.
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -28,8 +29,10 @@ use crate::track::AppleTrackSource;
 
 /// Maximum concurrent preload network tasks.
 pub const MAX_CONCURRENT_PRELOADS: usize = 2;
-/// Global RAM budget for all cached preload entries (strictly <= 150 MB).
-pub const MAX_CACHE_BYTES: usize = 150_000_000;
+/// Default soft RAM budget for all cached preload entries (256 MiB).
+pub const DEFAULT_MEMORY_BUDGET_BYTES: usize = 256 * 1024 * 1024;
+/// Backwards-compatible alias for [`DEFAULT_MEMORY_BUDGET_BYTES`].
+pub const MAX_CACHE_BYTES: usize = DEFAULT_MEMORY_BUDGET_BYTES;
 /// Maximum RAM dedicated to decrypted segments inside a single Hot entry.
 pub const MAX_HOT_ENTRY_BYTES: usize = 32 * 1024 * 1024;
 /// Upper bound for cached signed URLs and FairPlay keys.
@@ -207,6 +210,9 @@ pub struct PreloadStats {
     pub hot_entries: usize,
     pub warm_entries: usize,
     pub total_bytes: usize,
+    pub hot_bytes: usize,
+    pub warm_bytes: usize,
+    pub budget_bytes: usize,
     pub in_flight: usize,
     /// Songs asked for in advance.
     pub window: usize,
@@ -219,6 +225,11 @@ struct CachedAsset {
     fetched_at: Instant,
     ttl: Duration,
     last_used: Instant,
+    /// Encoded init segment and resolved playlist metadata bytes.
+    plan_bytes: usize,
+    /// Decrypted media segment bytes held by `hot_segments` and any retained
+    /// `StreamPlan` RAM cache (0 for Warm entries once the cache is cleared).
+    segment_bytes: usize,
     byte_size: usize,
 }
 
@@ -228,11 +239,22 @@ impl CachedAsset {
     }
 
     fn recompute_bytes(&mut self) {
-        let segments_bytes: usize = self.hot_segments.iter().map(|seg| seg.len()).sum();
-        self.byte_size = self
-            .plan
-            .estimated_metadata_bytes()
-            .saturating_add(segments_bytes);
+        self.plan_bytes = self.plan.estimated_metadata_bytes();
+        let hot_bytes: usize = self.hot_segments.iter().map(|seg| seg.len()).sum();
+        let retained_cache_bytes = self.plan.uncounted_cached_bytes(&self.hot_segments);
+        self.segment_bytes = hot_bytes.saturating_add(retained_cache_bytes);
+        self.byte_size = self.plan_bytes.saturating_add(self.segment_bytes);
+    }
+
+    /// Drops Hot-tier segments and clears `StreamPlan.cache` when no other owner holds it.
+    /// Keeps resolved manifest, init segment, and primed keys intact for Warm reuse.
+    fn demote_to_warm(&mut self) {
+        self.hot_segments.clear();
+        if Arc::strong_count(&self.plan) == 1 {
+            self.plan.clear_cached_segments();
+        }
+        self.tier = PreloadTier::Warm;
+        self.recompute_bytes();
     }
 
     fn into_preloaded(self, song_id: String, format: AudioFormat) -> PreloadedEntry {
@@ -256,6 +278,22 @@ struct InFlightTask {
 fn cancel_all(tokens: Vec<CancellationToken>) {
     for token in tokens {
         token.cancel();
+    }
+}
+
+/// True only when no external caller (such as active playback) holds a clone of `plan`.
+/// Must be called while holding the `PreloadState` lock so `entries` cannot be taken concurrently.
+fn is_exclusively_owned_by_preloader(
+    entries: &HashMap<CacheKey, CachedAsset>,
+    key: &CacheKey,
+    plan: &Arc<StreamPlan>,
+) -> bool {
+    match Arc::strong_count(plan) {
+        1 => true,
+        2 => entries
+            .get(key)
+            .is_some_and(|entry| Arc::ptr_eq(&entry.plan, plan)),
+        _ => false,
     }
 }
 
@@ -302,6 +340,8 @@ struct PreloadState {
     debounce_delay: Duration,
     debounce_token: CancellationToken,
     backoff_until: Option<Instant>,
+    /// Lowest queue index (`>= 1`) evicted or rejected by the soft budget for the active window.
+    budget_cutoff: Option<usize>,
     max_cache_bytes: usize,
     max_hot_entry_bytes: usize,
     max_ttl: Duration,
@@ -320,10 +360,37 @@ impl PreloadState {
             debounce_delay: DEFAULT_DEBOUNCE,
             debounce_token: CancellationToken::new(),
             backoff_until: None,
+            budget_cutoff: None,
             max_cache_bytes,
             max_hot_entry_bytes,
             max_ttl: max_ttl.min(MAX_TTL),
         }
+    }
+
+    fn queue_distance(&self, key: &CacheKey) -> Option<usize> {
+        if self.active_context.as_ref() != Some(&key.context) {
+            return None;
+        }
+        self.active_window
+            .iter()
+            .position(|req| req.song_id == key.song_id)
+    }
+
+    fn tighten_cutoff(&mut self, index: usize) {
+        if index == 0 {
+            return;
+        }
+        self.budget_cutoff = Some(self.budget_cutoff.map_or(index, |prev| prev.min(index)));
+    }
+
+    fn has_farther_evictable_warm(&self, dist: usize) -> bool {
+        self.entries.iter().any(|(key, entry)| {
+            entry.tier == PreloadTier::Warm
+                && match self.queue_distance(key) {
+                    None => true,
+                    Some(other) => other > dist,
+                }
+        })
     }
 
     fn reset_debounce(&mut self) -> CancellationToken {
@@ -355,9 +422,7 @@ impl PreloadState {
                     // its buffered segments so RAM stays focused on N+1.
                     if existing.tier == PreloadTier::Hot && req.tier == PreloadTier::Warm {
                         let old_bytes = existing.byte_size;
-                        existing.hot_segments.clear();
-                        existing.tier = PreloadTier::Warm;
-                        existing.recompute_bytes();
+                        existing.demote_to_warm();
                         byte_delta = Some((old_bytes, existing.byte_size));
                     }
                 }
@@ -395,13 +460,31 @@ impl PreloadState {
         (needs_dispatch, summary)
     }
 
-    fn build_pending_jobs(&mut self, context: &PreloadContext, now: Instant) -> Vec<PreloadJob> {
+    fn build_pending_jobs(
+        &mut self,
+        context: &PreloadContext,
+        now: Instant,
+    ) -> (Vec<PreloadJob>, usize) {
         let mut jobs = Vec::new();
+        let mut budget_skipped_count = 0usize;
         let window = self.active_window.clone();
-        for req in window {
+        for (index, req) in window.into_iter().enumerate() {
             let key = CacheKey::new(req.song_id.clone(), context.clone());
             if self.in_flight_tasks.contains_key(&key) {
                 continue;
+            }
+            // Anti-thrash guard: never starve next_1 (index 0), and stop admitting
+            // farther Warm entries once the soft budget or eviction cutoff is hit.
+            if index > 0 && req.tier == PreloadTier::Warm {
+                if self.budget_cutoff.is_some_and(|cut| index >= cut) {
+                    budget_skipped_count += 1;
+                    continue;
+                }
+                if self.total_bytes >= self.max_cache_bytes {
+                    self.tighten_cutoff(index);
+                    budget_skipped_count += 1;
+                    continue;
+                }
             }
             let spawn_plan = match self.entries.get(&key) {
                 Some(existing) if existing.tier >= req.tier => None,
@@ -425,7 +508,7 @@ impl PreloadState {
                 });
             }
         }
-        jobs
+        (jobs, budget_skipped_count)
     }
 
     fn register_task(&mut self, key: CacheKey) -> (u64, CancellationToken) {
@@ -515,19 +598,24 @@ impl PreloadState {
         }
     }
 
-    fn retain_window(&mut self, keep: &HashSet<&str>, context: &PreloadContext) {
+    fn retain_window(&mut self, keep: &HashSet<&str>, context: &PreloadContext) -> (usize, usize) {
         let drop_keys: Vec<CacheKey> = self
             .entries
             .keys()
             .filter(|key| &key.context != context || !keep.contains(key.song_id.as_str()))
             .cloned()
             .collect();
+        let evicted = drop_keys.len();
+        let mut reclaimed_bytes = 0usize;
         for key in drop_keys {
-            let _ = self.remove_entry(&key);
+            if let Some(removed) = self.remove_entry(&key) {
+                reclaimed_bytes = reclaimed_bytes.saturating_add(removed.byte_size);
+            }
         }
+        (evicted, reclaimed_bytes)
     }
 
-    fn drop_mismatched(&mut self, context: &PreloadContext) -> usize {
+    fn drop_mismatched(&mut self, context: &PreloadContext) -> (usize, usize) {
         let drop_keys: Vec<CacheKey> = self
             .entries
             .keys()
@@ -535,76 +623,133 @@ impl PreloadState {
             .cloned()
             .collect();
         let dropped = drop_keys.len();
+        let mut reclaimed_bytes = 0usize;
         for key in drop_keys {
-            let _ = self.remove_entry(&key);
+            if let Some(removed) = self.remove_entry(&key) {
+                reclaimed_bytes = reclaimed_bytes.saturating_add(removed.byte_size);
+            }
         }
-        dropped
+        (dropped, reclaimed_bytes)
     }
 
     fn insert_or_replace(&mut self, key: CacheKey, entry: CachedAsset, now: Instant) {
         self.purge_expired(now);
+        let old_bytes = self.entries.get(&key).map_or(0, |old| old.byte_size);
+        let projected = self
+            .total_bytes
+            .saturating_sub(old_bytes)
+            .saturating_add(entry.byte_size);
+        let dist = self.queue_distance(&key);
+        if entry.tier == PreloadTier::Warm {
+            if let Some(d) = dist.filter(|d| *d >= 1) {
+                let blocked_by_cutoff = self.budget_cutoff.is_some_and(|cut| d >= cut);
+                let overflows_without_victim =
+                    projected > self.max_cache_bytes && !self.has_farther_evictable_warm(d);
+                if blocked_by_cutoff || overflows_without_victim {
+                    self.tighten_cutoff(d);
+                    tracing::debug!(
+                        used_bytes = self.total_bytes,
+                        budget_bytes = self.max_cache_bytes,
+                        evicted_count = 0usize,
+                        reclaimed_bytes = 0usize,
+                        budget_skipped_count = 1usize,
+                        "preload entry skipped due to memory budget"
+                    );
+                    return;
+                }
+            }
+        }
         if let Some(old) = self.entries.remove(&key) {
             self.total_bytes = self.total_bytes.saturating_sub(old.byte_size);
         }
         self.total_bytes = self.total_bytes.saturating_add(entry.byte_size);
         let protected = (entry.tier == PreloadTier::Hot).then(|| key.clone());
         self.entries.insert(key, entry);
-        self.evict_to_budget(protected.as_ref());
+        let (evicted_count, reclaimed_bytes) = self.evict_to_budget(protected.as_ref());
+        if evicted_count > 0 {
+            tracing::debug!(
+                used_bytes = self.total_bytes,
+                budget_bytes = self.max_cache_bytes,
+                evicted_count,
+                reclaimed_bytes,
+                budget_skipped_count = 0usize,
+                "preload memory budget evicted entries"
+            );
+        }
     }
 
-    fn evict_to_budget(&mut self, protected: Option<&CacheKey>) {
+    fn is_protected(&self, key: &CacheKey, protected: Option<&CacheKey>) -> bool {
+        Some(key) == protected || self.queue_distance(key) == Some(0)
+    }
+
+    fn evict_to_budget(&mut self, protected: Option<&CacheKey>) -> (usize, usize) {
+        let mut evicted_count = 0usize;
+        let mut reclaimed_bytes = 0usize;
         while self.total_bytes > self.max_cache_bytes {
-            // Prefer evicting Warm entries by oldest `last_used` first so N+1 Hot survives.
+            // Evict detached Warm entries first, then farthest queue-distance Warm entries
+            // (`next_5 -> next_4 -> next_3 -> next_2`), breaking ties by oldest `last_used`.
             let warm_victim = self
                 .entries
                 .iter()
-                .filter(|(key, entry)| entry.tier == PreloadTier::Warm && Some(*key) != protected)
-                .min_by_key(|(_, entry)| entry.last_used)
+                .filter(|(key, entry)| {
+                    entry.tier == PreloadTier::Warm && !self.is_protected(key, protected)
+                })
+                .max_by_key(|(key, entry)| {
+                    let priority = self.queue_distance(key).unwrap_or(usize::MAX);
+                    (priority, Reverse(entry.last_used))
+                })
                 .map(|(key, _)| key.clone());
             if let Some(victim) = warm_victim {
-                let _ = self.remove_entry(&victim);
+                if let Some(dist) = self.queue_distance(&victim) {
+                    self.tighten_cutoff(dist);
+                }
+                if let Some(removed) = self.remove_entry(&victim) {
+                    evicted_count += 1;
+                    reclaimed_bytes = reclaimed_bytes.saturating_add(removed.byte_size);
+                }
                 continue;
             }
-            // Otherwise drop decrypted segments from the oldest non-protected Hot entry.
+            // Defensive fallback: shed segments from any non-next_1, non-protected Hot entry
+            // farthest from the head of the queue.
             let hot_victim = self
                 .entries
                 .iter()
-                .filter(|(key, _)| Some(*key) != protected)
-                .min_by_key(|(_, entry)| entry.last_used)
+                .filter(|(key, _)| !self.is_protected(key, protected))
+                .max_by_key(|(key, entry)| {
+                    let priority = self.queue_distance(key).unwrap_or(usize::MAX);
+                    (priority, Reverse(entry.last_used))
+                })
                 .map(|(key, _)| key.clone());
             if let Some(victim) = hot_victim {
                 if let Some(entry) = self.entries.get_mut(&victim) {
-                    if !entry.hot_segments.is_empty() {
-                        self.total_bytes = self.total_bytes.saturating_sub(entry.byte_size);
-                        entry.hot_segments.clear();
-                        entry.tier = PreloadTier::Warm;
-                        entry.recompute_bytes();
+                    let can_clear = Arc::strong_count(&entry.plan) == 1;
+                    let has_cached = !entry.hot_segments.is_empty()
+                        || (can_clear && entry.plan.uncounted_cached_bytes(&[]) > 0);
+                    if has_cached {
+                        let old_bytes = entry.byte_size;
+                        self.total_bytes = self.total_bytes.saturating_sub(old_bytes);
+                        entry.demote_to_warm();
                         self.total_bytes = self.total_bytes.saturating_add(entry.byte_size);
-                        continue;
+                        reclaimed_bytes = reclaimed_bytes
+                            .saturating_add(old_bytes.saturating_sub(entry.byte_size));
+                        if entry.byte_size < old_bytes {
+                            continue;
+                        }
                     }
                 }
-                let _ = self.remove_entry(&victim);
+                if let Some(dist) = self.queue_distance(&victim) {
+                    self.tighten_cutoff(dist);
+                }
+                if let Some(removed) = self.remove_entry(&victim) {
+                    evicted_count += 1;
+                    reclaimed_bytes = reclaimed_bytes.saturating_add(removed.byte_size);
+                }
                 continue;
             }
-            // Only the protected entry remains. If even it exceeds the budget,
-            // drop its buffered segments while preserving the Warm plan if possible.
-            if let Some(key) = protected {
-                if let Some(entry) = self.entries.get_mut(key) {
-                    if !entry.hot_segments.is_empty() {
-                        let drop_bytes =
-                            entry.hot_segments.pop().map_or(0, |segment| segment.len());
-                        entry.byte_size = entry.byte_size.saturating_sub(drop_bytes);
-                        self.total_bytes = self.total_bytes.saturating_sub(drop_bytes);
-                        if entry.hot_segments.is_empty() {
-                            entry.tier = PreloadTier::Warm;
-                        }
-                        continue;
-                    }
-                }
-                let _ = self.remove_entry(key);
-            }
+            // Only protected next_1 remains: keep it intact even when over soft budget.
             break;
         }
+        (evicted_count, reclaimed_bytes)
     }
 }
 
@@ -623,7 +768,7 @@ impl Default for PreloadManager {
 
 impl PreloadManager {
     pub fn new() -> Self {
-        Self::with_limits(MAX_CACHE_BYTES, MAX_HOT_ENTRY_BYTES, MAX_TTL)
+        Self::with_limits(DEFAULT_MEMORY_BUDGET_BYTES, MAX_HOT_ENTRY_BYTES, MAX_TTL)
     }
 
     /// Creates a manager with explicit RAM/TTL bounds (used by tests and tuning).
@@ -640,6 +785,12 @@ impl PreloadManager {
             ))),
             semaphore: Arc::new(Semaphore::new(MAX_CONCURRENT_PRELOADS)),
         }
+    }
+
+    /// Overrides the soft RAM budget in bytes (used by tests and tuning).
+    pub fn with_memory_budget(self, budget_bytes: usize) -> Self {
+        self.state.lock().max_cache_bytes = budget_bytes;
+        self
     }
 
     /// Overrides the reconciliation debounce delay (used by tests).
@@ -664,26 +815,40 @@ impl PreloadManager {
 
     /// Cancels all in-flight tasks and clears every cached plan and segment.
     pub fn clear(&self) {
-        let tokens = {
+        let (evicted_count, reclaimed_bytes, budget_bytes, tokens) = {
             let mut state = self.state.lock();
+            let evicted_count = state.entries.len();
+            let reclaimed_bytes = state.total_bytes;
+            let budget_bytes = state.max_cache_bytes;
             state.entries.clear();
             state.total_bytes = 0;
             state.active_window.clear();
             state.active_context = None;
+            state.budget_cutoff = None;
             let debounce = state.reset_debounce();
             let mut tokens = state.take_all_in_flight();
             tokens.push(debounce);
-            tokens
+            (evicted_count, reclaimed_bytes, budget_bytes, tokens)
         };
         cancel_all(tokens);
+        if reclaimed_bytes > 0 {
+            tracing::debug!(
+                used_bytes = 0usize,
+                budget_bytes,
+                evicted_count,
+                reclaimed_bytes,
+                budget_skipped_count = 0usize,
+                "preload cache cleared"
+            );
+        }
     }
 
     /// Drops cached entries and cancels in-flight work whose format, exclusive mode,
     /// or device no longer matches `context`.
     pub fn invalidate_mismatched(&self, context: &PreloadContext) {
-        let (dropped, cancelled, tokens) = {
+        let (dropped, reclaimed_bytes, used_bytes, budget_bytes, cancelled, tokens) = {
             let mut state = self.state.lock();
-            let dropped = state.drop_mismatched(context);
+            let (dropped, reclaimed_bytes) = state.drop_mismatched(context);
             let mut tokens = state.take_mismatched_in_flight(context);
             let context_changed = state
                 .active_context
@@ -696,10 +861,26 @@ impl PreloadManager {
             tokens.push(state.reset_debounce());
             state.active_window.clear();
             state.active_context = Some(context.clone());
-            (dropped, cancelled, tokens)
+            state.budget_cutoff = None;
+            (
+                dropped,
+                reclaimed_bytes,
+                state.total_bytes,
+                state.max_cache_bytes,
+                cancelled,
+                tokens,
+            )
         };
         cancel_all(tokens);
-        tracing::debug!(dropped, cancelled, "invalidated mismatched preload entries");
+        tracing::debug!(
+            used_bytes,
+            budget_bytes,
+            evicted_count = dropped,
+            reclaimed_bytes,
+            budget_skipped_count = 0usize,
+            cancelled,
+            "invalidated mismatched preload entries"
+        );
     }
 
     /// Returns the tier and declared quality of a fresh cached entry, if present.
@@ -749,10 +930,18 @@ impl PreloadManager {
         state.purge_expired(now);
         let mut hot_entries = 0;
         let mut warm_entries = 0;
+        let mut hot_bytes = 0usize;
+        let mut warm_bytes = 0usize;
         for entry in state.entries.values() {
             match entry.tier {
-                PreloadTier::Hot => hot_entries += 1,
-                PreloadTier::Warm => warm_entries += 1,
+                PreloadTier::Hot => {
+                    hot_entries += 1;
+                    hot_bytes = hot_bytes.saturating_add(entry.byte_size);
+                }
+                PreloadTier::Warm => {
+                    warm_entries += 1;
+                    warm_bytes = warm_bytes.saturating_add(entry.byte_size);
+                }
             }
         }
         PreloadStats {
@@ -760,6 +949,9 @@ impl PreloadManager {
             hot_entries,
             warm_entries,
             total_bytes: state.total_bytes,
+            hot_bytes,
+            warm_bytes,
+            budget_bytes: state.max_cache_bytes,
             in_flight: state.in_flight,
             window: state.active_window.len(),
         }
@@ -808,6 +1000,11 @@ impl PreloadManager {
             debounce_delay,
             debounce_token,
             immediate_jobs,
+            evicted_count,
+            reclaimed_bytes,
+            budget_skipped_count,
+            used_bytes,
+            budget_bytes,
             max_hot_entry_bytes,
             max_ttl,
         ) = {
@@ -821,7 +1018,8 @@ impl PreloadManager {
             let keep: HashSet<&str> = deduped.iter().map(|req| req.song_id.as_str()).collect();
             let mut cancelled_tokens = state.take_dropped_in_flight(&keep, context);
             let cancelled = cancelled_tokens.len();
-            state.retain_window(&keep, context);
+            let (evicted_count, reclaimed_bytes) = state.retain_window(&keep, context);
+            state.budget_cutoff = None;
             let old_window = std::mem::replace(&mut state.active_window, deduped.clone());
             state.active_context = Some(context.clone());
 
@@ -831,21 +1029,28 @@ impl PreloadManager {
 
             let backed_off = state.backoff_until.is_some_and(|until| now < until);
             let debounce_delay = state.debounce_delay;
-            let (debounce_token, immediate_jobs) = if needs_dispatch && !backed_off {
-                if debounce_delay.is_zero() {
-                    (None, state.build_pending_jobs(context, now))
+            let (debounce_token, immediate_jobs, budget_skipped_count) =
+                if needs_dispatch && !backed_off {
+                    if debounce_delay.is_zero() {
+                        let (jobs, skipped) = state.build_pending_jobs(context, now);
+                        (None, jobs, skipped)
+                    } else {
+                        (Some(state.debounce_token.clone()), Vec::new(), 0)
+                    }
                 } else {
-                    (Some(state.debounce_token.clone()), Vec::new())
-                }
-            } else {
-                (None, Vec::new())
-            };
+                    (None, Vec::new(), 0)
+                };
             (
                 cancelled_tokens,
                 summary,
                 debounce_delay,
                 debounce_token,
                 immediate_jobs,
+                evicted_count,
+                reclaimed_bytes,
+                budget_skipped_count,
+                state.total_bytes,
+                state.max_cache_bytes,
                 state.max_hot_entry_bytes,
                 state.max_ttl,
             )
@@ -860,6 +1065,11 @@ impl PreloadManager {
             promoted = summary.promoted,
             cancelled = summary.cancelled,
             debounced = debounce_token.is_some(),
+            used_bytes,
+            budget_bytes,
+            evicted_count,
+            reclaimed_bytes,
+            budget_skipped_count,
             "preload window reconciled"
         );
 
@@ -898,7 +1108,7 @@ impl PreloadManager {
         ram_cache: Option<Arc<RamCachePolicy>>,
     ) {
         let now = Instant::now();
-        let (jobs, max_hot_entry_bytes, max_ttl) = {
+        let (jobs, budget_skipped_count, used_bytes, budget_bytes, max_hot_entry_bytes, max_ttl) = {
             let mut state = self.state.lock();
             state.purge_expired(now);
             if debounce_token.is_cancelled()
@@ -907,9 +1117,27 @@ impl PreloadManager {
             {
                 return;
             }
-            let jobs = state.build_pending_jobs(&context, now);
-            (jobs, state.max_hot_entry_bytes, state.max_ttl)
+            let (jobs, budget_skipped_count) = state.build_pending_jobs(&context, now);
+            (
+                jobs,
+                budget_skipped_count,
+                state.total_bytes,
+                state.max_cache_bytes,
+                state.max_hot_entry_bytes,
+                state.max_ttl,
+            )
         };
+
+        if budget_skipped_count > 0 {
+            tracing::debug!(
+                used_bytes,
+                budget_bytes,
+                evicted_count = 0usize,
+                reclaimed_bytes = 0usize,
+                budget_skipped_count,
+                "preload dispatch skipped entries due to memory budget"
+            );
+        }
 
         for job in jobs {
             self.spawn_job(
@@ -1034,6 +1262,9 @@ impl PreloadManager {
                     } else {
                         if desired == PreloadTier::Warm {
                             hot_segments.clear();
+                            if is_exclusively_owned_by_preloader(&guard.entries, &key, &plan) {
+                                plan.clear_cached_segments();
+                            }
                             tier = PreloadTier::Warm;
                         }
                         let mut entry = CachedAsset {
@@ -1043,6 +1274,8 @@ impl PreloadManager {
                             fetched_at,
                             ttl,
                             last_used: now,
+                            plan_bytes: 0,
+                            segment_bytes: 0,
                             byte_size: 0,
                         };
                         if !entry.is_expired(now) {
@@ -1060,11 +1293,17 @@ impl PreloadManager {
                     for index in 0..count {
                         let still_hot = {
                             let guard = state.lock();
-                            !token.is_cancelled()
+                            let hot = !token.is_cancelled()
                                 && guard.active_context.as_ref() == Some(&context)
                                 && guard.active_window.iter().any(|item| {
                                     item.song_id == req.song_id && item.tier == PreloadTier::Hot
-                                })
+                                });
+                            if !hot
+                                && is_exclusively_owned_by_preloader(&guard.entries, &key, &plan)
+                            {
+                                plan.clear_cached_segments();
+                            }
+                            hot
                         };
                         if !still_hot {
                             hot_segments.clear();
@@ -1198,7 +1437,11 @@ mod tests {
         }
     }
 
-    fn fake_plan(url: &str, seg_durations: &[f64]) -> Arc<StreamPlan> {
+    fn fake_plan_with_ram_cache(
+        url: &str,
+        seg_durations: &[f64],
+        ram_cache: Option<Arc<RamCachePolicy>>,
+    ) -> Arc<StreamPlan> {
         let segments = seg_durations
             .iter()
             .enumerate()
@@ -1235,7 +1478,11 @@ mod tests {
             plain_file_url: None,
             live: None,
         };
-        StreamPlan::from_resolved(reqwest::Client::new(), resolved, None)
+        StreamPlan::from_resolved(reqwest::Client::new(), resolved, ram_cache)
+    }
+
+    fn fake_plan(url: &str, seg_durations: &[f64]) -> Arc<StreamPlan> {
+        fake_plan_with_ram_cache(url, seg_durations, None)
     }
 
     fn fake_entry(url: &str, tier: PreloadTier, seg_bytes: usize, ttl: Duration) -> CachedAsset {
@@ -1251,6 +1498,8 @@ mod tests {
             fetched_at: Instant::now(),
             ttl,
             last_used: Instant::now(),
+            plan_bytes: 0,
+            segment_bytes: 0,
             byte_size: 0,
         };
         entry.recompute_bytes();
@@ -1338,12 +1587,17 @@ mod tests {
         state.insert_or_replace(wk1.clone(), warm1, t0);
         state.insert_or_replace(wk2.clone(), warm2, t0);
         state.insert_or_replace(hk.clone(), hot, t0);
-        assert!(state.total_bytes <= 300, "total={}", state.total_bytes);
+        // Hot N+1 (318 B) exceeds the 300 B soft cap, so both Warm entries are evicted
+        // while Hot survives intact without stripping its segments.
         assert!(state.entries.contains_key(&hk), "Hot N+1 must survive");
+        assert_eq!(state.entries[&hk].tier, PreloadTier::Hot);
+        assert_eq!(state.entries[&hk].segment_bytes, 120);
+        assert_eq!(state.total_bytes, state.entries[&hk].byte_size);
         assert!(
             !state.entries.contains_key(&wk1),
             "oldest Warm evicted first"
         );
+        assert!(!state.entries.contains_key(&wk2));
 
         // Expired entries are purged on access.
         let mut short = fake_entry(
@@ -1973,6 +2227,497 @@ mod tests {
         assert_eq!(stats.in_flight, 0);
         assert_eq!(stats.window, 0);
         assert_eq!(srv.total_hits(), 0);
+        srv.stop();
+    }
+
+    #[test]
+    fn default_budget_is_256_mib_and_hot_warm_byte_accounting_matches() {
+        assert_eq!(DEFAULT_MEMORY_BUDGET_BYTES, 256 * 1024 * 1024);
+        assert_eq!(MAX_CACHE_BYTES, DEFAULT_MEMORY_BUDGET_BYTES);
+        let manager = PreloadManager::new();
+        assert_eq!(manager.stats().budget_bytes, DEFAULT_MEMORY_BUDGET_BYTES);
+
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let mut state = manager.state.lock();
+        let now = Instant::now();
+        state.active_context = Some(ctx.clone());
+        state.active_window = vec![req("h", PreloadTier::Hot), req("w", PreloadTier::Warm)];
+
+        let hot = fake_entry(
+            "https://cdn.test/h",
+            PreloadTier::Hot,
+            256,
+            Duration::from_secs(60),
+        );
+        let warm = fake_entry(
+            "https://cdn.test/w",
+            PreloadTier::Warm,
+            0,
+            Duration::from_secs(60),
+        );
+        assert_eq!(hot.segment_bytes, 256);
+        assert_eq!(hot.byte_size, hot.plan_bytes + 256);
+        assert_eq!(warm.segment_bytes, 0);
+        assert_eq!(warm.byte_size, warm.plan_bytes);
+        let expected_hot = hot.byte_size;
+        let expected_warm = warm.byte_size;
+        state.insert_or_replace(CacheKey::new("h".into(), ctx.clone()), hot, now);
+        state.insert_or_replace(CacheKey::new("w".into(), ctx), warm, now);
+        drop(state);
+
+        let stats = manager.stats();
+        assert_eq!(stats.hot_bytes, expected_hot);
+        assert_eq!(stats.warm_bytes, expected_warm);
+        assert_eq!(stats.total_bytes, expected_hot + expected_warm);
+    }
+
+    #[test]
+    fn priority_eviction_drops_farthest_queue_entries_first() {
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let mut state = PreloadState::new(usize::MAX, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        let t0 = Instant::now();
+        state.active_context = Some(ctx.clone());
+        state.active_window = ["1", "2", "3", "4", "5"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, id)| {
+                req(
+                    id,
+                    if i == 0 {
+                        PreloadTier::Hot
+                    } else {
+                        PreloadTier::Warm
+                    },
+                )
+            })
+            .collect();
+
+        let mut sizes = Vec::new();
+        for (i, id) in ["1", "2", "3", "4", "5"].into_iter().enumerate() {
+            let tier = if i == 0 {
+                PreloadTier::Hot
+            } else {
+                PreloadTier::Warm
+            };
+            let seg_bytes = if i == 0 { 100 } else { 0 };
+            let mut entry = fake_entry(
+                &format!("https://cdn.test/{id}"),
+                tier,
+                seg_bytes,
+                Duration::from_secs(60),
+            );
+            // Make farther entries newer so LRU would evict the wrong track.
+            entry.last_used = t0 + Duration::from_secs(i as u64);
+            sizes.push(entry.byte_size);
+            state.insert_or_replace(CacheKey::new(id.into(), ctx.clone()), entry, t0);
+        }
+
+        let key = |id: &str| CacheKey::new(id.into(), ctx.clone());
+        let mut remaining_budget: usize = sizes.iter().sum();
+        for (drop_id, drop_idx) in [("5", 4), ("4", 3), ("3", 2), ("2", 1)] {
+            remaining_budget -= sizes[drop_idx];
+            state.max_cache_bytes = remaining_budget;
+            let (evicted, reclaimed) = state.evict_to_budget(None);
+            assert_eq!(evicted, 1);
+            assert_eq!(reclaimed, sizes[drop_idx]);
+            assert!(!state.entries.contains_key(&key(drop_id)));
+            assert!(state.entries.contains_key(&key("1")));
+            assert_eq!(state.total_bytes, remaining_budget);
+        }
+        assert_eq!(state.entries.len(), 1);
+    }
+
+    #[test]
+    fn next_1_hot_entry_is_never_evicted_even_over_budget() {
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let hot = fake_entry(
+            "https://cdn.test/1",
+            PreloadTier::Hot,
+            512,
+            Duration::from_secs(60),
+        );
+        let hot_bytes = hot.byte_size;
+        let tiny_budget = hot_bytes.saturating_sub(100);
+        let mut state =
+            PreloadState::new(tiny_budget, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        let t0 = Instant::now();
+        state.active_context = Some(ctx.clone());
+        state.active_window = vec![
+            req("1", PreloadTier::Hot),
+            req("2", PreloadTier::Warm),
+            req("3", PreloadTier::Warm),
+        ];
+
+        let k1 = CacheKey::new("1".into(), ctx.clone());
+        let k2 = CacheKey::new("2".into(), ctx.clone());
+        let k3 = CacheKey::new("3".into(), ctx);
+        state.insert_or_replace(
+            k2.clone(),
+            fake_entry(
+                "https://cdn.test/2",
+                PreloadTier::Warm,
+                0,
+                Duration::from_secs(60),
+            ),
+            t0,
+        );
+        state.insert_or_replace(
+            k3.clone(),
+            fake_entry(
+                "https://cdn.test/3",
+                PreloadTier::Warm,
+                0,
+                Duration::from_secs(60),
+            ),
+            t0,
+        );
+        state.insert_or_replace(k1.clone(), hot, t0);
+
+        assert!(
+            state.entries.contains_key(&k1),
+            "next_1 must never be evicted"
+        );
+        assert!(!state.entries.contains_key(&k2));
+        assert!(!state.entries.contains_key(&k3));
+        assert_eq!(state.entries[&k1].tier, PreloadTier::Hot);
+        assert_eq!(state.entries[&k1].segment_bytes, 512);
+        assert_eq!(state.total_bytes, hot_bytes);
+        assert!(state.total_bytes > tiny_budget);
+    }
+
+    #[tokio::test]
+    async fn anti_thrash_guard_skips_re_fetching_farther_warm_entries() {
+        let srv = MockServer::start().await;
+        let client = srv.client();
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+
+        // Measure exact bytes for next_1 (Hot) + next_2 (Warm) so next_3 overflows budget.
+        let probe = PreloadManager::new().with_debounce(Duration::ZERO);
+        probe.sync_window(
+            &[req("1", PreloadTier::Hot), req("2", PreloadTier::Warm)],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            None,
+        );
+        wait_idle(&probe, 2).await;
+        let fit_two = probe.stats().total_bytes;
+        probe.clear();
+
+        let srv2 = MockServer::start().await;
+        let client2 = srv2.client();
+        let manager = PreloadManager::new()
+            .with_memory_budget(fit_two + 4)
+            .with_debounce(Duration::ZERO);
+        let window = [
+            req("1", PreloadTier::Hot),
+            req("2", PreloadTier::Warm),
+            req("3", PreloadTier::Warm),
+            req("4", PreloadTier::Warm),
+        ];
+        manager.sync_window(&window, &ctx, client2.clone(), Arc::new(TestKeys), None);
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if manager.stats().in_flight == 0 && manager.peek("1", &ctx).is_some() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(15)).await;
+            }
+        })
+        .await
+        .expect("bounded window settles");
+
+        let stats = manager.stats();
+        assert!(stats.total_bytes <= fit_two + 4);
+        assert!(manager.peek("1", &ctx).is_some());
+        assert!(manager.peek("3", &ctx).is_none());
+        assert!(manager.peek("4", &ctx).is_none());
+
+        let hits_before = srv2.total_hits();
+        {
+            let mut state = manager.state.lock();
+            let (jobs, skipped) = state.build_pending_jobs(&ctx, Instant::now());
+            assert!(
+                jobs.is_empty(),
+                "cutoff must prevent re-scheduling evicted Warm entries"
+            );
+            assert!(skipped >= 2, "expected skipped >= 2, got {skipped}");
+        }
+        manager.sync_window(&window, &ctx, client2, Arc::new(TestKeys), None);
+        assert_eq!(srv2.total_hits(), hits_before);
+        srv2.stop();
+        srv.stop();
+    }
+
+    #[tokio::test]
+    async fn bytes_reclaimed_on_invalidation_removal_and_preload_off() {
+        let srv = MockServer::start().await;
+        let client = srv.client();
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, Some("dac-a".into()));
+        let other = PreloadContext::new(AudioFormat::HiRes, true, Some("dac-b".into()));
+        let manager = PreloadManager::new().with_debounce(Duration::ZERO);
+
+        manager.sync_window(
+            &[
+                req("1", PreloadTier::Hot),
+                req("2", PreloadTier::Warm),
+                req("3", PreloadTier::Warm),
+            ],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            None,
+        );
+        wait_idle(&manager, 3).await;
+        let full = manager.stats();
+        assert!(full.hot_bytes > 0 && full.warm_bytes > 0);
+        assert_eq!(full.total_bytes, full.hot_bytes + full.warm_bytes);
+
+        // Removing Warm tracks reclaims their bytes cleanly.
+        manager.sync_window(
+            &[req("1", PreloadTier::Hot)],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            None,
+        );
+        let reduced = manager.stats();
+        assert_eq!(reduced.entries, 1);
+        assert_eq!(reduced.warm_bytes, 0);
+        assert_eq!(reduced.total_bytes, reduced.hot_bytes);
+
+        // Context invalidation reclaims all remaining bytes.
+        manager.invalidate_mismatched(&other);
+        let cleared = manager.stats();
+        assert_eq!(
+            (
+                cleared.entries,
+                cleared.total_bytes,
+                cleared.hot_bytes,
+                cleared.warm_bytes
+            ),
+            (0, 0, 0, 0)
+        );
+
+        // Preload=Off (empty window) reclaims everything and spawns zero tasks.
+        manager.sync_window(
+            &[req("1", PreloadTier::Hot)],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            None,
+        );
+        wait_idle(&manager, 1).await;
+        assert!(manager.stats().total_bytes > 0);
+        manager.sync_window(&[], &ctx, client, Arc::new(TestKeys), None);
+        let off = manager.stats();
+        assert_eq!(
+            (
+                off.entries,
+                off.total_bytes,
+                off.hot_bytes,
+                off.warm_bytes,
+                off.in_flight,
+                off.window
+            ),
+            (0, 0, 0, 0, 0, 0)
+        );
+        srv.stop();
+    }
+
+    #[test]
+    fn hot_to_warm_demotion_releases_unshared_stream_plan_cache() {
+        let policy = Arc::new(RamCachePolicy::new(true));
+        let plan = fake_plan_with_ram_cache("https://cdn.test/a", &[6.0, 6.0], Some(policy));
+        let seg = Arc::new(vec![9u8; 512]);
+        plan.cache_segment(0, &seg);
+        let mut entry = CachedAsset {
+            tier: PreloadTier::Hot,
+            plan,
+            hot_segments: vec![seg],
+            fetched_at: Instant::now(),
+            ttl: Duration::from_secs(60),
+            last_used: Instant::now(),
+            plan_bytes: 0,
+            segment_bytes: 0,
+            byte_size: 0,
+        };
+        entry.recompute_bytes();
+        // Shared Arc between hot_segments and StreamPlan.cache must not be double-counted.
+        assert_eq!(entry.segment_bytes, 512);
+        let meta_bytes = entry.plan_bytes;
+
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let ka = CacheKey::new("a".into(), ctx.clone());
+        let mut state = PreloadState::new(usize::MAX, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        let old_window = vec![req("a", PreloadTier::Hot)];
+        state.active_context = Some(ctx.clone());
+        state.active_window = old_window.clone();
+        state.insert_or_replace(ka.clone(), entry, Instant::now());
+        assert_eq!(state.total_bytes, meta_bytes + 512);
+
+        let new_window = vec![req("b", PreloadTier::Hot), req("a", PreloadTier::Warm)];
+        state.active_window = new_window.clone();
+        state.reconcile_diff(&new_window, &old_window, &ctx, Instant::now(), 0);
+
+        let demoted = &state.entries[&ka];
+        assert_eq!(demoted.tier, PreloadTier::Warm);
+        assert!(demoted.hot_segments.is_empty());
+        assert_eq!(demoted.plan.uncounted_cached_bytes(&[]), 0);
+        assert_eq!(demoted.segment_bytes, 0);
+        assert_eq!(demoted.byte_size, meta_bytes);
+        assert_eq!(state.total_bytes, meta_bytes);
+        assert_eq!(demoted.plan.segments().len(), 2);
+    }
+
+    #[test]
+    fn hot_to_warm_demotion_keeps_shared_stream_plan_cache_and_accounts_bytes() {
+        let policy = Arc::new(RamCachePolicy::new(true));
+        let plan = fake_plan_with_ram_cache("https://cdn.test/a", &[6.0, 6.0], Some(policy));
+        let external_plan = plan.clone();
+        let seg = Arc::new(vec![5u8; 512]);
+        plan.cache_segment(0, &seg);
+        let mut entry = CachedAsset {
+            tier: PreloadTier::Hot,
+            plan,
+            hot_segments: vec![seg],
+            fetched_at: Instant::now(),
+            ttl: Duration::from_secs(60),
+            last_used: Instant::now(),
+            plan_bytes: 0,
+            segment_bytes: 0,
+            byte_size: 0,
+        };
+        entry.recompute_bytes();
+        let meta_bytes = entry.plan_bytes;
+
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let ka = CacheKey::new("a".into(), ctx.clone());
+        let kn = CacheKey::new("next1".into(), ctx.clone());
+        let next1 = fake_entry(
+            "https://cdn.test/next1",
+            PreloadTier::Hot,
+            128,
+            Duration::from_secs(60),
+        );
+        let next1_bytes = next1.byte_size;
+
+        let mut state = PreloadState::new(usize::MAX, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        let old_window = vec![req("a", PreloadTier::Hot)];
+        state.active_context = Some(ctx.clone());
+        state.active_window = old_window.clone();
+        state.insert_or_replace(ka.clone(), entry, Instant::now());
+
+        let new_window = vec![req("next1", PreloadTier::Hot), req("a", PreloadTier::Warm)];
+        state.active_window = new_window.clone();
+        state.reconcile_diff(&new_window, &old_window, &ctx, Instant::now(), 0);
+
+        let demoted = &state.entries[&ka];
+        assert_eq!(demoted.tier, PreloadTier::Warm);
+        assert!(demoted.hot_segments.is_empty());
+        assert_eq!(external_plan.uncounted_cached_bytes(&[]), 512);
+        assert_eq!(demoted.segment_bytes, 512);
+        assert_eq!(demoted.byte_size, meta_bytes + 512);
+        assert_eq!(state.total_bytes, meta_bytes + 512);
+
+        state.insert_or_replace(kn.clone(), next1, Instant::now());
+        state.max_cache_bytes = next1_bytes;
+        let (evicted, reclaimed) = state.evict_to_budget(None);
+        assert_eq!(evicted, 1);
+        assert_eq!(reclaimed, meta_bytes + 512);
+        assert!(!state.entries.contains_key(&ka));
+        assert!(state.entries.contains_key(&kn));
+        assert_eq!(state.total_bytes, next1_bytes);
+        assert_eq!(external_plan.uncounted_cached_bytes(&[]), 512);
+    }
+
+    #[test]
+    fn evict_to_budget_clears_unshared_plan_cache_without_hot_segments() {
+        let policy = Arc::new(RamCachePolicy::new(true));
+        let plan = fake_plan_with_ram_cache("https://cdn.test/w", &[6.0, 6.0], Some(policy));
+        plan.cache_segment(0, &Arc::new(vec![3u8; 512]));
+        let mut entry = CachedAsset {
+            tier: PreloadTier::Hot,
+            plan,
+            hot_segments: Vec::new(),
+            fetched_at: Instant::now(),
+            ttl: Duration::from_secs(60),
+            last_used: Instant::now(),
+            plan_bytes: 0,
+            segment_bytes: 0,
+            byte_size: 0,
+        };
+        entry.recompute_bytes();
+        let meta_bytes = entry.plan_bytes;
+        assert_eq!(entry.segment_bytes, 512);
+
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let kw = CacheKey::new("w".into(), ctx.clone());
+        let mut state = PreloadState::new(usize::MAX, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        state.active_context = Some(ctx);
+        state.active_window = vec![req("next1", PreloadTier::Hot), req("w", PreloadTier::Warm)];
+        state.insert_or_replace(kw.clone(), entry, Instant::now());
+
+        state.max_cache_bytes = meta_bytes;
+        let (evicted, reclaimed) = state.evict_to_budget(None);
+        assert_eq!(evicted, 0);
+        assert_eq!(reclaimed, 512);
+        let kept = &state.entries[&kw];
+        assert_eq!(kept.tier, PreloadTier::Warm);
+        assert_eq!(kept.plan.uncounted_cached_bytes(&[]), 0);
+        assert_eq!(kept.segment_bytes, 0);
+        assert_eq!(state.total_bytes, meta_bytes);
+    }
+
+    #[tokio::test]
+    async fn sync_window_demotion_with_ram_cache_policy_reclaims_segment_bytes() {
+        let srv = MockServer::start().await;
+        let client = srv.client();
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let policy = Arc::new(RamCachePolicy::new(true));
+        let manager = PreloadManager::new().with_debounce(Duration::ZERO);
+
+        manager.sync_window(
+            &[req("a", PreloadTier::Hot), req("b", PreloadTier::Warm)],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            Some(policy.clone()),
+        );
+        wait_idle(&manager, 2).await;
+
+        let ka = CacheKey::new("a".into(), ctx.clone());
+        let a_meta = {
+            let state = manager.state.lock();
+            let a = &state.entries[&ka];
+            // MockServer returns 2 segments of "clear-seg" (9 bytes each = 18 bytes).
+            assert_eq!(a.plan.uncounted_cached_bytes(&[]), 18);
+            assert_eq!(a.plan.uncounted_cached_bytes(&a.hot_segments), 0);
+            assert_eq!(a.segment_bytes, 18);
+            assert_eq!(a.byte_size, a.plan_bytes + 18);
+            a.plan_bytes
+        };
+        assert_eq!(manager.stats().hot_bytes, a_meta + 18);
+
+        manager.sync_window(
+            &[req("b", PreloadTier::Hot), req("a", PreloadTier::Warm)],
+            &ctx,
+            client,
+            Arc::new(TestKeys),
+            Some(policy),
+        );
+        wait_idle(&manager, 2).await;
+
+        {
+            let state = manager.state.lock();
+            let a = &state.entries[&ka];
+            assert_eq!(a.tier, PreloadTier::Warm);
+            assert!(a.hot_segments.is_empty());
+            assert_eq!(a.plan.uncounted_cached_bytes(&[]), 0);
+            assert_eq!(a.segment_bytes, 0);
+            assert_eq!(a.byte_size, a_meta);
+        }
+        assert_eq!(manager.stats().warm_bytes, a_meta);
         srv.stop();
     }
 }
