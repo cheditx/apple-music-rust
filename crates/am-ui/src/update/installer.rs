@@ -192,12 +192,21 @@ fn the_program_is_replaced_or_left_as_it_was() {
             .unwrap()
             .success());
         let prepared = Prepared::new(&app, &package).unwrap();
-        assert!(prepared
-            .helper(99999999)
-            .unwrap()
-            .status()
-            .unwrap()
-            .success());
+        // A pinned shortcut can be lost even if its target is absent only
+        // briefly. Watch both the forward swap and the rollback.
+        let mut helper = prepared.helper(99999999).unwrap().spawn().unwrap();
+        let mut missing = false;
+        let status = loop {
+            if let Some(status) = helper.try_wait().unwrap() {
+                break status;
+            }
+            missing |= !app.try_exists().unwrap();
+        };
+        assert!(status.success());
+        assert!(
+            !missing,
+            "the shortcut target disappeared during the update"
+        );
         assert!(!prepared.stage.path().exists());
         // The helper exits before the relaunched process. Wait for Windows
         // to release its image lock so the temporary directory can be removed.
