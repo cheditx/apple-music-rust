@@ -9,6 +9,7 @@
 //! | [`gain`] | volume and crossfade arithmetic |
 //! | [`tone`] | equalizer, even loudness and the rules of a song |
 //! | [`late_night`] | zero-allocation soft-knee dynamic range compressor and safety limiter |
+//! | [`balance`] | zero-allocation smoothed attenuation-only L/R channel balance |
 //! | [`levels`] | how loud each band is, for the interface |
 //! | [`sing`] | the singer turned down while the song plays |
 //! | [`blend`] | the mix of two songs, made before it is heard |
@@ -18,6 +19,7 @@
 //! The engine depends on `am-output` for the sink but not on any provider: a
 //! decoded source is anything that implements [`source::TrackSource`].
 
+pub mod balance;
 pub mod blend;
 pub mod diagnostics;
 mod effect;

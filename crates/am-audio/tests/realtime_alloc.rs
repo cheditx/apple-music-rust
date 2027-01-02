@@ -103,8 +103,11 @@ fn bridge_callback_does_not_allocate_after_warmup() {
     for turn in 0..2_000 {
         if turn % 40 == 0 {
             // Somebody plays with the sliders.
-            let part = (turn / 40 % 5) as f32 / 4.0;
-            mixer.lock().effect = Effect::new(0.5 + part, 0.2 + part * 0.8);
+            let step = (turn / 40 % 5) as f32;
+            let part = step / 4.0;
+            let mut m = mixer.lock();
+            m.effect = Effect::new(0.5 + part, 0.2 + part * 0.8);
+            m.tone.balance = -1.0 + step * 0.5;
         }
         let begins = Instant::now();
         packer.fill(&mut out, frames);

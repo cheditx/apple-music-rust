@@ -241,6 +241,8 @@ pub struct Tone {
     pub level: bool,
     /// Engage the Late Night soft-knee dynamic range compressor.
     pub late_night: bool,
+    /// Stereo L/R balance in `[-1.0, 1.0]` (`-1.0` full left, `0.0` center, `1.0` full right).
+    pub balance: f32,
 }
 
 /// What one song asks for itself.
