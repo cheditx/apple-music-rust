@@ -144,7 +144,8 @@ impl Limiter {
             }
             let mut peak = 0f32;
             for (bytes, last) in frame.chunks_exact(4).zip(&mut self.last) {
-                let x = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+                let raw = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+                let x = if raw.is_finite() { raw } else { 0.0 };
                 let [a, b, c] = *last;
                 // Halfway between the two samples before this one.
                 let between = (9.0 * (b + c) - a - x) / 16.0;
@@ -163,7 +164,8 @@ impl Limiter {
             }
             let start = self.at * channels;
             for (bytes, held) in frame.chunks_exact_mut(4).zip(&mut self.line[start..]) {
-                let x = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+                let raw = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+                let x = if raw.is_finite() { raw } else { 0.0 };
                 let late = std::mem::replace(held, x) * gain;
                 let out = if self.part >= 1.0 {
                     late
@@ -267,5 +269,21 @@ mod tests {
         assert_eq!(left, limiter.ahead);
         assert!(floats(&rest)[..left].iter().all(|x| (x - 0.5).abs() < 1e-5));
         assert_eq!(limiter.apply(&mut rest, 0, (1, RATE), 1.0, true), 0);
+    }
+
+    #[test]
+    fn non_finite_samples_are_sanitized_to_zero() {
+        let mut limiter = Limiter::default();
+        let mut input = vec![0.25f32; 256];
+        input[10] = f32::INFINITY;
+        input[20] = f32::NEG_INFINITY;
+        input[30] = f32::NAN;
+        let out = run(&mut limiter, &input, 1.0, true);
+        let mut tail = bytes(&[0.0; 256]);
+        let left = limiter.apply(&mut tail, 0, (1, RATE), 1.0, true);
+        for sample in out.into_iter().chain(floats(&tail).into_iter().take(left)) {
+            assert!(sample.is_finite(), "non-finite output sample: {sample}");
+            assert!(sample.abs() <= CEILING + 1e-4, "exceeded ceiling: {sample}");
+        }
     }
 }
