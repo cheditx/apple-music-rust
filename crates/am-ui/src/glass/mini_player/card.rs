@@ -13,6 +13,7 @@ use rust_glass::widgets::toggle::Toggle;
 
 use super::parts::{self, button};
 use super::{GlassApp, Look, Panel, Wish, BASE_SIZE};
+use crate::glass::lyrics::sung_line;
 use crate::glass::{collections, icons, marquee, player};
 use crate::lang::{fill, tr};
 use crate::{widgets, App, Message, Repeat};
@@ -37,7 +38,7 @@ struct Places {
     corner: f32,
     title: Rect,
     artist: Rect,
-    heart: Vec2,
+    star: Vec2,
     more: Vec2,
     bar: Rect,
     times: f32,
@@ -87,7 +88,7 @@ fn places(area: Rect, open: f32) -> Places {
         corner: between(8.5, 5.5) * unit,
         title: line(names - 10.4 * unit, 22.0),
         artist: line(names + 10.2 * unit, 21.0),
-        heart: vec2(left + width - 54.0 * unit, names),
+        star: vec2(left + width - 54.0 * unit, names),
         more: vec2(left + width - 14.0 * unit, names),
         bar: rect(left, bar - 11.0 * unit, width, 22.0 * unit),
         times: bar + 17.5 * unit,
@@ -351,15 +352,15 @@ impl GlassApp {
         self.credits(ui, app, "mini-credits", at.artist, ink, false, false);
 
         let (track, favourite, label) = player::favourite_action(app);
-        let place = square(at.heart, 32.0 * unit);
+        let place = square(at.star, 32.0 * unit);
         let known = track.is_some();
-        let heart = button(ui, "mini-favourite", place, label, known, |ui, c, scale| {
+        let star = button(ui, "mini-favourite", place, label, known, |ui, c, scale| {
             let old = ui.opacity;
             ui.opacity *= if known { 1.0 } else { 0.4 };
-            parts::heart(ui, c, 22.0 * unit * scale, favourite);
+            parts::star(ui, c, 22.0 * unit * scale, favourite);
             ui.opacity = old;
         });
-        if let Some(track) = track.filter(|_| heart.clicked) {
+        if let Some(track) = track.filter(|_| star.clicked) {
             self.send(Message::ToggleFavourite(Box::new(track.clone())));
         }
 
@@ -483,6 +484,7 @@ impl GlassApp {
         let (from, to) = (at.bar.min.x, at.bar.max.x);
         words(ui, vec2(from, at.times), 0.0, &elapsed, style(), soft);
         words(ui, vec2(to, at.times), 1.0, &left, style(), soft);
+        self.mini_sound(ui, app, vec2(at.bar.center().x, at.times), style(), soft);
     }
 
     /// Previous, play and next, `step` apart. `size` is the width of the first
@@ -629,6 +631,7 @@ impl GlassApp {
         });
         if output.clicked {
             self.send(Message::LoadDevices);
+            ui.ctx.set(menu.with("face"), 0u8);
             ui.ctx.toggle_popup(menu);
         }
         let width = (ui.ctx.screen.width() - 28.0).min(300.0);
@@ -652,8 +655,42 @@ impl GlassApp {
         }
     }
 
-    /// The outputs of this computer, and the other ones with the app.
+    /// Where the music goes: first which list to open, then that list.
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     fn mini_outputs(&mut self, ui: &mut Ui, app: &App, menu: Id) {
+        let face = menu.with("face");
+        match ui.ctx.get::<u8>(face) {
+            0 => {
+                for (label, icon, next) in [
+                    (tr("Audio Devices"), Icon::Speaker, 1u8),
+                    ("AirPlay", Icon::Volume, 2),
+                ] {
+                    let item = MenuItem::new(label).icon(icon).chevron();
+                    if ui.add(item).clicked() {
+                        ui.ctx.set(face, next);
+                        ui.ctx.request_repaint();
+                    }
+                }
+            }
+            1 => {
+                collections::back_item(ui, face);
+                self.mini_devices(ui, app, menu);
+            }
+            _ => {
+                collections::back_item(ui, face);
+                self.airplay_speakers(ui, app);
+            }
+        }
+    }
+
+    /// Only computers send to AirPlay.
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+    fn mini_outputs(&mut self, ui: &mut Ui, app: &App, menu: Id) {
+        self.mini_devices(ui, app, menu);
+    }
+
+    /// The outputs of this computer, and the other ones with the app.
+    fn mini_devices(&mut self, ui: &mut Ui, app: &App, menu: Id) {
         let saved = app.services.config.lock().audio.device.clone();
         let devices = app.devices();
         let current = saved
@@ -671,7 +708,11 @@ impl GlassApp {
                 }
                 // Backends that use names as keys can list one route twice.
                 let mut seen = std::collections::HashSet::new();
-                for device in devices.iter().filter(|device| seen.insert(&device.key)) {
+                let here = |key: &str| !am_output::is_airplay(key);
+                for device in devices
+                    .iter()
+                    .filter(|device| here(&device.key) && seen.insert(&device.key))
+                {
                     let checked = current.is_some_and(|current| current.key == device.key);
                     let id = ui.make_id(&device.key);
                     let item = MenuItem::new(&device.name).checked(checked);
@@ -756,6 +797,17 @@ impl GlassApp {
         }
         if response.clicked {
             self.mini_player.wish = Some(Wish::Lyrics);
+        }
+        if !line.syllables.is_empty() {
+            if app.transport == am_audio::Transport::Playing {
+                let frame = std::time::Duration::from_millis(16);
+                ui.ctx.request_repaint_after(frame);
+            }
+            let old = ui.opacity;
+            ui.opacity *= alpha;
+            sung_line(ui, line, now, area, 12.5 * unit);
+            ui.opacity = old;
+            return;
         }
         let style = TextStyle::new(12.5 * unit).weight(Weight::Semibold);
         let color = look.tint.lerp(Color::WHITE, 0.5).fade(alpha);
@@ -1077,7 +1129,7 @@ mod tests {
                     assert!((at.cover.width() - at.cover.height()).abs() < 0.1, "{why}");
                     assert!(at.cover.min.x >= 20.0 && at.cover.min.y >= HEADER, "{why}");
                     assert!(at.title.max.y <= at.artist.min.y + 1.5 * at.unit, "{why}");
-                    assert!(at.artist.max.x < at.heart.x, "{why}");
+                    assert!(at.artist.max.x < at.star.x, "{why}");
                     if open == 0.0 {
                         assert!(at.cover.max.y + 6.0 <= at.title.min.y, "{why}");
                         assert!(at.artist.max.y <= at.bar.center().y - 6.0, "{why}");

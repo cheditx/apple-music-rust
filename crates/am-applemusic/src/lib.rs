@@ -69,6 +69,7 @@ pub use client::{is_whole_list, AppleClient, ClientConfig};
 pub use download::{download_track, DownloadReport};
 pub use error::{AppleError, Result};
 pub use key_source::{FpsKeySource, KeySource, SessionRenewal};
+pub use manifest::Choice;
 pub use model::{AlbumResource, ArtistResource, PlaylistResource, SearchResponse, SongResource};
 pub use preload::{
     PreloadContext, PreloadManager, PreloadRequest, PreloadStats, PreloadTier, PreloadedEntry,

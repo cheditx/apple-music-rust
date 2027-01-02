@@ -279,12 +279,16 @@ mod native {
     }
 
     fn picture(address: &str) -> Result<RandomAccessStreamReference> {
-        let Some(path) = address.strip_prefix("file:") else {
+        let bytes = if let Some(path) = address.strip_prefix("file:") {
+            std::fs::read(path)?
+        } else if let Some(audio) = address.strip_prefix(am_catalog::AUDIO_ART) {
+            am_local::cover(audio.as_ref())
+                .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?
+        } else {
             return RandomAccessStreamReference::CreateFromUri(&Uri::CreateUri(&HSTRING::from(
                 address,
             ))?);
         };
-        let bytes = std::fs::read(path)?;
         let stream = InMemoryRandomAccessStream::new()?;
         let writer = DataWriter::CreateDataWriter(&stream)?;
         writer.WriteBytes(&bytes)?;

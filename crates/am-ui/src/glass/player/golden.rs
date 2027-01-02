@@ -28,11 +28,27 @@ fn trailing(area: Rect, show: PlayerButtons) -> Rect {
         show.lyrics,
         show.queue,
         show.volume,
+        AIRPLAY && show.volume,
+        show.mini_player && HAS_MINI,
     ];
-    let count = buttons.into_iter().filter(|shown| *shown).count() + 2;
+    let count = buttons.into_iter().filter(|shown| *shown).count();
     let width = ((CONTROL + 4.0) * count as f32 - 4.0).max(0.0);
     let top = area.center().y - CONTROL * 0.5;
     rect(area.max.x - GAP - width, top, width, CONTROL)
+}
+
+#[test]
+fn mini_player_gives_its_place_back_to_the_song() {
+    let area = rect(0., 0., 950., 54.);
+    let mut show = PlayerButtons::default();
+    let before = song_area(area, show);
+    show.mini_player = false;
+    let after = song_area(area, show);
+    assert_eq!(after.min, before.min);
+    assert_eq!(
+        after.width() - before.width(),
+        if HAS_MINI { CONTROL + 4. } else { 0. }
+    );
 }
 
 /// The part of the bar between the transport and the buttons after the song.
@@ -81,10 +97,12 @@ impl GlassApp {
             }
             if show.volume {
                 self.volume_button(ui, app);
+                #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+                self.airplay_button(ui, app, "bar");
             }
-            if super::super::mini_player::OFFERED {
+            if show.mini_player && super::super::mini_player::OFFERED {
                 self.mini_player_button(ui, app);
-            } else if super::super::mini::OFFERED {
+            } else if show.mini_player && super::super::mini::OFFERED {
                 self.mini_button(ui);
             }
         });

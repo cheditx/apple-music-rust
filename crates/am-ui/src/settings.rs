@@ -147,6 +147,7 @@ impl App {
         };
         let keys = self.services.key_source.clone();
         let cache = self.services.ram_cache.clone();
+        let choice = self.preload_context().choice();
         Task::perform(
             async move {
                 let opened = am_applemusic::AppleTrackSource::open(
@@ -154,7 +155,7 @@ impl App {
                     &id,
                     keys,
                     None,
-                    format,
+                    choice,
                     None,
                     Some(cache),
                 );

@@ -306,7 +306,9 @@ impl Player {
         if shown.duration > 0 {
             data.insert("mpris:length", Value::from(micros(shown.duration)));
         }
-        if let Some(cover) = &shown.cover {
+        // Other programs can't read a picture that is inside an audio file.
+        let readable = |cover: &&String| !cover.starts_with(am_catalog::AUDIO_ART);
+        if let Some(cover) = shown.cover.as_ref().filter(readable) {
             data.insert("mpris:artUrl", Value::from(art_url(cover)));
         }
         data

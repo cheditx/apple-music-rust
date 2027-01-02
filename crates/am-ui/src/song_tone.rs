@@ -216,6 +216,18 @@ pub fn button(default: Color, dark: bool) -> Color {
     default.lerp(target.alpha(0.72), tone.strength)
 }
 
+/// For the plate behind a symbol that is switched on: the song, darker than the
+/// glass around it in either theme.
+pub fn plate(dark: bool) -> Color {
+    let tone = TONE.get();
+    let (default, target) = if dark {
+        (Color::gray(0.08), within(tone.color, 0.07, 0.12))
+    } else {
+        (Color::gray(0.7), within(tone.color, 0.58, 0.68))
+    };
+    mix(default, target, tone.strength)
+}
+
 /// For backgrounds, separators and highlights: a faint wash of the song.
 pub fn surface(default: Color) -> Color {
     let tone = TONE.get();

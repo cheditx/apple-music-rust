@@ -52,7 +52,7 @@ impl AppleClient {
     /// that cannot be read fails the whole list: half a library would look
     /// like one that lost its songs.
     async fn every_item<T: DeserializeOwned>(&self, path: &str) -> Result<Vec<T>> {
-        let first: Page<T> = self.library_page(path, 0).await?;
+        let first: Page<T> = self.library_page(path, 0, PAGE).await?;
         let total = first.meta.and_then(|meta| meta.total);
         let mut page = ResourceList {
             data: first.data,
@@ -62,9 +62,13 @@ impl AppleClient {
         let mut next = after(&page, 0, total);
         let mut items = std::mem::take(&mut page.data);
         if let (Some(start), Some(total)) = (next, total) {
-            let offsets = (start..total).step_by(start as usize);
+            // Pages after the first hold PAGE items each, even when the
+            // first page came back short and `start` is below PAGE.
+            let offsets = (start..total).step_by(PAGE as usize);
             let mut pages = stream::iter(offsets)
-                .map(|offset| async move { (offset, self.library_page::<T>(path, offset).await) })
+                .map(|offset| async move {
+                    (offset, self.library_stretch::<T>(path, offset, total).await)
+                })
                 .buffered(AT_ONCE);
             // A page with nothing in it: the end, unless more comes after it.
             let mut ended = false;
@@ -97,7 +101,7 @@ impl AppleClient {
         }
         // Items added in the meantime, or a list of unknown length.
         while let Some(offset) = next {
-            let page: Page<T> = self.library_page(path, offset).await?;
+            let page: Page<T> = self.library_page(path, offset, PAGE).await?;
             let mut page = ResourceList {
                 data: page.data,
                 next: page.next,
@@ -112,9 +116,42 @@ impl AppleClient {
         Ok(items)
     }
 
-    async fn library_page<T: DeserializeOwned>(&self, path: &str, offset: u32) -> Result<Page<T>> {
+    /// The `PAGE` items from `offset`. Apple can send fewer at a time and announce
+    /// the rest: that is read too, since the next stretch starts after all of them.
+    async fn library_stretch<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        offset: u32,
+        total: u32,
+    ) -> Result<Page<T>> {
+        let end = offset.saturating_add(PAGE);
+        let mut stretch: Page<T> = self.library_page(path, offset, PAGE).await?;
+        let mut at = offset;
+        while !stretch.data.is_empty() {
+            let page = ResourceList {
+                data: Vec::<T>::new(),
+                next: stretch.next.clone(),
+                href: None,
+            };
+            let Some(next) = page.next_offset(at, PAGE).filter(|n| *n < end.min(total)) else {
+                break;
+            };
+            let more: Page<T> = self.library_page(path, next, end - next).await?;
+            at = next;
+            stretch.next = more.next.filter(|_| !more.data.is_empty());
+            stretch.data.extend(more.data);
+        }
+        Ok(stretch)
+    }
+
+    async fn library_page<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        offset: u32,
+        limit: u32,
+    ) -> Result<Page<T>> {
         let _place = self.library_places.acquire().await;
-        let mut query = vec![("limit", PAGE.to_string()), ("offset", offset.to_string())];
+        let mut query = vec![("limit", limit.to_string()), ("offset", offset.to_string())];
         if path == "/v1/me/library/songs" {
             query.push(("sort", "-dateAdded".to_string()));
         }
@@ -180,6 +217,9 @@ mod tests {
     struct Server {
         songs: usize,
         total: Option<usize>,
+        first_page: usize,
+        /// The most songs in a page after the first.
+        most: usize,
         status: Mutex<HashMap<usize, Vec<u16>>>,
         asked: Mutex<Vec<usize>>,
         running: AtomicUsize,
@@ -191,9 +231,21 @@ mod tests {
         total: Option<usize>,
         status: &[(usize, &[u16])],
     ) -> (Arc<Server>, AppleClient) {
+        server_with_pages(songs, total, status, 100, 100).await
+    }
+
+    async fn server_with_pages(
+        songs: usize,
+        total: Option<usize>,
+        status: &[(usize, &[u16])],
+        first_page: usize,
+        most: usize,
+    ) -> (Arc<Server>, AppleClient) {
         let server = Arc::new(Server {
             songs,
             total,
+            first_page,
+            most,
             status: Mutex::new(status.iter().map(|(at, s)| (*at, s.to_vec())).collect()),
             asked: Default::default(),
             running: AtomicUsize::new(0),
@@ -227,7 +279,15 @@ mod tests {
                         .get_mut(&from)
                         .filter(|status| !status.is_empty())
                         .map_or(200, |status| status.remove(0));
-                    let to = (from + 100).min(server.songs);
+                    let limit = text.split("limit=").nth(1).expect("limit");
+                    let limit = limit.split(['&', ' ']).next().unwrap().parse().unwrap();
+                    let most = if from == 0 {
+                        server.first_page
+                    } else {
+                        server.most
+                    };
+                    let size = most.min(limit);
+                    let to = (from + size).min(server.songs);
                     // 299 stands for a page Apple sends with nothing in it.
                     let data: Vec<_> = (from.min(to)..to)
                         .filter(|_| status != 299)
@@ -278,6 +338,23 @@ mod tests {
         assert_eq!(server.asked.lock().len(), 13 + 2);
         let peak = server.peak.load(Ordering::SeqCst);
         assert!((2..=super::AT_ONCE).contains(&peak), "{peak}");
+    }
+
+    #[tokio::test]
+    async fn a_short_first_page_does_not_overlap_the_pages_after_it() {
+        // Apple answers the first request with 30 of 250 songs and points at
+        // offset 30; the pages after it still hold 100 each.
+        let (server, client) = server_with_pages(250, Some(250), &[], 30, 100).await;
+        assert_eq!(read(&client).await, songs(250));
+        let mut asked = server.asked.lock().clone();
+        asked.sort_unstable();
+        assert_eq!(asked, [0, 30, 130, 230]);
+    }
+
+    #[tokio::test]
+    async fn short_pages_everywhere_lose_no_song() {
+        let (_, client) = server_with_pages(950, Some(950), &[], 30, 30).await;
+        assert_eq!(read(&client).await, songs(950));
     }
 
     #[tokio::test]

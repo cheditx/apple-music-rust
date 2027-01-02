@@ -49,6 +49,10 @@ The CI must be green on the pull request, on a branch that has the latest `main`
 disable a test to get there. Pull requests are merged one at a time: whoever goes second updates
 their branch and waits for the CI again.
 
+A pull request that changes anything people can see must have pictures of it, before and after, or
+a short video of what moves: without them it isn't accepted. For a change that can't be seen, write
+"Nothing visible changes" in that section of the template.
+
 ## Versions and releases
 
 Don't change `version` in `Cargo.toml`, tag or publish a release inside a feature pull request.

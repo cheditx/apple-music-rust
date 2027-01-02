@@ -81,21 +81,80 @@ fn as_wanted(quality: &SourceQuality, wanted: AudioFormat) -> bool {
 }
 
 impl GlassApp {
-    /// A pill with the format, or its mark alone when `area` is narrow. It opens
-    /// on what is behind the name.
-    pub(super) fn sound_badge(&mut self, ui: &mut Ui, app: &App, area: Rect) {
-        let time = ui.ctx.time;
+    /// The measured sound of the song. Between two songs it stays as it is until the
+    /// next is measured.
+    fn heard_in(&mut self, app: &App, time: f64) -> Option<SourceQuality> {
         if app.now.is_none() {
             self.sound = Sound::default();
         } else if app.path.source.is_some() && app.path.source != self.sound.quality {
-            // Between two songs it stays as it is until the next is measured.
             self.sound = Sound {
                 quality: app.path.source,
                 since: time,
                 ..Default::default()
             };
         }
-        let Some(quality) = self.sound.quality else {
+        self.sound.quality
+    }
+
+    /// The format with its whole name, under the bar of the Mini Player. It opens on
+    /// what is behind it, as the badge does.
+    pub(super) fn mini_sound(
+        &mut self,
+        ui: &mut Ui,
+        app: &App,
+        center: Vec2,
+        style: TextStyle,
+        color: Color,
+    ) {
+        let Some(quality) = self.heard_in(app, ui.ctx.time) else {
+            return;
+        };
+        let (glyph, short, whole) = names(&quality);
+        // What has no mark is known by its codec.
+        let text = if glyph.is_some() { &whole } else { &short };
+        let label = ui.layout_text(text, &style);
+        let height = style.size * 0.72;
+        let mark = glyph.map_or(0.0, |glyph| glyph.width(height));
+        let gap = if glyph.is_some() {
+            style.size * 0.4
+        } else {
+            0.0
+        };
+        let size = vec2(mark + gap + label.size.x, label.size.y);
+        let area = Rect::from_center_size(center, size);
+        let id = ui.make_id("mini-sound");
+        let response = ui.interact(id, area.expand2(vec2(6.0, 3.0)), Sense::Click);
+        ui.focusable(id);
+        ui.ctx.access_label(id, &whole);
+        let color = if response.hovered {
+            ui.ctx.cursor = rust_glass::context::Cursor::Pointer;
+            Color::WHITE
+        } else {
+            color
+        };
+        if let Some(glyph) = glyph {
+            let at = vec2(area.min.x, center.y - height * 0.5);
+            glyph.draw(ui, at, height, color);
+        }
+        let at = vec2(area.min.x + mark + gap, area.min.y);
+        ui.painter().text(at, &label, color);
+        ui.focus_ring(id, area.expand2(vec2(5.0, 2.0)), Corner::Capsule);
+
+        let menu = Id::new("mini-sound-details");
+        if response.clicked {
+            ui.ctx.toggle_popup(menu);
+        }
+        let width = (ui.ctx.screen.width() - 28.0).min(268.0);
+        popup(ui.ctx, menu, area, width, |ui| {
+            self.sound_details(ui, app, menu, &quality, &whole);
+        });
+    }
+
+    /// A pill with the format, or its mark alone when `area` is narrow. It opens
+    /// on what is behind the name.
+    pub(super) fn sound_badge(&mut self, ui: &mut Ui, app: &App, area: Rect) {
+        let time = ui.ctx.time;
+        let Some(quality) = self.heard_in(app, time) else {
             return;
         };
         let (glyph, short, whole) = names(&quality);

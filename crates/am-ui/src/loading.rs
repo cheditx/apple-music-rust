@@ -300,7 +300,7 @@ impl App {
         let keys = self.services.key_source.clone();
         let ram_cache = self.services.ram_cache.clone();
         let preload_context = self.preload_context();
-        let format = preload_context.format();
+        let choice = preload_context.choice();
         let slot = SourceSlot::new();
         let source = slot.clone();
         let id = track.id.0.clone();
@@ -325,7 +325,7 @@ impl App {
                 &id,
                 keys,
                 None,
-                format,
+                choice,
                 None,
                 Some(ram_cache),
             );

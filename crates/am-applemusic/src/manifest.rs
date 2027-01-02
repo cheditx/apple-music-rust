@@ -299,12 +299,57 @@ pub fn parse_media(text: &str) -> MediaPlaylist {
     out
 }
 
+/// The sample rates of ALAC on Apple Music.
+const RATES: [u32; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+
+/// The format a song is asked for in, and the rates its samples can be played at
+/// as they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Choice {
+    pub format: AudioFormat,
+    /// A bit for each of `RATES`; none when any rate will do.
+    rates: u8,
+}
+
+impl From<AudioFormat> for Choice {
+    fn from(format: AudioFormat) -> Self {
+        Self { format, rates: 0 }
+    }
+}
+
+impl Choice {
+    /// For a device that plays nothing but these rates. An empty list tells nothing
+    /// of it.
+    pub fn at_rates(self, device: impl IntoIterator<Item = u32>) -> Self {
+        let bit = |rate| RATES.iter().position(|known| *known == rate);
+        let rates = device.into_iter().filter_map(bit);
+        Self {
+            rates: rates.fold(0, |all, bit| all | 1 << bit),
+            ..self
+        }
+    }
+
+    pub(crate) fn rates(self) -> u8 {
+        self.rates
+    }
+
+    fn plays(self, rate: u32) -> bool {
+        let known = RATES.iter().position(|known| *known == rate);
+        self.rates == 0 || known.is_some_and(|bit| self.rates & 1 << bit != 0)
+    }
+}
+
 /// Chooses the rendition for the format the listener wants.
+///
+/// A lossless one the device can play as it is comes before a better one that the
+/// system would have to convert.
 ///
 /// The Dolby streams themselves (EC-3, AC-3) cannot be decoded here, so they come
 /// after everything else: `Dolby` takes the Atmos mix that Apple renders to two
 /// channels. A song without the wanted format gets the best of the others.
-pub fn select_rendition(master: &MasterPlaylist, format: AudioFormat) -> Option<&Rendition> {
+pub fn select_rendition(master: &MasterPlaylist, choice: impl Into<Choice>) -> Option<&Rendition> {
+    let choice = choice.into();
+    let format = choice.format;
     master
         .renditions
         .iter()
@@ -329,7 +374,8 @@ pub fn select_rendition(master: &MasterPlaylist, format: AudioFormat) -> Option<
                 _ if rendered => (5, bitrate, 0),
                 _ => (3, bitrate, 0),
             };
-            (rank, first, then)
+            let converted = quality.codec == Codec::Alac && !choice.plays(quality.sample_rate);
+            (rank, converted, first, then)
         })
 }
 
@@ -448,6 +494,26 @@ mod tests {
             select_rendition(&master, AudioFormat::Lossless).map(|r| r.quality.sample_rate),
             Some(44_100)
         );
+    }
+
+    #[test]
+    fn a_device_gets_the_best_rate_it_can_play() {
+        let all = [44_100, 96_000, 192_000].map(|rate| {
+            format!("#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO=\"audio-alac-stereo-{rate}-24\"\nhttps://{rate}\n")
+        });
+        let chosen = |lines: &[String], rates: &[u32]| {
+            let choice = Choice::from(AudioFormat::HiRes).at_rates(rates.iter().copied());
+            let master = parse_master(&lines.concat());
+            select_rendition(&master, choice).map(|r| r.quality.sample_rate)
+        };
+        // The speakers of a Mac stop at 96 kHz.
+        let mac = [44_100, 48_000, 88_200, 96_000];
+        assert_eq!(chosen(&all, &mac), Some(96_000));
+        assert_eq!(chosen(&all, &[44_100, 48_000]), Some(44_100));
+        assert_eq!(chosen(&all, &[44_100, 192_000, 384_000]), Some(192_000));
+        // Nothing is known of the device, or no rate of the song suits it.
+        assert_eq!(chosen(&all, &[]), Some(192_000));
+        assert_eq!(chosen(&all[2..], &mac), Some(192_000));
     }
 
     #[test]

@@ -7,7 +7,6 @@ use rust_glass::Painter;
 
 use super::{GlassApp, Look};
 use crate::song_tone;
-use crate::theme::colors;
 
 /// Behind a song without a cover.
 const NO_COVER: Color = Color::hex(0x6A6A70);
@@ -190,13 +189,14 @@ pub(super) fn dots(ui: &mut Ui, center: Vec2, size: f32, color: Color) {
     }
 }
 
-pub(super) fn heart(ui: &mut Ui, center: Vec2, size: f32, favourite: bool) {
-    let (icon, size, color) = if favourite {
-        (Icon::Heart, size, colors::FAVOURITE)
+/// The star of a favourite song, filled when it is one.
+pub(super) fn star(ui: &mut Ui, center: Vec2, size: f32, favourite: bool) {
+    let icon = if favourite {
+        Icon::Star
     } else {
-        (Icon::HeartOutline, size * 0.96, Color::WHITE)
+        Icon::StarOutline
     };
-    ui.painter().icon(center, size, icon, color);
+    ui.painter().icon(center, size, icon, Color::WHITE);
 }
 
 /// A pin: the window stays above the others.

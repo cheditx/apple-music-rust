@@ -64,6 +64,16 @@ The automatic tests do not replace a check with a real account and a real
 audio device. If your change touches sign-in, sync, or playback, say in the
 pull request what you tested by hand, and on which system.
 
+### Show what changes on screen
+
+A pull request that changes anything people can see must show it: pictures
+before and after, or a short video for an animation or a gesture. Use the real
+app, or the previews the GPU tests write in `target/ui-previews`. Without them
+the pull request is not accepted. Check that they show nothing private.
+
+A change that can't be seen, such as one to playback, sync, tests or the build,
+needs none: write "Nothing visible changes" instead.
+
 ## Never commit or attach
 
 Passwords, cookies, tokens, `session.json`, device files, account

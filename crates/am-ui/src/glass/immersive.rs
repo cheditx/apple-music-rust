@@ -45,6 +45,8 @@ pub(super) struct Immersive {
     /// Rows scrolled past, and the song for which they were.
     queue_scroll: f32,
     queue_song: String,
+    /// Where the queue ends on its right.
+    queue_edge: f32,
     /// The song of the queue being carried to another place.
     pub(super) reorder: reorder::Reorder,
     /// The song on screen and when it started to be shown.
@@ -411,7 +413,14 @@ impl GlassApp {
             ui.ctx
                 .animate_bool(Id::new("immersive-covers"), covers, Tuning::new(0.45, 1.0));
         if covers_shown > 0.01 {
-            self.cover_flow(ui, app, stage, covers_shown.min(1.0), covers);
+            // Beside the queue, never over it.
+            let edge = self.big_player.immersive.queue_edge + 24.0;
+            let from = stage.min.x + (edge - stage.min.x).max(0.0) * queue.clamp(0.0, 1.0);
+            let beside = Rect {
+                min: vec2(from, stage.min.y),
+                max: stage.max,
+            };
+            self.cover_flow(ui, app, beside, covers_shown.min(1.0), covers);
         }
         if let Some((line, group, chunk)) = words.filter(|_| parts.lyrics && covers_shown < 0.6) {
             let alpha = 1.0 - covers_shown / 0.6;
@@ -843,6 +852,10 @@ impl GlassApp {
             }
         }
 
+        let list = column.bounds(place(rect(-5.0, 0.0, WIDTH + 5.0, height / unit)));
+        let front_edge = front.bounds(place(card)).max.x;
+        self.big_player.immersive.queue_edge = list.max.x.max(front_edge);
+
         self.queue_card(ui, app, now, place(card), front, unit, ink, shown, turn);
         self.drop_immersive_row(ui, app, column, unit);
     }
@@ -1157,14 +1170,20 @@ impl GlassApp {
         } else {
             (single, 0)
         };
-        let compact = stage.width() < COMPACT_WIDTH;
+        let compact = ui.ctx.screen.width() < COMPACT_WIDTH;
         let (side, centre) = if compact {
             // The caption is in the transport, even when lyrics take over.
             let side = (stage.height() * 0.84).min(stage.width() * 0.68);
             (side, stage.center())
         } else {
+            // With less than the whole window, all seven stay inside.
+            let share = if stage.width() < ui.ctx.screen.width() - 1.0 {
+                0.25
+            } else {
+                0.34
+            };
             let side = (stage.height() * 0.62)
-                .min(stage.width() * 0.34)
+                .min(stage.width() * share)
                 .clamp(60.0, 420.0);
             (
                 side,
@@ -1185,6 +1204,19 @@ impl GlassApp {
             let far = |index: usize| (index as f32 - middle).abs();
             far(b).total_cmp(&far(a)).then(a.cmp(&b))
         });
+        // Beside the queue they fade out before its words.
+        let whole = ui.mask;
+        if !compact && stage.width() < ui.ctx.screen.width() - 1.0 {
+            let fade = rust_glass::paint::Feather {
+                left: side * 0.75,
+                ..rust_glass::paint::Feather::default()
+            };
+            let room = Rect {
+                min: vec2(stage.min.x, ui.ctx.screen.min.y),
+                max: ui.ctx.screen.max,
+            };
+            ui.mask = ui.painter().add_mask(room, 0.0, false, fade);
+        }
         for &index in visible.iter() {
             let track = &tracks[index];
             let offset = index as f32 - middle;
@@ -1231,6 +1263,7 @@ impl GlassApp {
                 self.send(app.play_queue_row(index));
             }
         }
+        ui.mask = whole;
         if compact {
             return;
         }
@@ -1308,6 +1341,8 @@ impl GlassApp {
             (false, true, false) | (false, false, true) => 40.0,
             (false, false, false) => 0.0,
         };
+        let airplay = super::player::AIRPLAY && wide && show.volume;
+        let right = if airplay { right + 36.0 } else { right };
         let from = transport.max.x + 10.0;
         let well = rect(
             from,
@@ -1321,6 +1356,10 @@ impl GlassApp {
             ui.row_in_rect("immersive-volume", volume, |ui| {
                 if show.volume {
                     self.volume_bar(ui, app, 80.0);
+                }
+                #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+                if airplay {
+                    self.airplay_button(ui, app, "immersive");
                 }
                 if show.effects {
                     self.effects_button(ui, app, "immersive");

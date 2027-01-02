@@ -559,8 +559,6 @@ pub enum Message {
     },
     /// Connect to the library again, after a failure.
     RetryLibraryLink,
-    /// Give up on the saved credentials and ask for new ones.
-    SignInAgain,
     /// The `media-user-token` of a sign-in on the web: the temporary way in.
     ConnectWeb(String),
     AccountSyncLoaded {
@@ -600,6 +598,11 @@ pub enum Message {
     ArtistLoaded {
         name: String,
         result: Result<Box<am_applemusic::artist::ArtistPage>, String>,
+    },
+    ArtistWordmark {
+        name: String,
+        id: String,
+        mark: Option<am_applemusic::artist::Wordmark>,
     },
     /// First card shown of one row of an artist page.
     ArtistRow {
@@ -783,6 +786,7 @@ pub enum Message {
     },
     Tick,
     WindowResized(f32, f32),
+    SidebarResized(Option<u16>),
     RestoreSession,
     Engine(Event),
     ScrubberMoved(f32),
@@ -852,6 +856,7 @@ pub enum Message {
     LoginCodeSubmit,
     /// Asks for the verification code by SMS.
     LoginSendSms,
+    LoginSmsSent(Result<am_auth::PendingTwoFactor, String>),
     /// Goes back from the verification code to the email and password.
     LoginCancelled,
     /// Language asked to the Apple Music catalog.
@@ -1155,7 +1160,7 @@ const WATCHED_SYNC_SAFETY_INTERVAL: Duration = Duration::from_secs(180);
 /// Pause before the change listener reconnects after a failure.
 const WATCH_RETRY_DELAY: Duration = Duration::from_secs(60);
 
-/// Pause before trying again while the app is closed off for lack of a library.
+/// Pause before trying again while the library can't be reached or refuses.
 const LINK_RETRY_DELAY: Duration = Duration::from_secs(15);
 /// How many times an overloaded library is tried before the app closes: more
 /// than a minute.
@@ -1164,8 +1169,8 @@ const LINK_TRIES: u32 = 9;
 const LINK_TIMEOUT: Duration = Duration::from_secs(45);
 const WATCH_TIMEOUT: Duration = Duration::from_secs(90);
 
-/// Whether the account's library answers over DAAP. The app needs it: without
-/// it only the sign-in or a page to try again is shown.
+/// Whether the account's library answers over DAAP. Without an answer the app
+/// opens with what is on this computer; refused, only the sign-in is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum LibraryLink {
     /// Not known yet: the first connection is under way.
@@ -1177,13 +1182,13 @@ pub(crate) enum LibraryLink {
     /// Apple's servers are overloaded, as they can be right after a sign-in.
     /// The app opens anyway while it is tried again: so many times until now.
     Delayed(u32),
-    /// It has not answered since the app started.
+    /// It has not answered since the app started: offline, as far as the account goes.
     Unreachable,
 }
 
 impl LibraryLink {
     pub(crate) fn blocked(self) -> bool {
-        matches!(self, Self::SignInNeeded | Self::Unreachable)
+        matches!(self, Self::SignInNeeded)
     }
 
     /// The state after a failed connection. A library that has answered once
@@ -1482,6 +1487,7 @@ pub struct App {
     station_generation: u64,
     /// Logical client size used when the next window is created.
     window_size: Option<(f32, f32)>,
+    sidebar_width: Option<u16>,
     /// Restores the saved position only for the track that requested it.
     pending_restore: Option<PendingRestore>,
     /// The first session restore waits for the offline registry.
@@ -1533,6 +1539,8 @@ pub struct App {
     lyrics_missing: bool,
     /// Addresses whose image the interface already holds.
     artwork_loaded: HashSet<String>,
+    /// Addresses of local songs that turned out to have no picture.
+    artwork_absent: HashSet<String>,
     recently_added: Vec<Track>,
     artwork_pending: HashSet<String>,
     detail_artwork: Option<Artwork>,
@@ -1812,6 +1820,7 @@ impl App {
             shared_songs: std::collections::HashSet::new(),
             station_generation,
             window_size: session.window_size,
+            sidebar_width: session.sidebar_width,
             pending_restore,
             startup_restore_pending: true,
             suppress_track_end: false,
@@ -1871,6 +1880,7 @@ impl App {
             lyrics: Vec::new(),
             lyrics_missing: false,
             artwork_loaded: HashSet::new(),
+            artwork_absent: HashSet::new(),
             recently_added: Vec::new(),
             artwork_pending: HashSet::new(),
             detail_artwork: None,
@@ -1925,10 +1935,17 @@ impl App {
             preferences: Default::default(),
         };
         let saved = app.load_song_sound();
+        // The versions of the songs follow the rates of the device.
+        let outputs = if app.is_direct() {
+            Task::done(Message::LoadDevices)
+        } else {
+            Task::none()
+        };
         (
             app,
             Task::batch([
                 saved,
+                outputs,
                 restore_library,
                 Task::done(Message::RefreshLibrary),
                 Task::done(Message::LoadDownloads),
@@ -1973,6 +1990,7 @@ impl App {
     fn session_state(&self) -> session::SessionState {
         let mut state = session::SessionState {
             window_size: self.window_size,
+            sidebar_width: self.sidebar_width,
             screen: self.screen.clone(),
             queue: self.queue.clone(),
             queue_entries: self.queue_entries.clone(),
@@ -2031,6 +2049,7 @@ impl App {
     /// Do the small comparisons first, so a changed route or song is cheap.
     fn same_session_base(&self, state: &session::SessionState) -> bool {
         state.window_size == session::window_size(self.window_size)
+            && state.sidebar_width == self.sidebar_width
             && state.screen == self.screen
             && state.collapsed_sections == self.collapsed_sections
             && state.pins_closed == self.pins_closed
@@ -3005,10 +3024,6 @@ impl App {
                 self.daap_watch_retry_at = None;
                 return self.start_daap_watch().unwrap_or_else(Task::none);
             }
-            Message::SignInAgain => {
-                self.library_link = LibraryLink::SignInNeeded;
-                self.silence_if_closed();
-            }
             Message::DaapWatchStep {
                 generation,
                 handoff,
@@ -3026,10 +3041,21 @@ impl App {
                 let mut late = Task::none();
                 if outcome.is_ok() && self.library_link != LibraryLink::SignInNeeded {
                     // What only the library knows could not be read before.
-                    if matches!(self.library_link, LibraryLink::Delayed(_)) {
+                    if matches!(
+                        self.library_link,
+                        LibraryLink::Delayed(_) | LibraryLink::Unreachable
+                    ) {
                         self.last_account_sync = None;
                         self.last_pins_sync = None;
                         late = Task::done(Message::LoadNativeStations);
+                    }
+                    // Opened offline: what needs Apple is asked for now.
+                    if self.library_link == LibraryLink::Unreachable {
+                        late = Task::batch([
+                            late,
+                            Task::done(Message::LoadPlaylists),
+                            Task::done(Message::LoadHome),
+                        ]);
                     }
                     self.library_link = LibraryLink::Ready;
                 }
@@ -3079,9 +3105,18 @@ impl App {
                     }) => {
                         tracing::warn!(%reason, needs_sign_in, "DAAP does not answer");
                         self.daap_watch_healthy = false;
-                        self.library_link = self.library_link.failed(needs_sign_in, busy);
+                        let was = self.library_link;
+                        self.library_link = was.failed(needs_sign_in, busy);
+                        let offline = self.library_link == LibraryLink::Unreachable;
+                        if offline && was != LibraryLink::Unreachable {
+                            self.status = Some(
+                                tr("Apple Music isn’t answering. Trying again shortly.").into(),
+                            );
+                        }
                         let delay = if let LibraryLink::Delayed(tries) = self.library_link {
                             Duration::from_secs(u64::from(tries) * 2 + 1).min(LINK_RETRY_DELAY)
+                        } else if offline {
+                            LINK_RETRY_DELAY
                         } else if self.library_link.blocked() {
                             self.video.open = None;
                             self.silence_if_closed();
@@ -3428,7 +3463,17 @@ impl App {
             Message::OpenArtistPage { id, name } => return self.open_artist_page(id, name),
             Message::ArtistLoaded { name, result } => {
                 self.artist_loaded(name.clone(), result);
-                return self.look_up_release(&name);
+                return Task::batch([self.look_up_release(&name), self.artist_wordmark(&name)]);
+            }
+            Message::ArtistWordmark { name, id, mark } => {
+                if let Some(page) = self
+                    .artists
+                    .pages
+                    .get_mut(&name)
+                    .filter(|p| p.id == id && p.wordmark.is_none())
+                {
+                    page.wordmark = mark;
+                }
             }
             Message::ArtistRow { artist, row, first } => {
                 return self.turn_artist_row(artist, row, first);
@@ -4230,6 +4275,7 @@ impl App {
                 }
                 Err(e) => self.error = Some(e),
             },
+            Message::SidebarResized(width) => self.sidebar_width = width,
             Message::WindowResized(width, height) => {
                 if width.is_finite()
                     && height.is_finite()
@@ -4790,11 +4836,24 @@ impl App {
                             .await?
                             .send_sms(pending)
                             .await
-                            .map(am_auth::Outcome::TwoFactor)
                             .map_err(sign_in_error::explain)
                     },
-                    Message::LoginStarted,
+                    Message::LoginSmsSent,
                 );
+            }
+            Message::LoginSmsSent(result) => {
+                self.account_busy = false;
+                match result {
+                    Ok(pending) => {
+                        self.pending_2fa = Some(pending);
+                        self.status = Some(tr("enter the two-factor code").into());
+                    }
+                    // The code of a device is still good.
+                    Err(error) => {
+                        tracing::warn!(%error, "no SMS");
+                        self.error = Some(lang::known(error));
+                    }
+                }
             }
             Message::LoginCancelled => {
                 self.pending_2fa = None;
@@ -5021,7 +5080,10 @@ impl App {
             Event::DefaultOutputChanged => {
                 // The list of the outputs says which one it is.
                 let page = self.preferences.page;
-                if self.screen == Screen::Settings && page == Some(preferences::Page::Quality) {
+                let listed =
+                    self.screen == Screen::Settings && page == Some(preferences::Page::Quality);
+                // The versions of the songs follow the rates of the device.
+                if listed || self.is_direct() {
                     return Task::done(Message::LoadDevices);
                 }
             }
@@ -5347,6 +5409,11 @@ impl App {
         }
     }
 
+    /// Leaves out the cover of a local song that turned out to have none.
+    pub(crate) fn present<'a>(&self, artwork: Option<&'a Artwork>) -> Option<&'a Artwork> {
+        artwork.filter(|artwork| !self.artwork_absent.contains(&artwork.url_template))
+    }
+
     /// Starts loading artwork in the background; already-cached urls are skipped.
     fn load_artwork(&mut self, artwork: Option<&Artwork>) -> Task<Message> {
         let Some(artwork) = artwork else {
@@ -5470,6 +5537,11 @@ async fn download_artwork(
     if let Some(path) = url.strip_prefix("file:") {
         let bytes = tokio::fs::read(path).await.unwrap_or_default();
         return (cache_key, bytes);
+    }
+    if let Some(audio) = url.strip_prefix(am_catalog::AUDIO_ART) {
+        let audio = PathBuf::from(audio);
+        let cover = tokio::task::spawn_blocking(move || am_local::cover(&audio)).await;
+        return (cache_key, cover.ok().flatten().unwrap_or_default());
     }
     if let Some(bytes) = artwork_disk::read(&dir, &cache_key).await {
         return (cache_key, bytes);
@@ -5975,9 +6047,10 @@ impl App {
                 .downloaded_group(id)
                 .and_then(|(group, _)| group.artwork.as_ref());
         }
-        self.detail_artwork
-            .as_ref()
-            .or_else(|| self.detail_tracks.iter().find_map(|t| t.artwork.as_ref()))
+        self.present(self.detail_artwork.as_ref()).or_else(|| {
+            let mut covers = self.detail_tracks.iter().map(|t| t.artwork.as_ref());
+            covers.find_map(|cover| self.present(cover))
+        })
     }
 
     pub(crate) fn queue(&self) -> &[Track] {
@@ -6864,9 +6937,11 @@ mod artwork_cache_tests {
     }
 
     #[test]
-    fn only_a_library_that_never_answered_or_refuses_closes_the_app() {
+    fn only_a_refusal_closes_the_app() {
         use crate::LibraryLink;
         assert!(!LibraryLink::Checking.blocked() && !LibraryLink::Ready.blocked());
+        // Without internet the app still opens, with what is on this computer.
+        assert!(!LibraryLink::Unreachable.blocked());
         assert_eq!(
             LibraryLink::Checking.failed(false, false),
             LibraryLink::Unreachable

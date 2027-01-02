@@ -5,7 +5,7 @@ use am_core::effect::{Effect, SavedEffect, MOST_EFFECTS};
 use rust_glass::prelude::*;
 
 use super::form::field;
-use super::player::bare_button;
+use super::player::switched_button;
 use super::GlassApp;
 use crate::lang::tr;
 use crate::song_sound::SoundMsg;
@@ -47,13 +47,9 @@ impl GlassApp {
     /// Lit while something is done to the songs. Opens the panel.
     pub(super) fn effects_button(&mut self, ui: &mut Ui, app: &App, key: &str) {
         let enabled = app.now.is_some();
-        let (area, color, clicked) = bare_button(ui, tr("Effects"), enabled);
+        let on = enabled && !app.effect().is_plain();
+        let (area, color, clicked) = switched_button(ui, tr("Effects"), enabled, on);
         let id = Id::new("player-effects").with(key);
-        let color = if app.effect().is_plain() || !enabled {
-            color
-        } else {
-            crate::song_tone::accent(colors::SYSTEM_BLUE)
-        };
         ui.painter().icon(area.center(), 17.0, Icon::Sliders, color);
         if clicked {
             ui.ctx.toggle_popup(id);

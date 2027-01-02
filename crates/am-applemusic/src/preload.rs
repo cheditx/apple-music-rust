@@ -22,6 +22,7 @@ use tokio::sync::{watch, Semaphore};
 use crate::client::AppleClient;
 use crate::error::{AppleError, Result};
 use crate::key_source::KeySource;
+use crate::manifest::Choice;
 use crate::stream::{self, RamCachePolicy, StreamPlan};
 use crate::track::AppleTrackSource;
 
@@ -116,7 +117,7 @@ fn format_tag(format: AudioFormat) -> u8 {
 /// so stale assets are invalidated immediately.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreloadContext {
-    format: AudioFormat,
+    choice: Choice,
     exclusive: bool,
     device: Option<String>,
 }
@@ -124,20 +125,31 @@ pub struct PreloadContext {
 impl PreloadContext {
     pub fn new(format: AudioFormat, exclusive: bool, device: Option<String>) -> Self {
         Self {
-            format,
+            choice: format.into(),
             exclusive,
             device,
         }
     }
 
+    /// For a device that plays nothing but these rates: see [`Choice::at_rates`].
+    pub fn at_rates(mut self, device: impl IntoIterator<Item = u32>) -> Self {
+        self.choice = self.choice.at_rates(device);
+        self
+    }
+
     pub fn format(&self) -> AudioFormat {
-        self.format
+        self.choice.format
+    }
+
+    pub fn choice(&self) -> Choice {
+        self.choice
     }
 }
 
 impl Hash for PreloadContext {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        format_tag(self.format).hash(state);
+        format_tag(self.choice.format).hash(state);
+        self.choice.rates().hash(state);
         self.exclusive.hash(state);
         self.device.hash(state);
     }
@@ -932,7 +944,7 @@ impl PreloadManager {
             fetched_at,
             ttl: existing_ttl,
         } = job;
-        let format = context.format();
+        let choice = context.choice();
         let state = self.state.clone();
         let semaphore = self.semaphore.clone();
         tokio::spawn(async move {
@@ -959,7 +971,7 @@ impl PreloadManager {
                     let work = async {
                         let http = client.http_client();
                         let resolved =
-                            stream::resolve_playlist(&client, keys, &req.song_id, None, format)
+                            stream::resolve_playlist(&client, keys, &req.song_id, None, choice)
                                 .await?;
                         if resolved.live.is_some() {
                             return Err(AppleError::NoRendition("live stream".into()));

@@ -126,3 +126,89 @@ async fn songs_of_the_immersive_queue_are_dragged() {
     assert_eq!(sent(&app), (None, true));
     services.engine.shutdown();
 }
+
+/// The covers stay beside the queue, flat or tilted: each row is clicked up to
+/// its end.
+#[tokio::test]
+#[ignore = "requires a GPU"]
+async fn the_covers_leave_the_immersive_queue_free() {
+    for (depth, width, height) in [
+        (false, 1440, 900),
+        (true, 1440, 900),
+        (true, 1100, 688),
+        (true, 1920, 1080),
+        (true, 2560, 1080),
+    ] {
+        let services = services().await;
+        services.config.lock().ui.immersive = am_config::ImmersiveConfig {
+            covers: true,
+            lyrics: false,
+            queue: true,
+            queue_depth: depth,
+            ..Default::default()
+        };
+        let mut app = preview_app(services.clone());
+        {
+            let mut state = app.app.lock();
+            state.queue = (0..30)
+                .map(|index| am_core::Track {
+                    id: am_core::Id::new(format!("queued-{index}")),
+                    title: format!("Queued {index} with a title longer than its row"),
+                    artist: "Aurora Quartet & The Long Evening Orchestra".into(),
+                    ..track(0)
+                })
+                .collect();
+            state.number_received_queue();
+            state.queue_index = 8;
+            state.now = state.queue.get(8).cloned();
+        }
+        app.big_player.open = true;
+        let mut host = Headless::new(width, height, 1.0).expect("GPU headless renderer");
+        app.setup(&mut host.ctx);
+        let image = host.ctx.add_image(256, 256, cover_pixels());
+        for cover in [
+            "preview://cover/800/800".into(),
+            artwork().sized(ARTWORK_DETAIL_SIZE),
+        ] {
+            app.covers.insert(cover, image, None);
+        }
+        host.settle(&mut app, 2.0);
+        let folder =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-previews");
+        std::fs::create_dir_all(&folder).expect("preview folder");
+        let kind = if depth { "3d" } else { "2d" };
+        let path = folder.join(format!("immersive-covers-queue-{kind}-{width}.png"));
+        let color = image::ColorType::Rgba8;
+        image::save_buffer(path, &host.pixels(), width, height, color).expect("preview");
+
+        let (input, mut messages) = tokio::sync::mpsc::unbounded_channel();
+        app.input = input;
+        let rows = app.big_player.immersive.reorder.rows.len();
+        assert!(rows > 3);
+        for place in 0..rows {
+            let seen = {
+                let area = row(&app, place);
+                vec2(area.max.x - 8.0, area.center().y)
+            };
+            while messages.try_recv().is_ok() {}
+            for event in [
+                Event::PointerMoved(seen),
+                Event::PointerDown,
+                Event::PointerUp,
+            ] {
+                host.step(&mut app, FRAME, &[event]);
+            }
+            let mut played = false;
+            while let Ok(message) = messages.try_recv() {
+                if let Message::PlayQueueRow(row) = message {
+                    let state = app.app.lock();
+                    let upcoming = row.upcoming(&state.queue_entries, state.queue_index);
+                    played |= upcoming == Some(place);
+                }
+            }
+            assert!(played, "row {place}, depth {depth}, width {width}");
+            host.step(&mut app, FRAME, &[Event::PointerMoved(vec2(1.0, 1.0))]);
+        }
+        services.engine.shutdown();
+    }
+}

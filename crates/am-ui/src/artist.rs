@@ -99,6 +99,32 @@ impl App {
         Task::batch([navigate, load])
     }
 
+    /// Only a newly loaded artist page can start this lookup. Back uses the
+    /// page cache, including a missing wordmark. Never hold up the songs.
+    pub(crate) fn artist_wordmark(&self, name: &str) -> Task<Message> {
+        let Some(page) = self.artists.pages.get(name) else {
+            return Task::none();
+        };
+        if page.wordmark.is_some()
+            || !matches!(&self.screen, Screen::Artist(current) if current == name)
+        {
+            return Task::none();
+        }
+        let Some(url) = page.url.clone() else {
+            return Task::none();
+        };
+        let client = self.services.artwork_http.clone();
+        let id = page.id.clone();
+        let name = name.to_owned();
+        Task::perform(
+            async move {
+                let mark = am_applemusic::artist::Wordmark::on_page(&client, &url, &id).await;
+                (id, mark)
+            },
+            move |(id, mark)| Message::ArtistWordmark { name, id, mark },
+        )
+    }
+
     /// Asks Apple whether the release on the card of an artist's page is in the
     /// library already.
     pub(crate) fn look_up_release(&mut self, name: &str) -> Task<Message> {

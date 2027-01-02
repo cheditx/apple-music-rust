@@ -76,7 +76,7 @@ impl GlassApp {
         metrics: Metrics,
     ) {
         self.page_turn = None;
-        if ui.ctx.theme.reduce_motion || !theme::golden() {
+        if ui.ctx.theme.reduce_motion || !theme::golden() || self.lyrics_view.transition.moving() {
             return;
         }
         let returned = app.history.len() < depth;

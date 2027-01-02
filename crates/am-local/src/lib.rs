@@ -7,7 +7,7 @@
 
 mod custom;
 
-pub use custom::{embedded_cover, load_custom, save_custom, CustomError, CustomTrack};
+pub use custom::{cover, embedded_cover, load_custom, save_custom, CustomError, CustomTrack};
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

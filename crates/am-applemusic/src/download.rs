@@ -45,7 +45,8 @@ pub async fn download_track(
         tokio::fs::create_dir_all(parent).await?;
     }
     let resolved =
-        crate::stream::resolve_playlist(client, keys, song_id, quality.as_ref(), format).await?;
+        crate::stream::resolve_playlist(client, keys, song_id, quality.as_ref(), format.into())
+            .await?;
     let file_extension = resolved
         .plain_file_url
         .as_deref()

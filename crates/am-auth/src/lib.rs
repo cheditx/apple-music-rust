@@ -237,10 +237,24 @@ impl SignIn {
 
     /// Password step through GrandSlam SRP. An account without trusted devices
     /// gets its code by SMS, asked for here.
+    ///
+    /// Apple sometimes refuses to text it, also to who has devices. The password was
+    /// right: the code is asked for all the same, since a device can show one.
     pub async fn begin(&self) -> Result<Outcome, AuthError> {
         match self.password_step().await? {
             (Outcome::TwoFactor(pending), true) => {
-                Ok(Outcome::TwoFactor(self.send_sms(pending).await?))
+                let pending = match self.send_sms(pending.clone()).await {
+                    Ok(texted) => texted,
+                    Err(error) => {
+                        tracing::warn!(%error, "no SMS, a code of a device is asked for");
+                        let code_sent = self.push_code(&pending).await;
+                        PendingTwoFactor {
+                            code_sent,
+                            ..pending
+                        }
+                    }
+                };
+                Ok(Outcome::TwoFactor(pending))
             }
             (outcome, _) => Ok(outcome),
         }
@@ -260,6 +274,22 @@ impl SignIn {
             sms: Some(phone),
             ..pending
         })
+    }
+
+    /// Asks Apple to show a code on the devices of the account. Returns whether it
+    /// said yes.
+    async fn push_code(&self, pending: &PendingTwoFactor) -> bool {
+        let Some(device) = self.device.as_ref() else {
+            return false;
+        };
+        let token = &pending.identity_token;
+        match gsa::push_code(&self.http, device, now_seconds(), token).await {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::warn!(%error, "no code on the devices");
+                false
+            }
+        }
     }
 
     /// The outcome of the password, and whether the code can only go by SMS.

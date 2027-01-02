@@ -110,6 +110,7 @@ thread_local! {
     static STYLE: Cell<DesignStyle> = const { Cell::new(DesignStyle::LiquidGlass) };
     /// The look of the sidebar and of the player bar.
     static INTERFACE: Cell<InterfaceStyle> = const { Cell::new(InterfaceStyle::Classic) };
+    static SIDEBAR: Cell<Option<f32>> = const { Cell::new(None) };
 }
 
 /// Draws every material made from now on in this style.
@@ -120,6 +121,7 @@ pub fn set_style(style: DesignStyle) {
 /// Lays out every frame made from now on in this look.
 pub fn set_interface(style: InterfaceStyle) {
     INTERFACE.set(style);
+    SIDEBAR.set(None);
 }
 
 /// Whether the sidebar and the player bar follow Music on macOS 27.
@@ -276,6 +278,10 @@ pub fn lens() -> Material {
 
 /// Width of the sidebar; its separator sits right after it.
 pub fn sidebar_width() -> f32 {
+    SIDEBAR.get().unwrap_or_else(default_sidebar_width)
+}
+
+pub(crate) fn default_sidebar_width() -> f32 {
     if golden() {
         208.0
     } else {
@@ -283,8 +289,14 @@ pub fn sidebar_width() -> f32 {
     }
 }
 
+/// Keep the sidebar, album headers, lyrics and player on one boundary for this frame.
+pub(crate) fn place_sidebar(width: f32) {
+    SIDEBAR.set(Some(width));
+}
+
 /// The width of the classic sidebar.
 pub const SIDEBAR_WIDTH: f32 = 240.0;
+pub(crate) const DESKTOP_WIDTH: f32 = 900.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Metrics {
@@ -310,7 +322,7 @@ pub struct Metrics {
 
 impl Metrics {
     pub fn new(width: f32, height: f32) -> Self {
-        let compact = width < 900.0;
+        let compact = width < DESKTOP_WIDTH;
         let sidebar = !compact;
         let content_x = if sidebar {
             sidebar_width() + 28.0

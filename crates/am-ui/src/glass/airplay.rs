@@ -21,9 +21,9 @@ fn chosen(app: &App) -> bool {
 }
 
 impl GlassApp {
-    pub(super) fn airplay_button(&mut self, ui: &mut Ui, app: &App) {
+    pub(super) fn airplay_button(&mut self, ui: &mut Ui, app: &App, key: &str) {
         let (area, base, clicked) = bare_button(ui, "AirPlay", true);
-        let id = Id::new("player-airplay");
+        let id = Id::new("player-airplay").with(key);
         let color = if chosen(app) {
             crate::song_tone::accent(colors::SYSTEM_BLUE)
         } else {

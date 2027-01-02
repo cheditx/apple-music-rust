@@ -517,6 +517,11 @@ TTML, word by word when Apple has the timing.
 
 ## Local library and sync
 
+### Without internet
+
+With a saved account that Apple can't be reached for, the app opens with what is on this
+computer and keeps trying. Only credentials that Apple refuses bring the sign-in back.
+
 ### Restoring the last view
 
 **Remember Library** saves metadata under `library-v1/` in the system cache directory.

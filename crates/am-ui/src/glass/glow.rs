@@ -41,6 +41,7 @@ impl GlassApp {
         let waiting =
             on_page && own.is_none() && (app.detail_loading || app.artists.loading.is_some());
         let song = app.now.as_ref().and_then(|track| track.artwork.as_ref());
+        let song = app.present(song);
         (own.or(if waiting { None } else { song }), waiting)
     }
 

@@ -15,15 +15,20 @@ struct Bounce {
     start: Option<f64>,
 }
 
-/// Keep a hint of the cover in the fill. The glyph and its opaque backing
-/// switch together, even while the glass adapts to a new cover.
+/// The plate of a mode that is on, in the colour of the song, and its glyph.
+/// They switch together, even while the glass adapts to a new cover.
 pub(in crate::glass) fn selected(dark: bool) -> (Color, Color) {
-    let (base, glyph) = if dark {
-        (Color::WHITE, Color::BLACK)
-    } else {
-        (Color::BLACK, Color::WHITE)
-    };
-    (base.lerp(crate::song_tone::text(base), 0.5), glyph)
+    let glyph = if dark { Color::WHITE } else { Color::BLACK };
+    (crate::song_tone::plate(dark), glyph)
+}
+
+/// Paints the plate of something that is on. Returns the color of its glyph.
+pub(in crate::glass) fn paint_plate(ui: &mut Ui, plate: Rect, corner: Corner) -> Color {
+    let (fill, glyph) = selected(ui.surface.darkness() >= 0.5);
+    ui.painter().fill(plate, corner, fill);
+    // Keep the shape visible over a patch of artwork as bright as the fill.
+    ui.painter().stroke(plate, corner, 1.0, glyph.alpha(0.16));
+    glyph
 }
 
 impl Mode {
@@ -90,11 +95,7 @@ impl Mode {
     ) {
         let lift = self.lift(ui.ctx, id);
         let color = if self.active() {
-            let (fill, glyph) = selected(ui.surface.darkness() >= 0.5);
-            ui.painter().fill(plate, corner, fill);
-            // Keep the shape visible over a patch of artwork as bright as the fill.
-            ui.painter().stroke(plate, corner, 1.0, glyph.alpha(0.24));
-            glyph
+            paint_plate(ui, plate, corner)
         } else if lit {
             crate::song_tone::text(ui.surface.text_color())
         } else {
@@ -160,8 +161,8 @@ mod tests {
                 crate::song_tone::set(cover, 1.0, dark);
                 let (fill, glyph) = selected(dark);
                 assert_eq!((fill.a, glyph.a), (1.0, 1.0));
-                assert_eq!(glyph, if dark { Color::BLACK } else { Color::WHITE });
-                assert!((fill.luma() - glyph.luma()).abs() > 0.79);
+                assert_eq!(glyph, if dark { Color::WHITE } else { Color::BLACK });
+                assert!((fill.luma() - glyph.luma()).abs() > 0.55);
             }
         }
         crate::song_tone::set(Color::WHITE, 0.0, true);

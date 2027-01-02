@@ -583,6 +583,9 @@ pub struct PlayerButtons {
     pub queue: bool,
     pub lyrics: bool,
     pub connect: bool,
+    /// The shortcut in the bar. Keyboard and menu access stay available.
+    #[serde(skip_serializing_if = "is_true")]
+    pub mini_player: bool,
 }
 
 impl Default for PlayerButtons {
@@ -599,6 +602,7 @@ impl Default for PlayerButtons {
             queue: true,
             lyrics: true,
             connect: true,
+            mini_player: true,
         }
     }
 }
@@ -618,6 +622,7 @@ impl PlayerButtons {
         queue: true,
         lyrics: true,
         connect: true,
+        mini_player: true,
     };
 
     fn is_few(&self) -> bool {
@@ -1364,6 +1369,22 @@ mod tests {
         assert_eq!(toml::from_str::<Config>(&text).unwrap(), config);
         config.ui.interface = InterfaceStyle::Classic;
         assert_eq!(config.ui.bar_buttons(), PlayerButtons::default());
+    }
+
+    #[test]
+    fn mini_player_button_follows_the_look_without_changing_the_window() {
+        let mut cfg: Config = toml::from_str("[ui.player_buttons]\nqueue = false\n").unwrap();
+        assert!(cfg.ui.bar_buttons().mini_player);
+        assert!(!toml::to_string(&cfg).unwrap().contains("mini_player ="));
+        let mut buttons = cfg.ui.bar_buttons();
+        buttons.mini_player = false;
+        cfg.ui.set_bar_buttons(buttons);
+        cfg.ui.interface = InterfaceStyle::Golden;
+        assert!(cfg.ui.bar_buttons().mini_player);
+        assert_eq!(cfg.ui.mini_player, MiniPlayerConfig::default());
+        let mut restored: Config = toml::from_str(&toml::to_string(&cfg).unwrap()).unwrap();
+        restored.ui.interface = InterfaceStyle::Classic;
+        assert_eq!(restored.ui.bar_buttons(), buttons);
     }
 
     #[test]

@@ -781,6 +781,65 @@ mod tests {
         services.engine.shutdown();
     }
 
+    /// The button of the output first asks which list to open.
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+    #[tokio::test]
+    async fn the_output_is_chosen_among_the_devices_or_on_airplay() {
+        let services = services().await;
+        let mut app = preview_app(services.clone());
+        let device = |key: &str, name: &str| am_output::DeviceInfo {
+            key: key.into(),
+            name: name.into(),
+            is_default: false,
+            formats: Vec::new(),
+            max_channels: 2,
+            exclusive_capable: false,
+            open_modes: Vec::new(),
+        };
+        app.app.lock().devices = vec![
+            device("one", "Desk"),
+            device("airplay:one", "Kitchen (AirPlay)"),
+        ];
+        let (input, mut sent) = tokio::sync::mpsc::unbounded_channel();
+        app.input = input;
+        let mut ctx = Context::new();
+        ctx.set_accessibility(true);
+        app.mini_player
+            .enter(&mut ctx, MiniPlayerConfig::default(), None);
+        let size = BASE_SIZE;
+        for _ in 0..3 {
+            frame(&mut app, &mut ctx, size, &[]);
+        }
+        let has = |ctx: &Context, label: &str| {
+            let mut nodes = ctx.access_nodes().iter();
+            nodes.any(|node| node.label == label)
+        };
+        let mut chosen = || {
+            let mut keys = Vec::new();
+            while let Ok(message) = sent.try_recv() {
+                if let Message::SelectDevice(key) = message {
+                    keys.push(key.expect("a device"));
+                }
+            }
+            keys
+        };
+        click(&mut app, &mut ctx, size, tr("Audio Output"));
+        assert!(has(&ctx, tr("Audio Devices")) && has(&ctx, "AirPlay"));
+        assert!(!has(&ctx, "Desk") && !has(&ctx, "Kitchen"));
+
+        click(&mut app, &mut ctx, size, "AirPlay");
+        assert!(has(&ctx, "Kitchen") && !has(&ctx, "Desk"));
+        click(&mut app, &mut ctx, size, "Kitchen");
+        assert_eq!(chosen(), ["airplay:one"]);
+
+        click(&mut app, &mut ctx, size, tr("Back"));
+        click(&mut app, &mut ctx, size, tr("Audio Devices"));
+        assert!(has(&ctx, "Desk") && !has(&ctx, "Kitchen (AirPlay)"));
+        click(&mut app, &mut ctx, size, "Desk");
+        assert_eq!(chosen(), ["one"]);
+        services.engine.shutdown();
+    }
+
     #[tokio::test]
     async fn only_lyrics_for_the_current_song_open_the_panel() {
         let services = services().await;

@@ -584,8 +584,11 @@ impl Catalog {
                 .iter_mut()
                 .find(|a| a.title == row.album && a.artist == row.artist)
             {
-                if album.artwork.is_none() {
-                    album.artwork = covers.get(&row.path).map(file_artwork);
+                let chosen = |art: &am_core::Artwork| !art.url_template.starts_with(AUDIO_ART);
+                if !album.artwork.as_ref().is_some_and(chosen) {
+                    if let Some(cover) = covers.get(&row.path) {
+                        album.artwork = Some(file_artwork(cover));
+                    }
                 }
                 continue;
             }
@@ -593,7 +596,7 @@ impl Catalog {
                 id: Id::new(format!("local:{}", row.album)),
                 title: row.album.clone(),
                 artist: row.artist.clone(),
-                artwork: covers.get(&row.path).map(file_artwork),
+                artwork: Some(local_artwork(&row, covers.get(&row.path))),
                 track_count: None,
                 release_date: None,
                 best_quality: Some(tier_of(&row)),
@@ -2183,6 +2186,22 @@ fn tier_of(row: &LocalTrack) -> QualityTier {
     )))
 }
 
+/// Starts the address of a cover that is still inside an audio file, or next to
+/// it. Whether there is one is only known once it is read.
+pub const AUDIO_ART: &str = "audio:";
+
+/// The cover chosen by hand, or else the one that came with the file.
+fn local_artwork(row: &LocalTrack, chosen: Option<&String>) -> am_core::Artwork {
+    chosen.map_or_else(
+        || am_core::Artwork {
+            url_template: format!("{AUDIO_ART}{}", row.path),
+            width: None,
+            height: None,
+        },
+        file_artwork,
+    )
+}
+
 /// A cover stored on this computer, addressed like the remote ones.
 fn file_artwork(path: &String) -> am_core::Artwork {
     am_core::Artwork {
@@ -2200,7 +2219,7 @@ fn local_to_track(row: &LocalTrack, cover: Option<&String>, added: Option<i64>) 
         album: row.album.clone(),
         album_id: None,
         artist_id: None,
-        artwork: cover.map(file_artwork),
+        artwork: Some(local_artwork(row, cover)),
         duration_ms: row.duration_ms,
         disc_number: row.disc_number,
         track_number: row.track_number,
@@ -2406,6 +2425,34 @@ mod tests {
         let songs = seeded().await.local_tracks().await.unwrap();
         assert_eq!(songs.len(), 3);
         assert!(songs.iter().all(|s| s.info.added_at.is_some()));
+    }
+
+    #[tokio::test]
+    async fn local_songs_show_their_own_cover_until_one_is_chosen() {
+        let catalog = seeded().await;
+        let address = |songs: &[Track]| {
+            let song = songs.iter().find(|song| song.title == "Beta").unwrap();
+            song.artwork.clone().unwrap().url_template
+        };
+        let songs = catalog.local_tracks().await.unwrap();
+        assert_eq!(address(&songs), "audio:/m/Beta.flac");
+        let albums = catalog.local_albums().await.unwrap();
+        assert!(albums.iter().all(|album| album.artwork.is_some()));
+
+        let custom = am_db::CustomInfo {
+            cover: Some("custom.jpg".into()),
+            ..Default::default()
+        };
+        let db = catalog.db();
+        db.set_custom_info("/m/Beta.flac", &custom).await.unwrap();
+        let songs = catalog.local_tracks().await.unwrap();
+        assert_eq!(address(&songs), "file:custom.jpg");
+        let albums = catalog.local_albums().await.unwrap();
+        let chosen = |album: &Album| {
+            let cover = album.artwork.as_ref().unwrap();
+            cover.url_template == "file:custom.jpg"
+        };
+        assert!(albums.iter().any(chosen));
     }
 
     #[tokio::test]

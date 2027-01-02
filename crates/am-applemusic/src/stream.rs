@@ -25,14 +25,14 @@ use tokio::sync::mpsc;
 
 use am_audio::source::{FileTrackSource, SourceHint};
 use am_auth::fps::ContentKey;
-use am_core::{AudioFormat, ChannelLayout, Codec, SampleKind, SourceQuality};
+use am_core::{ChannelLayout, Codec, SampleKind, SourceQuality};
 
 use crate::broadcast::{self, Live};
 use crate::client::AppleClient;
 use crate::error::{AppleError, Result};
 use crate::fetch::{self, PreparedPlaylist};
 use crate::key_source::KeySource;
-use crate::manifest::Segment;
+use crate::manifest::{Choice, Segment};
 use crate::webplay::{self, LibraryAsset};
 
 /// What the library flavor declares; the decoder measures the real stream.
@@ -646,7 +646,7 @@ pub(crate) async fn resolve_playlist(
     mut keys: Arc<dyn KeySource>,
     song_id: &str,
     preferred: Option<&SourceQuality>,
-    format: AudioFormat,
+    choice: Choice,
 ) -> Result<ResolvedPlaylist> {
     if crate::radio::is_radio(song_id) {
         return crate::radio::resolve(client, song_id).await;
@@ -671,7 +671,7 @@ pub(crate) async fn resolve_playlist(
     let mut plain_file_url = None;
     let prepared = match catalog {
         Ok(master_url) => {
-            let prepared = fetch::prepare_playlist(&http, &master_url, preferred, format).await?;
+            let prepared = fetch::prepare_playlist(&http, &master_url, preferred, choice).await?;
             match prime_keys(keys, &adam_id, &prepared.media.keys).await {
                 Ok(primed) => {
                     keys = primed;
@@ -826,12 +826,12 @@ pub async fn open_stream(
     keys: Arc<dyn KeySource>,
     song_id: &str,
     preferred: Option<SourceQuality>,
-    format: AudioFormat,
+    choice: Choice,
     max_bytes: Option<u64>,
     ram_cache: Option<Arc<RamCachePolicy>>,
 ) -> Result<StreamHandle> {
     let http = client.http_client();
-    let resolved = resolve_playlist(client, keys, song_id, preferred.as_ref(), format).await?;
+    let resolved = resolve_playlist(client, keys, song_id, preferred.as_ref(), choice).await?;
     let plan = StreamPlan::from_resolved(http, resolved, ram_cache);
     plan.open_at(0, max_bytes).await
 }
@@ -968,8 +968,14 @@ mod tests {
         let mut credentials = crate::auth::Credentials::new("developer");
         credentials.user_token = Some("user".into());
         client.set_credentials(credentials);
-        let resolved =
-            resolve_playlist(&client, Arc::new(NoKeys), id, None, AudioFormat::Lossless).await;
+        let resolved = resolve_playlist(
+            &client,
+            Arc::new(NoKeys),
+            id,
+            None,
+            am_core::AudioFormat::Lossless.into(),
+        )
+        .await;
         server.abort();
         let requests = requests.lock().clone();
         (resolved, requests)

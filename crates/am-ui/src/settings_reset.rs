@@ -58,6 +58,7 @@ impl App {
             }
             Page::Appearance => {
                 self.services.config.lock().ui.hidden_sidebar.clear();
+                self.sidebar_width = None;
                 let theme = if ui.follow_system_theme {
                     Appearance::System
                 } else if ui.dark {

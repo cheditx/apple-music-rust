@@ -143,7 +143,7 @@ fn resizing_cannot_activate_a_different_item() {
     let chosen = PlayerButtons::default();
     let draw = |ctx: &mut Context, width, events: &[Event]| {
         ctx.begin_frame(vec2(width, 520.), 1.25, ctx.time + 0.02, events);
-        let (shown, _) = controls::narrow(chosen, width - 56.);
+        let (shown, _) = controls::narrow(chosen, width - 56., false);
         let area = rect(width - 64., 400., CONTROL, CONTROL);
         region(ctx, "test-controls", area, |ui| {
             menu(ui, chosen, shown, |ui, _| {

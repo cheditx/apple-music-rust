@@ -7,6 +7,9 @@ use serde_json::Value;
 use crate::model::{ResourceList, SongResource};
 use crate::{AppleClient, Result};
 
+mod wordmark;
+pub use wordmark::Wordmark;
+
 /// Every block of the page, asked for in one request.
 const VIEWS: &str = "featured-release,latest-release,top-songs,featured-albums,full-albums,\
     singles,top-music-videos,featured-playlists,live-albums,compilation-albums,\
@@ -44,6 +47,7 @@ pub struct ArtistPage {
     pub name: String,
     /// The square portrait behind the name.
     pub portrait: Option<Artwork>,
+    pub wordmark: Option<Wordmark>,
     /// Apple has an animation of the portrait.
     pub animated: bool,
     /// Whether it is among the favourites, if there is an account to tell.
@@ -253,6 +257,7 @@ fn parse(body: &Value) -> Option<ArtistPage> {
         id: text(artist, "/id").unwrap_or_default().to_string(),
         name: attribute("name")?,
         portrait,
+        wordmark: artist.get("attributes").and_then(Wordmark::from_header),
         animated,
         favourite: artist
             .pointer("/attributes/inFavorites")

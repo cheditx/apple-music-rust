@@ -193,11 +193,22 @@ async fn render_mini_player_previews() {
     let lyrics: Vec<_> = words
         .iter()
         .enumerate()
-        .map(|(index, text)| LyricLine {
-            begin: 10.0 + index as f64 * 4.0,
-            end: Some(14.0 + index as f64 * 4.0),
-            text: (*text).into(),
-            ..Default::default()
+        .map(|(index, text)| {
+            let begin = 10.0 + index as f64 * 4.0;
+            let syllable = |(place, word): (usize, &str)| am_applemusic::lyrics::Syllable {
+                begin: begin + place as f64 * 0.7,
+                end: begin + place as f64 * 0.7 + 0.6,
+                text: word.into(),
+                space_after: true,
+            };
+            LyricLine {
+                begin,
+                end: Some(begin + 4.0),
+                text: (*text).into(),
+                word_timed: true,
+                syllables: text.split(' ').enumerate().map(syllable).collect(),
+                ..Default::default()
+            }
         })
         .collect();
 
@@ -211,7 +222,12 @@ async fn render_mini_player_previews() {
         Option<Panel>,
         (u32, u32),
     );
-    let cases: [Case; 21] = [
+    let quality = |codec, kind, rate, dolby| am_core::SourceQuality {
+        dolby,
+        ..am_core::SourceQuality::new(codec, kind, rate, am_core::ChannelLayout::Stereo)
+    };
+    use am_core::{Codec, SampleKind};
+    let cases: [Case; 24] = [
         ("card-pink", "pink", card, None, (332, 650)),
         ("card-pale", "pale", card, None, (332, 650)),
         ("card-dark", "dark", card, None, (332, 650)),
@@ -220,9 +236,12 @@ async fn render_mini_player_previews() {
         ("hover", "pink", card, None, (332, 650)),
         ("menu", "pink", card, None, (332, 650)),
         ("output", "pink", card, None, (332, 650)),
+        ("output-devices", "pink", card, None, (332, 650)),
+        ("output-airplay", "pink", card, None, (332, 650)),
         ("lyrics", "pink", card, Some(lyric), (332, 650)),
         ("lyrics-pale", "pale", card, Some(lyric), (332, 650)),
         ("lyrics-single", "vivid", card, Some(lyric), (332, 650)),
+        ("lyrics-single-long", "vivid", card, Some(lyric), (332, 650)),
         ("queue", "pink", card, Some(queue), (332, 650)),
         ("minimum-queue", "pink", card, Some(queue), (280, 408)),
         ("settings", "vivid", card, Some(settings), (332, 650)),
@@ -249,6 +268,36 @@ async fn render_mini_player_previews() {
             if name.ends_with("queue") {
                 state.queue = (0..9).map(track).collect();
             }
+            state.path.source = Some(match picture {
+                "pink" => quality(Codec::Aac, SampleKind::F32, 48_000, true),
+                "pale" => quality(Codec::Alac, SampleKind::S24, 96_000, false),
+                "dark" => quality(Codec::Aac, SampleKind::F32, 44_100, false),
+                _ => quality(Codec::Alac, SampleKind::S16, 44_100, false),
+            });
+            if name == "card-pale" {
+                let now = state.now.as_ref().map(|now| now.id.0.clone());
+                state.favourite_ids.extend(now);
+            }
+            if name == "lyrics-single-long" {
+                let mut line = lyrics[2].clone();
+                line.syllables.extend(lyrics[3].syllables.clone());
+                state.lyrics = vec![line];
+            }
+            state.devices = [
+                ("one", "Speakers", true),
+                ("two", "Headphones", false),
+                ("airplay:one", "Kitchen (AirPlay)", false),
+            ]
+            .map(|(key, name, is_default)| am_output::DeviceInfo {
+                key: key.into(),
+                name: name.into(),
+                is_default,
+                formats: Vec::new(),
+                max_channels: 2,
+                exclusive_capable: false,
+                open_modes: Vec::new(),
+            })
+            .into();
             state.position_ms = 19_500;
             state.duration_ms = Some(160_000);
             state.volume = 0.19;
@@ -257,7 +306,7 @@ async fn render_mini_player_previews() {
         }
         let cfg = MiniPlayerConfig {
             layout,
-            lyrics_style: if name == "lyrics-single" {
+            lyrics_style: if name.starts_with("lyrics-single") {
                 MiniLyricsStyle::Single
             } else {
                 MiniLyricsStyle::Full
@@ -286,6 +335,29 @@ async fn render_mini_player_previews() {
             }
             "menu" => click(&mut host, &mut app, "More Options"),
             "output" => click(&mut host, &mut app, "Audio Output"),
+            "output-devices" | "output-airplay" => {
+                click(&mut host, &mut app, "Audio Output");
+                host.settle(&mut app, 0.5);
+                let list = if name == "output-devices" {
+                    "Audio Devices"
+                } else {
+                    "AirPlay"
+                };
+                click(&mut host, &mut app, list);
+                host.settle(&mut app, 0.5);
+            }
+            "lyrics" | "lyrics-single" => {
+                // The words light up one after the other.
+                let before = host.pixels();
+                app.app.lock().position_ms = 20_300;
+                host.settle(&mut app, 0.3);
+                let after = host.pixels();
+                let moved = before
+                    .iter()
+                    .zip(&after)
+                    .filter(|(a, b)| a.abs_diff(**b) > 60);
+                assert!(moved.count() > 100, "{name}: no word lit up");
+            }
             "opening" => {
                 app.mini_player.panel = Some(Panel::Queue);
                 for _ in 0..8 {

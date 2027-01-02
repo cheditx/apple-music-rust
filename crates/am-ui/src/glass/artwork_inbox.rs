@@ -315,6 +315,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_local_song_without_a_picture_counts_as_having_no_cover() {
+        let dir = tempfile::tempdir().unwrap();
+        let load = |name: &str| {
+            let url = format!(
+                "{}{}",
+                am_catalog::AUDIO_ART,
+                dir.path().join(name).display()
+            );
+            let key = crate::artwork_cache_key(&url);
+            crate::download_artwork(reqwest::Client::new(), dir.path().into(), url, key)
+        };
+        let (url, bytes) = load("song.mp3").await;
+        assert!(bytes.is_empty());
+
+        let app = preview_app(services().await);
+        let artwork = am_core::Artwork {
+            url_template: url.clone(),
+            width: None,
+            height: None,
+        };
+        assert!(app.app.lock().present(Some(&artwork)).is_some());
+        dispatch_message(
+            &app.app,
+            &app.input,
+            &app.waker,
+            &app.pending_artwork,
+            Message::ArtworkLoaded { url, bytes },
+        );
+        assert!(app.app.lock().present(Some(&artwork)).is_none());
+
+        std::fs::write(dir.path().join("cover.jpg"), b"picture").unwrap();
+        assert_eq!(load("song.mp3").await.1, b"picture");
+    }
+
+    #[tokio::test]
     async fn restoring_releases_missing_keys_before_requesting_visible_artwork() {
         let services = services().await;
         let mut app = preview_app(services.clone());

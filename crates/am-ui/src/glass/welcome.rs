@@ -62,8 +62,6 @@ pub(super) struct Welcome {
     let_in: bool,
     /// When that check began.
     check_at: Option<f64>,
-    /// The sign-in is asked, rather than another try with the saved account.
-    asks_sign_in: bool,
     /// The screens were wanted in the last frame.
     wanted: bool,
     /// Nothing of the app shows behind them.
@@ -346,8 +344,8 @@ fn privacy_mark(ui: &mut Ui) {
 }
 
 impl GlassApp {
-    /// Draws the welcome when nobody is signed in, or when the library of the
-    /// account does not answer: the app needs both. Returns `true` while it
+    /// Draws the welcome when nobody is signed in, or when Apple refuses the saved
+    /// account. Returns `true` while it
     /// hides the whole app, which then need not be drawn.
     pub(super) fn draw_welcome(&mut self, ctx: &mut Context, app: &App) -> bool {
         let signed_in = app.services.apple.read().is_some();
@@ -362,11 +360,6 @@ impl GlassApp {
         if wanted && !self.welcome.wanted {
             let catalog = app.config().apple_music.language;
             self.welcome.restart(signed_in, &catalog);
-        }
-        if !signed_in || link == LibraryLink::SignInNeeded {
-            self.welcome.asks_sign_in = true;
-        } else if link == LibraryLink::Unreachable {
-            self.welcome.asks_sign_in = false;
         }
         if !wanted && self.welcome.wanted {
             // Neither the password nor the focus outlive the screens.
@@ -500,8 +493,7 @@ impl GlassApp {
             ui.in_rect(id.0, place, |ui| match page {
                 0 => self.draw_languages(ui, place, active),
                 1 => self.draw_theme(ui, app, place, active),
-                2 if self.welcome.asks_sign_in => self.draw_sign_in(ui, app, place, active),
-                2 => self.draw_unreachable(ui, app, place, active),
+                2 => self.draw_sign_in(ui, app, place, active),
                 _ if self.welcome.web => self.draw_web(ui, app, place, active),
                 _ => self.draw_code(ui, app, place, active),
             });
@@ -725,46 +717,6 @@ impl GlassApp {
         let checking =
             app.library_link == LibraryLink::Checking && app.services.apple.read().is_some();
         app.account_busy || just_sent || checking
-    }
-
-    /// The account is there, its library does not answer.
-    fn draw_unreachable(&mut self, ui: &mut Ui, app: &App, area: Rect, active: bool) {
-        let texts = self.welcome.texts();
-        let busy = self.welcome_busy(ui.ctx, app);
-        let mut retry = false;
-        let mut sign_in = false;
-        let mut web = false;
-        column(ui, area, "welcome-unreachable", COLUMN, |ui| {
-            ui.space(((area.height() - 460.0) * 0.4).clamp(4.0, 160.0));
-            account_badge(ui);
-            ui.space(18.0);
-            let title = texts.unreachable_title;
-            paragraph(ui, title, 28.0, Weight::Bold, look::text());
-            ui.space(12.0);
-            let text = texts.unreachable_text;
-            paragraph(ui, text, 16.0, Weight::Regular, look::text());
-            ui.space(34.0);
-            retry = proceed_button(ui, texts.retry, !busy, busy);
-            retry |= !busy && active && ui.ctx.input.take_key(Key::Enter);
-            ui.space(8.0);
-            sign_in = text_button(ui, texts.sign_in_again, 16.0);
-            ui.space(8.0);
-            web = text_button(ui, texts.web_offer, 15.0);
-            ui.space(20.0);
-        });
-        if !active || busy {
-            return;
-        }
-        if web {
-            self.send(Message::SignInAgain);
-            self.open_web();
-        } else if sign_in {
-            self.send(Message::SignInAgain);
-        } else if retry {
-            self.welcome.sent_at = Some(ui.ctx.time);
-            self.send(Message::RetryLibraryLink);
-            ui.ctx.request_repaint();
-        }
     }
 
     fn draw_sign_in(&mut self, ui: &mut Ui, app: &App, area: Rect, active: bool) {

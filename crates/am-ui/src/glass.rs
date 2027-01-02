@@ -239,12 +239,16 @@ fn dispatch_message(
 ) {
     // Hand the bytes to the decoders once. Only a finished picture needs
     // a frame, not the arrival of every compressed response.
-    let received = |url: String, bytes| {
+    let received = |url: String, bytes: Vec<u8>| {
+        let absent = bytes.is_empty() && url.starts_with(am_catalog::AUDIO_ART);
         let dropped = artwork_inbox::submit(&url, bytes, pending_artwork, waker, input);
         let mut app = app.lock();
         let accepted = dropped.is_some();
         for key in dropped.into_iter().flatten() {
             app.artwork_loaded.remove(&key);
+        }
+        if absent {
+            app.artwork_absent.insert(url.clone());
         }
         app.artwork_received(url, accepted);
     };
@@ -2087,6 +2091,20 @@ impl AppTrait for GlassApp {
             self.last_window_size = Some(window_size);
             self.send(Message::WindowResized(window_size.0, window_size.1));
         }
+        if width >= theme::DESKTOP_WIDTH
+            && !ctx.remote
+            && !self.big_player.covers
+            && !self.welcome.shown
+            && !self.is_mini()
+            && !self.mini_player.open
+        {
+            let limit = self.queue_sidebar.library_limit(ctx.screen.size());
+            let mut preferred = app.sidebar_width;
+            shell::resize::place(ctx, &mut preferred, limit);
+            if preferred != app.sidebar_width {
+                self.send(Message::SidebarResized(preferred));
+            }
+        }
         let dock = self.queue_sidebar.layout(
             ctx,
             dock_queue,
@@ -2155,26 +2173,43 @@ impl AppTrait for GlassApp {
 
         // Nothing of the page shows below the immersive player.
         let covered = self.big_player.covers;
+        let lyrics = matches!(app.screen, Screen::Lyrics);
+        let changing_lyrics = self
+            .lyrics_view
+            .transition
+            .step(ctx, metrics, lyrics, covered);
+        if lyrics {
+            self.page_turn = None;
+        }
         if tv {
             self.follow_remote(ctx, &app);
             Self::page_begins(ctx);
         }
         if covered {
-        } else if matches!(app.screen, Screen::Lyrics) {
+        } else if lyrics {
             self.draw_lyrics(ctx, &app, metrics);
         } else {
+            let offset = if changing_lyrics {
+                0.0
+            } else {
+                dock.page_offset
+            };
             region(
                 ctx,
                 "page-content",
                 rect(
-                    metrics.content_x + dock.page_offset,
+                    metrics.content_x + offset,
                     page_top,
                     metrics.content_width,
                     height - page_top - metrics.bottom,
                 ),
                 |ui| {
-                    ui.opacity *= dock.opacity;
-                    if dock.reserved > 0.0 || dock.page_offset != 0.0 {
+                    if changing_lyrics {
+                        ui.send_to_back();
+                    } else {
+                        ui.opacity *= dock.opacity;
+                    }
+                    if dock.reserved > 0.0 || offset != 0.0 {
                         ui.clip = ui
                             .clip
                             .intersect(rect(0.0, 0.0, width - dock.reserved, height));
@@ -2218,6 +2253,9 @@ impl AppTrait for GlassApp {
             );
         }
 
+        if changing_lyrics {
+            self.lyrics_view.transition.paint(ctx);
+        }
         if tv {
             Self::page_done(ctx);
         }
@@ -2244,7 +2282,6 @@ impl AppTrait for GlassApp {
         self.follow_fullscreen(ctx, Some(fullscreen));
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         self.handle_window_input(ctx, phone::back_inset(&app, metrics, self.window_buttons));
-        let lyrics = matches!(app.screen, Screen::Lyrics);
         #[cfg(target_os = "android")]
         {
             let awake = lyrics || self.big_player.open;
@@ -2265,7 +2302,7 @@ impl AppTrait for GlassApp {
         {
             ctx.cursor = rust_glass::context::Cursor::Grab;
         }
-        if self.draw_saved_queues(ctx, &app) {
+        if self.draw_saved_queues(ctx, &app) || self.draw_artist_about(ctx, &app) {
             return;
         }
         drop(app);
@@ -3890,6 +3927,10 @@ pub(crate) mod preview_tests {
             state.artists.info = Some("Studio Aurora".into());
         }
         render(&mut app, 1207, 1100, "artist-light");
+        app.app.lock().dark = true;
+        render(&mut app, 390, 700, "artist-about-compact");
+        render(&mut app, 2560, 1080, "artist-about-wide");
+        app.app.lock().dark = false;
         app.app.lock().artists.info = None;
         // The release beside the top songs, in two to four columns.
         app.app.lock().services.config.lock().ui.interface = am_config::InterfaceStyle::Golden;
@@ -3898,7 +3939,6 @@ pub(crate) mod preview_tests {
         render(&mut app, 1280, 1100, "artist-golden");
         render(&mut app, 1920, 1100, "artist-golden-wide");
         app.app.lock().services.config.lock().ui.interface = am_config::InterfaceStyle::Classic;
-        app.app.lock().artists.info = Some("Studio Aurora".into());
 
         // The dots in the corner open the menu.
         let mut headless = Headless::new(1207, 787, 1.0).expect("GPU headless renderer");

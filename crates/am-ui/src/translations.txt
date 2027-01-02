@@ -9351,6 +9351,20 @@ ko 페이드 길이
 tr Geçiş Süresi
 ar مدة التلاشي
 
+Audio Devices
+it Dispositivi audio
+zh-Hans 音频设备
+zh-Hant 音訊裝置
+ja オーディオデバイス
+es Dispositivos de audio
+fr Appareils audio
+de Audiogeräte
+ru Аудиоустройства
+pt Dispositivos de áudio
+ko 오디오 기기
+tr Ses Aygıtları
+ar أجهزة الصوت
+
 Audio Output
 it Uscita audio
 zh-Hans 音频输出
@@ -16049,6 +16063,20 @@ pt Buscar nos álbuns
 ko 앨범에서 검색
 tr Albümlerde Ara
 ar بحث في الألبومات
+
+Sidebar Width
+it Larghezza della barra laterale
+zh-Hans 边栏宽度
+zh-Hant 側邊欄寬度
+ja サイドバーの幅
+es Anchura de la barra lateral
+fr Largeur de la barre latérale
+de Breite der Seitenleiste
+ru Ширина боковой панели
+pt Largura da barra lateral
+ko 사이드바 너비
+tr Kenar Çubuğu Genişliği
+ar عرض الشريط الجانبي
 
 Sidebar
 it Barra laterale

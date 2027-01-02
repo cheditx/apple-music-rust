@@ -1,0 +1,44 @@
+name: Discord Notifications
+
+# Tells the Discord server how the checks of main and the releases ended.
+on:
+  workflow_run:
+    workflows: [ci, release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  notify:
+    # A newer push stops the run before it: that is no failure. Copies of the
+    # repository have no server to tell.
+    if: >-
+      github.repository == 'cheditx/apple-music-rust'
+      && github.event.workflow_run.event != 'pull_request'
+      && contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Send Discord notification
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          NAME: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [ "$CONCLUSION" = "success" ]; then
+            STATUS="✅ SUCCESS"
+          else
+            STATUS="❌ FAILED"
+          fi
+
+          # The name of a branch must not call anyone.
+          jq -n \
+            --arg status "$STATUS | $NAME | Branch: $BRANCH" \
+            --arg url "$URL" \
+            '{content: "\($status)\n\($url)", allowed_mentions: {parse: []}}' |
+            curl -fsS -X POST \
+              -H "Content-Type: application/json" \
+              -d @- \
+              "$WEBHOOK"

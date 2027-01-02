@@ -131,14 +131,14 @@ struct Opener {
     ram_cache: Option<Arc<am_applemusic::RamCachePolicy>>,
     preloader: Option<am_applemusic::PreloadManager>,
     preload_context: Option<am_applemusic::PreloadContext>,
-    format: am_core::AudioFormat,
+    choice: am_applemusic::Choice,
 }
 
 impl Opener {
     /// Listens to a whole song, in the smallest copy there is of it.
     async fn study(&self, id: &str, downloaded: bool, wanted: &Wanted) -> Result<Known, String> {
         let small = Self {
-            format: am_core::AudioFormat::Normal,
+            choice: am_core::AudioFormat::Normal.into(),
             ram_cache: None,
             preloader: None,
             preload_context: None,
@@ -200,7 +200,7 @@ impl Opener {
             id,
             self.keys.clone(),
             None,
-            self.format,
+            self.choice,
             None,
             self.ram_cache.clone(),
         );
@@ -282,11 +282,20 @@ impl App {
     /// Current format and output target used to key and invalidate preloader entries.
     pub(crate) fn preload_context(&self) -> am_applemusic::PreloadContext {
         let config = self.services.config.lock();
-        am_applemusic::PreloadContext::new(
-            config.apple_music.format,
-            config.audio.output_mode.is_exclusive(),
-            config.audio.device.clone(),
-        )
+        let exclusive = config.audio.output_mode.is_exclusive();
+        let device = config.audio.device.clone();
+        let used = match device.as_deref().filter(|_| exclusive) {
+            Some(key) => am_output::chosen(&self.devices, key),
+            None => self.devices.iter().find(|device| device.is_default),
+        };
+        // The system converts what it mixes: only a device that is ours alone
+        // refuses a rate.
+        let formats = used
+            .filter(|_| exclusive)
+            .map_or(&[][..], |used| &used.formats);
+        let rates = formats.iter().map(|format| format.sample_rate);
+        am_applemusic::PreloadContext::new(config.apple_music.format, exclusive, device)
+            .at_rates(rates)
     }
 
     /// Edits can change the next song before the next position update.
@@ -298,16 +307,10 @@ impl App {
 
     /// Synchronizes the 2-tier background preloader with the upcoming queue window.
     pub(crate) fn sync_preload_window(&self) {
-        let (preload_count, context) = {
+        let context = self.preload_context();
+        let preload_count = {
             let config = self.services.config.lock();
-            (
-                usize::from(config.apple_music.preload_count.min(5)),
-                am_applemusic::PreloadContext::new(
-                    config.apple_music.format,
-                    config.audio.output_mode.is_exclusive(),
-                    config.audio.device.clone(),
-                ),
-            )
+            usize::from(config.apple_music.preload_count.min(5))
         };
         if preload_count == 0
             || self.repeat == Repeat::One
@@ -589,7 +592,7 @@ impl App {
             keys: self.services.key_source.clone(),
             ram_cache: Some(self.services.ram_cache.clone()),
             preloader: Some(self.preloader.clone()),
-            format: context.format(),
+            choice: context.choice(),
             preload_context: Some(context),
         }
     }

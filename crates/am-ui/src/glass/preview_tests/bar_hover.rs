@@ -79,3 +79,93 @@ async fn the_buttons_of_the_bar_light_up_alike() {
     }
     services.engine.shutdown();
 }
+
+/// Shuffle and repeat that are on keep the same square plate under the pointer, and
+/// AirPlay has its button in both looks of the bar, also in a small window.
+#[tokio::test]
+#[ignore = "requires a GPU"]
+async fn modes_that_are_on_keep_their_plate_and_airplay_its_place() {
+    use am_config::InterfaceStyle::{Classic, Golden};
+    let services = services().await;
+    for (style, look) in [(Classic, "classic"), (Golden, "golden")] {
+        for (width, dark) in [(1280u32, true), (1280, false), (900, true), (620, true)] {
+            services.config.lock().ui.interface = style;
+            services.config.lock().audio.effect = am_core::effect::Effect::new(1.2, 0.0);
+            let mut app = preview_app(services.clone());
+            {
+                let mut state = app.app.lock();
+                state.dark = dark;
+                state.shuffle = true;
+                state.repeat = crate::Repeat::One;
+                state.now = Some(track(0));
+            }
+            let mut host = Headless::new(width, 800, 1.0).expect("GPU headless renderer");
+            app.setup(&mut host.ctx);
+            host.ctx.set_accessibility(true);
+            let image = host.ctx.add_image(256, 256, cover_pixels());
+            let cover = artwork().sized(ARTWORK_DETAIL_SIZE);
+            app.covers.insert(cover.clone(), image, None);
+            app.covers.set_color(&cover, Color::rgb(0.55, 0.06, 0.09));
+            host.settle(&mut app, 3.0);
+            let find = |host: &Headless, name: &str| {
+                let nodes = host.ctx.access_nodes();
+                let found =
+                    |n: &&rust_glass::accessibility::Node| n.label == name && n.rect.min.y > 600.0;
+                nodes.iter().find(found).map(|n| n.rect)
+            };
+            let airplay = find(&host, "AirPlay");
+            let airplay = airplay.unwrap_or_else(|| panic!("no AirPlay, {look} {width}"));
+            assert!(airplay.min.x > 0.0 && airplay.max.x < width as f32);
+            save_preview(
+                &host,
+                width,
+                800,
+                &format!("bar-modes-{look}-{width}-{dark}"),
+            );
+
+            // The lyrics button is on over its own page only.
+            app.app.lock().screen = Screen::Lyrics;
+            host.settle(&mut app, 3.0);
+            save_preview(
+                &host,
+                width,
+                800,
+                &format!("bar-modes-{look}-{width}-{dark}-lyrics"),
+            );
+            let pixel = |host: &Headless, at: Vec2| {
+                let at = (at.y as usize * width as usize + at.x as usize) * 4;
+                let all = host.pixels();
+                [all[at], all[at + 1], all[at + 2]]
+            };
+            let close = |a: [u8; 3], b: [u8; 3]| (0..3).all(|i| a[i].abs_diff(b[i]) < 12);
+            for name in ["Shuffle On", "Effects", "Lyrics"] {
+                let Some(area) = find(&host, tr(name)) else {
+                    assert_eq!(name, "Effects", "{look} {width}");
+                    continue;
+                };
+                let half = area.width() * 0.5;
+                // Just inside the corner of the square: a circle would leave it out.
+                let inside = area.center() + Vec2::splat(half - 6.0);
+                let corner = area.center() + Vec2::splat(half - 1.0);
+                let (rest, outside) = (pixel(&host, inside), pixel(&host, corner));
+                let why = format!("{name}, {look} {width}");
+                assert!(!close(rest, outside), "{why}: no plate");
+                host.step(&mut app, 1.0 / 60.0, &[Event::PointerMoved(area.center())]);
+                for _ in 0..20 {
+                    host.step(&mut app, 1.0 / 60.0, &[]);
+                }
+                save_preview(
+                    &host,
+                    width,
+                    800,
+                    &format!("bar-modes-{look}-{width}-{dark}-{name}"),
+                );
+                assert!(close(rest, pixel(&host, inside)), "{why}: inside");
+                assert!(close(outside, pixel(&host, corner)), "{why}: corner");
+                host.step(&mut app, 1.0 / 60.0, &[Event::PointerLeft]);
+                host.settle(&mut app, 1.0);
+            }
+        }
+    }
+    services.engine.shutdown();
+}

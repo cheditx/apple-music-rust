@@ -199,7 +199,7 @@ impl GlassApp {
             false,
         );
         ui.row_in_rect("mini-controls", controls, |ui| {
-            self.mini_heart(ui, app);
+            self.mini_star(ui, app);
             self.transport_buttons(ui, app, false, true);
         });
         mini_progress(ui, app, rect(0.0, area.max.y - 3.0, area.width(), 3.0));
@@ -240,7 +240,7 @@ impl GlassApp {
                 self.send(Message::ToggleShuffle);
             }
             self.transport_buttons(ui, app, true, true);
-            self.mini_heart(ui, app);
+            self.mini_star(ui, app);
         });
         vec![grow, controls]
     }
@@ -303,7 +303,7 @@ impl GlassApp {
         }
     }
 
-    fn mini_heart(&mut self, ui: &mut Ui, app: &App) {
+    fn mini_star(&mut self, ui: &mut Ui, app: &App) {
         // The radio is not a song to keep.
         let track = app.now.as_ref().filter(|_| !app.on_radio());
         let favourite = track.is_some_and(|track| app.favourite_ids.contains(&track.id.0));
@@ -313,12 +313,12 @@ impl GlassApp {
             tr("Add to Favourites")
         };
         let (area, _, clicked) = bare_button(ui, label, track.is_some());
-        let color = if favourite {
-            colors::FAVOURITE
+        let (icon, color) = if favourite {
+            (Icon::Star, ui.surface.text_color())
         } else {
-            ui.surface.tertiary_color()
+            (Icon::StarOutline, ui.surface.secondary_color())
         };
-        ui.painter().icon(area.center(), 17.0, Icon::Heart, color);
+        ui.painter().icon(area.center(), 17.0, icon, color);
         if let Some(track) = track.filter(|_| clicked) {
             self.send(Message::ToggleFavourite(Box::new(track.clone())));
         }

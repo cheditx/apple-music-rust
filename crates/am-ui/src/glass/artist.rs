@@ -7,7 +7,9 @@ use crate::lang::{fill, tr};
 use am_applemusic::artist::{ArtistCard, ArtistPage, ArtistShelf, CardLink, CardShape, Featured};
 use rust_glass::prelude::*;
 
+mod about;
 mod beside;
+mod wordmark;
 
 use super::album::{line, navigation, round, Page, ABOVE, BUTTON};
 use super::GlassApp;
@@ -37,24 +39,12 @@ fn open(link: &CardLink) -> Message {
     }
 }
 
-/// A block of text on as many lines as it needs.
-fn paragraph(ui: &mut Ui, text: &str, size: f32, color: Color) {
-    let width = ui.available_width();
-    let layout = ui.layout_text(text, &TextStyle::new(size).wrap(width));
-    let area = ui.allocate(vec2(width, layout.size.y));
-    ui.painter().text(area.min, &layout, color);
-}
-
 impl GlassApp {
     pub(super) fn draw_artist(&mut self, ui: &mut Ui, app: &App, metrics: Metrics, name: &str) {
         let Some(page) = app.artists.pages.get(name) else {
             return;
         };
         let colors = self.draw_artist_head(ui, app, metrics, page);
-        if app.artists.info.as_deref() == Some(page.name.as_str()) {
-            draw_artist_info(ui, app, page);
-            ui.space(spacing::LG);
-        }
         // Only with an account is there a library to add to.
         let account = page.favourite.is_some();
         match &page.featured {
@@ -76,6 +66,40 @@ impl GlassApp {
             // Row 0 is the top songs.
             self.draw_artist_shelf(ui, app, metrics, name, index + 1, shelf);
         }
+    }
+
+    pub(super) fn draw_artist_about(&self, ctx: &mut Context, app: &App) -> bool {
+        let crate::Screen::Artist(route) = &app.screen else {
+            return false;
+        };
+        if app.artists.info.is_none() && !about::visible(ctx) {
+            return false;
+        }
+        let Some(artist) = app.artists.pages.get(route) else {
+            return false;
+        };
+        // The catalog can spell the name differently from the link that opened it.
+        let open = app.artists.info.as_ref() == Some(&artist.name);
+        let art = artist.portrait.as_ref();
+        let (colors, _) = self.page_colors(app, art);
+        let cover = art.and_then(|art| self.cover(art));
+        let (visible, dismiss) = about::show(
+            ctx,
+            artist,
+            colors,
+            cover.map(|cover| cover.image),
+            cover
+                .filter(|_| !crate::theme::solid())
+                .and_then(|cover| cover.backdrop),
+            open,
+        );
+        let back = ctx.input.side == Some(rust_glass::input::SideButton::Back)
+            && !ctx.input.down
+            && app.services.config.lock().ui.mouse_buttons == am_config::MouseButtons::Page;
+        if open && (dismiss || back) {
+            self.send(Message::Back);
+        }
+        visible
     }
 
     /// The portrait melting into the page, with the name and the buttons.
@@ -129,11 +153,15 @@ impl GlassApp {
         let size = if width < 560.0 { 36.0 } else { 52.0 };
         let name = widgets::fitted(&artist.name, width, size);
         let layout = ui.layout_text(&name, &TextStyle::new(size).weight(Weight::Bold));
-        let at = vec2(middle - layout.size.x * 0.5, y);
-        ui.painter().text(at, &layout, page.ink);
+        let title = rect(origin.x, y, width, layout.size.y);
+        let mark = artist
+            .wordmark
+            .as_ref()
+            .and_then(|mark| self.artwork(Some(&mark.artwork)).map(|image| (mark, image)));
+        let controls = wordmark::draw(ui, title, artist, page, &layout, mark);
         y += layout.size.y + spacing::MD;
 
-        self.artist_buttons(ui, app, page, artist, middle, y);
+        self.artist_buttons(ui, app, controls, artist, middle, y);
         y += PLAY;
         ui.allocate(vec2(width, y - origin.y));
         ui.space(spacing::LG);
@@ -152,13 +180,17 @@ impl GlassApp {
         const GAP: f32 = 24.0;
         let small = y + (PLAY - BUTTON) * 0.5;
         // "Play" stays in the middle, with or without the star.
-        let info = rect(middle - PLAY * 0.5 - GAP - BUTTON, small, BUTTON, BUTTON);
-        let info = ui.row_in_rect("artist-info", info, |ui| round(ui, page, tr("Info")));
-        let letter = ui.layout_text("i", &TextStyle::new(23.0).weight(Weight::Bold));
-        ui.painter()
-            .text(info.rect.center() - letter.size * 0.5, &letter, page.ink);
-        if info.clicked() {
-            self.send(Message::ArtistInfo(artist.name.clone()));
+        if about::available(artist) {
+            let info = rect(middle - PLAY * 0.5 - GAP - BUTTON, small, BUTTON, BUTTON);
+            let info = ui.row_in_rect("artist-info", info, |ui| {
+                round(ui, page, &fill("About {0}", &[&artist.name]))
+            });
+            let letter = ui.layout_text("i", &TextStyle::new(23.0).weight(Weight::Bold));
+            ui.painter()
+                .text(info.rect.center() - letter.size * 0.5, &letter, page.ink);
+            if info.clicked() {
+                self.send(Message::ArtistInfo(artist.name.clone()));
+            }
         }
 
         let play = rect(middle - PLAY * 0.5, y, PLAY, PLAY);
@@ -635,27 +667,4 @@ fn favourite_action(favourite: bool) -> (&'static str, Icon) {
 fn share_link(ui: &mut Ui, url: &str) {
     ui.ctx.copy_text(url.to_string());
     ui.ctx.toast(Some(Icon::Check), tr("Link copied"));
-}
-
-fn draw_artist_info(ui: &mut Ui, app: &App, page: &ArtistPage) {
-    widgets::section_title(ui, &fill("About {0}", &[&page.name]), app.dark);
-    if let Some(bio) = &page.bio {
-        paragraph(ui, bio, 14.0, colors::label(app.dark));
-        ui.space(spacing::MD);
-    }
-    let facts = [
-        (tr("From"), &page.origin),
-        (tr("Born"), &page.born),
-        (tr("Genre"), &page.genre),
-    ];
-    for (label, value) in facts {
-        if let Some(value) = value {
-            paragraph(
-                ui,
-                &format!("{label}: {value}"),
-                13.0,
-                colors::secondary(app.dark),
-            );
-        }
-    }
 }

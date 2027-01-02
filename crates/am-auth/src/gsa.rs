@@ -94,6 +94,8 @@ pub async fn bag_url(
 const AUTH_PAGE: &str = "https://gsa.apple.com/auth";
 /// Asks Apple to text a code to one of those numbers.
 const SMS_SEND: &str = "https://gsa.apple.com/auth/verify/phone";
+/// Shows a code on the trusted devices.
+const DEVICE_SEND: &str = "https://gsa.apple.com/auth/verify/trusteddevice";
 /// Takes the code that arrived by text.
 const SMS_CODE: &str = "https://gsa.apple.com/auth/verify/phone/securitycode";
 
@@ -165,6 +167,23 @@ fn second_factor_headers(
     request.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
     request.insert(ACCEPT, HeaderValue::from_static("application/json"));
     Ok(request)
+}
+
+/// Shows a code on the trusted devices of the account, as they do on their own for
+/// most accounts.
+pub async fn push_code(
+    http: &reqwest::Client,
+    state: &crate::adi::State,
+    now: u64,
+    identity_token: &str,
+) -> Result<(), AuthError> {
+    let request = second_factor_headers(state, now, identity_token)?;
+    let response = http.get(DEVICE_SEND).headers(request).send().await?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(());
+    }
+    Err(AuthError::Unexpected(status.as_u16(), "device code".into()))
 }
 
 /// Texts a code to the first trusted number of the account.

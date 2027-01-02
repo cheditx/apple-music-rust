@@ -70,7 +70,7 @@ pub async fn prepare_playlist(
     http: &Client,
     master_url: &str,
     quality: Option<&SourceQuality>,
-    format: AudioFormat,
+    choice: impl Into<manifest::Choice>,
 ) -> Result<PreparedPlaylist> {
     let master_text = get_text(http, master_url).await?;
     let master = manifest::parse_master(&master_text);
@@ -84,7 +84,7 @@ pub async fn prepare_playlist(
             .ok_or_else(|| {
                 AppleError::NoRendition(format!("{} not in manifest", q.codec.as_str()))
             })?,
-        None => manifest::select_rendition(&master, format)
+        None => manifest::select_rendition(&master, choice)
             .cloned()
             .ok_or_else(|| AppleError::NoRendition("no rendition".into()))?,
     };

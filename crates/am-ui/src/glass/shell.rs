@@ -16,6 +16,7 @@ use rust_glass::input::Key;
 use rust_glass::winit::window::ResizeDirection;
 
 mod golden;
+pub(super) mod resize;
 
 const ROW: f32 = 30.0;
 const HEADER: f32 = 34.0;

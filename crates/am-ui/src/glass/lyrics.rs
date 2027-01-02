@@ -21,6 +21,8 @@ use crate::theme::{colors, sidebar_width, Metrics};
 use crate::widgets;
 use crate::{App, Message};
 
+mod transition;
+
 /// Silences at least this long are shown as three dots.
 pub(super) const INTERLUDE: f64 = 5.0;
 /// How long a manual scroll holds before the page follows the song again.
@@ -39,11 +41,11 @@ const EDGE: f32 = 0.1;
 const UNDER_FROM: f32 = 0.25;
 /// How far the picture goes on there, in points. Only the columns along its edge
 /// do, stretched and blurred: its shapes would look like a mirror.
-const UNDER: f32 = 88.0;
+const UNDER: f32 = 48.0;
 const UNDER_COLUMNS: f32 = 0.02;
 const UNDER_BLUR: f32 = 56.0;
-/// Points over which the picture comes out of those colors.
-const UNDER_MEET: f32 = 24.0;
+/// Spend more of the same 112-point blur on the join inside the picture.
+const UNDER_MEET: f32 = 64.0;
 /// Width in pixels asked for an upright animation.
 const TALL_VIDEO: u32 = 720;
 /// Height of the title and the artist over the lines.
@@ -107,7 +109,13 @@ fn under_sidebar(p: &mut Painter, area: Rect, height: f32, layer: &Layer) {
     };
     // Twice the same fade, faint as far as the words go, unless they stay clear.
     let left = fade.left * (1.0 - layer.behind);
-    let twice = Feather { left, ..fade };
+    // The live strip extends two blur radii past the join for sampling.
+    // Its end must not show through the fading bottom of a moving cover.
+    let twice = Feather {
+        left,
+        right: UNDER_BLUR * 2.0,
+        ..fade
+    };
     let thin = p.add_mask(under, Corner::Radius(0.0), false, twice);
     p.with_mask(thin, |p| {
         if let Some(soft) = layer.soft.filter(|_| !layer.joined) {
@@ -140,6 +148,41 @@ fn under_sidebar(p: &mut Painter, area: Rect, height: f32, layer: &Layer) {
     });
 }
 
+/// The last controls in either sidebar are the disclosure arrows, 24 points
+/// from its edge. Keep the sidebar tone behind them and let it fall away
+/// across the join. An animation without a still has no soft copy to meet:
+/// leave its first columns visible.
+fn sidebar_fade(soft: bool) -> (f32, f32, f32) {
+    if soft {
+        (40.0, UNDER_MEET + 24.0, UNDER_MEET)
+    } else {
+        (32.0, 16.0, 10.0)
+    }
+}
+
+fn sidebar_tone(p: &mut Painter, area: Rect, layers: &[Layer], dark: bool) {
+    let Some(first) = layers.first() else { return };
+    let (before, after, _) = sidebar_fade(first.soft.is_some());
+    let edge = area.min.x;
+    let strip = rect(0.0, area.min.y, edge + after, area.height());
+    let feather = Feather {
+        left: (edge - UNDER * 2.0).max(0.0),
+        right: before + after,
+        ..Feather::default()
+    };
+    let mask = p.add_mask(strip, 0.0, false, feather);
+    let base = if dark {
+        colors::SIDEBAR_DARK
+    } else {
+        colors::SIDEBAR
+    };
+    let behind = layers.iter().fold(0.0, |safe, layer| {
+        safe + (layer.behind - safe) * layer.shown.clamp(0.0, 1.0)
+    });
+    let tone = crate::song_tone::surface(base).fade(0.94 - 0.24 * behind);
+    p.with_mask(mask, |p| p.fill(strip, 0.0, tone));
+}
+
 /// Where the lines start in `view`, and how wide they are.
 fn column(view: Rect) -> (f32, f32) {
     let pad = (view.width() * 0.06).clamp(20.0, 56.0);
@@ -149,6 +192,7 @@ fn column(view: Rect) -> (f32, f32) {
 /// State the lyrics page keeps between frames.
 #[derive(Default)]
 pub(super) struct LyricsView {
+    pub(super) transition: transition::Transition,
     /// Last position reported by the engine and when it was first seen.
     clock: Option<(u64, Instant)>,
     /// Scroll chosen with the wheel and when to let go of it.
@@ -452,6 +496,70 @@ fn draw_words(painter: &mut Painter<'_>, words: &[Glyphs], base: Vec2, strength:
     }
 }
 
+/// A line on one row, whose words light up as they are sung, as on the page of the
+/// lyrics. One too long for `area` follows the voice.
+pub(super) fn sung_line(ui: &mut Ui, line: &LyricLine, position: f64, area: Rect, size: f32) {
+    const ENDLESS: f32 = 100_000.0;
+    let parts = timed_parts(&line.syllables);
+    let (words, height) = flow(ui, &parts, size, ENDLESS, false, 0.0);
+    let from = words.iter().map(|w| w.at.x).fold(f32::INFINITY, f32::min);
+    let to = words.iter().map(|w| w.at.x + w.layout.size.x);
+    let width = to.fold(from, f32::max) - from;
+    if words.is_empty() {
+        return;
+    }
+    let hidden = width - area.width();
+    let left = if hidden <= 0.0 {
+        area.center().x - width * 0.5
+    } else {
+        // The word being sung stays near the middle.
+        let mut latest = None;
+        for word in &words {
+            let Some(timing) = word.timing.filter(|timing| timing.0 <= position) else {
+                continue;
+            };
+            if latest.is_some_and(|(begin, _)| begin > timing.0) {
+                continue;
+            }
+            let sung = progress(timing, position);
+            let share = if word.level.is_rtl() {
+                1.0 - sung
+            } else {
+                sung
+            };
+            latest = Some((timing.0, word.at.x - from + word.layout.size.x * share));
+        }
+        let start = if words[0].level.is_rtl() { width } else { 0.0 };
+        let voice = latest.map_or(start, |(_, x)| x);
+        area.min.x - (voice - area.width() * 0.5).clamp(0.0, hidden)
+    };
+    let soft = if hidden > 0.0 { size } else { 0.0 };
+    let edges = Feather {
+        left: soft,
+        top: 0.0,
+        right: soft,
+        bottom: 0.0,
+    };
+    let room = area.expand2(vec2(0.0, size * 0.5));
+    let mask = ui
+        .painter()
+        .add_mask(room, Corner::Radius(0.0), false, edges);
+    let base = vec2(left - from, area.center().y - height * 0.5);
+    let look = Look {
+        emphasis: 1.0,
+        resting: 0.4,
+        blur: 0.0,
+        size,
+        position,
+        origin: area.center(),
+        mask,
+    };
+    let mut painter = ui.painter();
+    painter.with_mask(mask, |painter| {
+        draw_words(painter, &words, base, 1.0, &look);
+    });
+}
+
 impl GlassApp {
     pub(super) fn draw_lyrics(&mut self, ctx: &mut Context, app: &App, metrics: Metrics) {
         // While the words scroll, most of the window and the glass of the
@@ -470,10 +578,8 @@ impl GlassApp {
         let window = rect(0.0, 0.0, area.max.x, area.height());
         // The color of the sidebar is in the background, which has to come first.
         ctx.background();
-        let id = Id::new("lyrics-page");
-        let layer = ctx.layer(id, Order::Background);
-        let mut ui = Ui::new(ctx, layer, id, window);
-        ui.scope(|ui| {
+        region(ctx, "lyrics-page", window, |ui| {
+            ui.send_to_back();
             self.lyrics_backdrop(ui, app, area);
             let top = TITLE_BAR + if metrics.sidebar { 0.0 } else { 24.0 };
             let height = (metrics.player_y - 8.0 - top).max(0.0);
@@ -506,6 +612,7 @@ impl GlassApp {
     /// page shows is there. Called for the next songs too, ahead of time.
     fn picture_ready(&self, app: &App, track: &am_core::Track) -> bool {
         let square = |artwork: Option<&am_core::Artwork>| {
+            let artwork = app.present(artwork);
             artwork.is_none() || self.large_artwork(artwork).is_some()
         };
         let Some(key) = super::player::motion_key(track) else {
@@ -646,29 +753,37 @@ impl GlassApp {
         // The page goes on with the colors along the edge of the picture.
         let from = area.max.x - side.right;
         let rest = rect(from, area.min.y, page.max.x - from, page.height());
+        // The soft extension can show through below a short cover.
+        let away = Feather {
+            left: side.right,
+            ..Feather::default()
+        };
         for layer in layers.iter().filter(|layer| !layer.joined) {
             if let Some(soft) = layer.soft {
                 let a = 0.82 * layer.shown.clamp(0.0, 1.0);
-                let none = Feather::default();
                 extended(
                     &mut painter,
                     rest,
                     height(layer),
                     soft,
                     (1.0 - EDGE, 1.0),
-                    none,
+                    away,
                     a,
                 );
             }
         }
-        // Deeper away from the picture, for the words.
-        painter.gradient(
-            rest,
-            Corner::Radius(0.0),
-            Color::black(0.12),
-            Color::black(0.42),
-            vec2(1.0, 0.0),
-        );
+        // Give the white title and active line enough contrast even when the
+        // last columns of the picture are white.
+        let mask = painter.add_mask(rest, 0.0, false, away);
+        painter.with_mask(mask, |p| {
+            p.gradient(
+                rest,
+                Corner::Radius(0.0),
+                Color::black(0.44),
+                Color::black(0.50),
+                vec2(1.0, 0.0),
+            );
+        });
         if area.min.x > 0.0 && !layers.is_empty() {
             for layer in layers {
                 under_sidebar(&mut painter, area, height(layer), layer);
@@ -677,16 +792,22 @@ impl GlassApp {
             let place = rect(left, area.min.y, UNDER + UNDER_MEET, area.height());
             let feather = Feather {
                 left: UNDER * 0.3,
+                right: UNDER_MEET * 0.5,
+                bottom: UNDER_BLUR,
                 ..Feather::default()
             };
             let mask = painter.add_mask(place, Corner::Radius(0.0), false, feather);
             painter.with_mask(mask, |p| p.blur(place, Corner::Radius(0.0), UNDER_BLUR));
         }
-        let side = Feather {
-            left: if area.min.x > 0.0 { UNDER_MEET } else { 0.0 },
-            ..side
-        };
         for layer in layers {
+            let side = Feather {
+                left: if area.min.x > 0.0 {
+                    sidebar_fade(layer.soft.is_some()).2
+                } else {
+                    0.0
+                },
+                ..side
+            };
             let shown = layer.shown.clamp(0.0, 1.0);
             let height = height(layer);
             let place = rect(area.min.x, area.min.y, area.width(), height);
@@ -718,6 +839,9 @@ impl GlassApp {
                     Color::white(shown),
                 );
             });
+        }
+        if area.min.x > 0.0 {
+            sidebar_tone(&mut painter, area, layers, app.dark);
         }
     }
 
@@ -831,7 +955,7 @@ impl GlassApp {
         painter.gradient(
             area,
             Corner::Radius(0.0),
-            Color::black(0.24),
+            Color::black(0.44),
             Color::black(0.5),
             vec2(0.0, 1.0),
         );
@@ -1243,6 +1367,21 @@ mod picture_tests {
             app.covers.set_tone(url, color, light);
             for _ in 0..120 {
                 headless.step(&mut app, 1.0 / 60.0, &[]);
+            }
+            // A bright cover under light arrows and a dark cover under dark
+            // arrows both used to wash them out. Sample the whole column so
+            // the test doesn't depend on which sidebar groups are open.
+            if matches!((name, dark), ("pale", true) | ("dark", false)) {
+                let pixels = headless.pixels();
+                let x = (sidebar_width() as usize - 24) * 4;
+                let clear = pixels
+                    .chunks_exact(1280 * 4)
+                    .filter(|row| {
+                        let sum = row[x..x + 3].iter().copied().map(u16::from).sum::<u16>();
+                        (sum < 3 * 128) == dark
+                    })
+                    .count();
+                assert!(clear > 600, "{name}: {clear} of 800 rows");
             }
             let shape = if tall { "tall" } else { "square" };
             let name = format!("lyrics-under-{name}-{shape}");

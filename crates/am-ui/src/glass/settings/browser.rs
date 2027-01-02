@@ -315,6 +315,9 @@ fn find(query: &str) -> Vec<Hit> {
                 _ => "",
             };
             let (option, other) = match key {
+                "Player Controls" if page == Appearance && super::super::player::HAS_MINI => {
+                    (tr("Mini Player"), "mini player miniplayer")
+                }
                 "Song Transitions" => (tr("Crossfade"), ""),
                 "Mix Length" => (tr("Automatic"), ""),
                 "Layout" => (tr("Classic|layout"), "macOS 27"),
@@ -855,6 +858,10 @@ mod tests {
                 );
             }
             assert!(!find("macos").iter().any(|h| h.page == Page::MiniPlayer));
+            assert_eq!(
+                layout("miniplayer", Page::Appearance, "Player Controls"),
+                crate::glass::player::HAS_MINI
+            );
             for term in ["compact strip", tr("Card"), tr("Compact Strip")] {
                 assert_eq!(
                     layout(term, Page::MiniPlayer, "Layout|mini player"),

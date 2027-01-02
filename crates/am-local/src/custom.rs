@@ -109,6 +109,33 @@ pub fn embedded_cover(audio: &Path) -> Option<Vec<u8>> {
     am_meta::read_artwork(audio).map(|(bytes, _)| bytes)
 }
 
+/// The picture to show for an audio file: the one inside it, or else the cover
+/// kept next to it.
+pub fn cover(audio: &Path) -> Option<Vec<u8>> {
+    embedded_cover(audio).or_else(|| std::fs::read(folder_cover(audio.parent()?)?).ok())
+}
+
+fn folder_cover(folder: &Path) -> Option<PathBuf> {
+    const NAMES: [&str; 6] = [
+        "cover.jpg",
+        "cover.jpeg",
+        "cover.png",
+        "folder.jpg",
+        "folder.jpeg",
+        "folder.png",
+    ];
+    // Listed rather than guessed: some systems tell `Folder.jpg` from `folder.jpg`.
+    let files = std::fs::read_dir(folder).ok()?.flatten();
+    files
+        .filter_map(|file| {
+            let name = file.file_name().to_str()?.to_ascii_lowercase();
+            let rank = NAMES.iter().position(|known| *known == name)?;
+            Some((rank, file.path()))
+        })
+        .min()
+        .map(|(_, path)| path)
+}
+
 fn read_row(audio: &Path) -> Result<am_db::LocalTrack, CustomError> {
     let shown = audio.display().to_string();
     let size = std::fs::metadata(audio)
@@ -213,6 +240,40 @@ mod tests {
         bytes.extend(data.to_le_bytes());
         bytes.resize(bytes.len() + data as usize, 0);
         std::fs::write(path, bytes).expect("wav");
+    }
+
+    /// A FLAC file without sound, with `picture` as its front cover.
+    fn flac(path: &Path, picture: &[u8]) {
+        let mut info = vec![0x10, 0, 0x10, 0, 0, 0, 0, 0, 0, 0, 0x0a, 0xc4, 0x42, 0xf0];
+        info.resize(34, 0);
+        let mut cover = 3_u32.to_be_bytes().to_vec();
+        cover.extend(9_u32.to_be_bytes());
+        cover.extend(b"image/png");
+        cover.extend([0; 20]);
+        cover.extend((picture.len() as u32).to_be_bytes());
+        cover.extend(picture);
+        let mut bytes = b"fLaC".to_vec();
+        for (kind, block) in [(0_u8, info), (4, vec![0; 8]), (0x80 | 6, cover)] {
+            bytes.push(kind);
+            bytes.extend(&(block.len() as u32).to_be_bytes()[1..]);
+            bytes.extend(block);
+        }
+        std::fs::write(path, bytes).expect("flac");
+    }
+
+    #[test]
+    fn a_song_shows_its_own_picture_before_the_one_of_its_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (with, without) = (dir.path().join("a.flac"), dir.path().join("b.wav"));
+        flac(&with, b"inside");
+        wav(&without);
+        assert_eq!(cover(&with).as_deref(), Some(&b"inside"[..]));
+        assert_eq!(cover(&without), None);
+
+        std::fs::write(dir.path().join("folder.png"), b"second").expect("picture");
+        std::fs::write(dir.path().join("Cover.JPG"), b"first").expect("picture");
+        assert_eq!(cover(&with).as_deref(), Some(&b"inside"[..]));
+        assert_eq!(cover(&without).as_deref(), Some(&b"first"[..]));
     }
 
     #[tokio::test]

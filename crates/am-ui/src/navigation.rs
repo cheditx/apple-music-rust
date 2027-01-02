@@ -13,12 +13,16 @@ pub(crate) struct Ahead {
 impl App {
     /// Keeps the page on screen for Back.
     pub(crate) fn remember_page(&mut self) {
+        self.artists.info = None;
         self.history.push(self.screen.clone());
         let excess = self.history.len().saturating_sub(MAX_HISTORY);
         self.history.drain(..excess);
     }
 
     pub(crate) fn back(&mut self) -> Task<Message> {
+        if matches!(self.screen, Screen::Artist(_)) && self.artists.info.take().is_some() {
+            return Task::none();
+        }
         let left = Ahead {
             screen: self.screen.clone(),
             section: self.preferences.page,
@@ -88,6 +92,25 @@ mod tests {
         for message in messages {
             drop(app.dispatch(message));
         }
+    }
+
+    #[tokio::test]
+    async fn back_from_artist_info_preserves_both_directions_of_history() {
+        let mut app = app().await;
+        app.screen = Screen::Artist("Studio Aurora".into());
+        app.history = vec![Screen::Home];
+        app.ahead.push(Ahead {
+            screen: Screen::Search,
+            section: None,
+        });
+        go(
+            &mut app,
+            [Message::ArtistInfo("Studio Aurora".into()), Message::Back],
+        );
+        assert!(app.artists.info.is_none());
+        assert_eq!(app.screen, Screen::Artist("Studio Aurora".into()));
+        assert_eq!(app.history, [Screen::Home]);
+        assert_eq!(app.ahead.last().unwrap().screen, Screen::Search);
     }
 
     #[tokio::test]
