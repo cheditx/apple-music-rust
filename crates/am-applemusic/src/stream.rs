@@ -107,8 +107,21 @@ impl SegmentCache {
         self.segments.lock().insert(index, bytes);
     }
 
-    fn clear(&self) {
-        self.segments.lock().clear();
+    fn clear(&self) -> usize {
+        let dropped = std::mem::take(&mut *self.segments.lock());
+        dropped.values().map(|seg| seg.len()).sum()
+    }
+
+    fn bytes_excluding(&self, exclude: &[Arc<Vec<u8>>]) -> usize {
+        let segments = self.segments.lock();
+        if exclude.is_empty() {
+            return segments.values().map(|seg| seg.len()).sum();
+        }
+        segments
+            .values()
+            .filter(|seg| !exclude.iter().any(|held| Arc::ptr_eq(seg, held)))
+            .map(|seg| seg.len())
+            .sum()
     }
 }
 
@@ -321,6 +334,19 @@ impl StreamPlan {
                 .sum::<usize>()
     }
 
+    /// Drops decrypted segments held in this plan's per-track RAM cache, keeping the
+    /// resolved manifest, init segment, and primed FairPlay keys intact.
+    pub(crate) fn clear_cached_segments(&self) -> usize {
+        self.cache.as_ref().map_or(0, |cache| cache.clear())
+    }
+
+    /// Bytes held in this plan's per-track RAM cache that are not already shared with `exclude`.
+    pub(crate) fn uncounted_cached_bytes(&self, exclude: &[Arc<Vec<u8>>]) -> usize {
+        self.cache
+            .as_ref()
+            .map_or(0, |cache| cache.bytes_excluding(exclude))
+    }
+
     /// Returns the segment containing `to` and how far into it the target sits.
     pub fn seek_position(&self, to: Duration) -> (usize, Duration) {
         let mut index = 0usize;
@@ -353,7 +379,7 @@ impl StreamPlan {
         self.cache.as_ref()?.get(index)
     }
 
-    fn cache_segment(&self, index: usize, clear: &Arc<Vec<u8>>) {
+    pub(crate) fn cache_segment(&self, index: usize, clear: &Arc<Vec<u8>>) {
         if !self.cache_enabled() {
             return;
         }

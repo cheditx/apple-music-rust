@@ -227,7 +227,8 @@ struct CachedAsset {
     last_used: Instant,
     /// Encoded init segment and resolved playlist metadata bytes.
     plan_bytes: usize,
-    /// Owned Hot-tier media segment bytes (0 for Warm entries).
+    /// Decrypted media segment bytes held by `hot_segments` and any retained
+    /// `StreamPlan` RAM cache (0 for Warm entries once the cache is cleared).
     segment_bytes: usize,
     byte_size: usize,
 }
@@ -239,8 +240,21 @@ impl CachedAsset {
 
     fn recompute_bytes(&mut self) {
         self.plan_bytes = self.plan.estimated_metadata_bytes();
-        self.segment_bytes = self.hot_segments.iter().map(|seg| seg.len()).sum();
+        let hot_bytes: usize = self.hot_segments.iter().map(|seg| seg.len()).sum();
+        let retained_cache_bytes = self.plan.uncounted_cached_bytes(&self.hot_segments);
+        self.segment_bytes = hot_bytes.saturating_add(retained_cache_bytes);
         self.byte_size = self.plan_bytes.saturating_add(self.segment_bytes);
+    }
+
+    /// Drops Hot-tier segments and clears `StreamPlan.cache` when no other owner holds it.
+    /// Keeps resolved manifest, init segment, and primed keys intact for Warm reuse.
+    fn demote_to_warm(&mut self) {
+        self.hot_segments.clear();
+        if Arc::strong_count(&self.plan) == 1 {
+            self.plan.clear_cached_segments();
+        }
+        self.tier = PreloadTier::Warm;
+        self.recompute_bytes();
     }
 
     fn into_preloaded(self, song_id: String, format: AudioFormat) -> PreloadedEntry {
@@ -264,6 +278,22 @@ struct InFlightTask {
 fn cancel_all(tokens: Vec<CancellationToken>) {
     for token in tokens {
         token.cancel();
+    }
+}
+
+/// True only when no external caller (such as active playback) holds a clone of `plan`.
+/// Must be called while holding the `PreloadState` lock so `entries` cannot be taken concurrently.
+fn is_exclusively_owned_by_preloader(
+    entries: &HashMap<CacheKey, CachedAsset>,
+    key: &CacheKey,
+    plan: &Arc<StreamPlan>,
+) -> bool {
+    match Arc::strong_count(plan) {
+        1 => true,
+        2 => entries
+            .get(key)
+            .is_some_and(|entry| Arc::ptr_eq(&entry.plan, plan)),
+        _ => false,
     }
 }
 
@@ -392,9 +422,7 @@ impl PreloadState {
                     // its buffered segments so RAM stays focused on N+1.
                     if existing.tier == PreloadTier::Hot && req.tier == PreloadTier::Warm {
                         let old_bytes = existing.byte_size;
-                        existing.hot_segments.clear();
-                        existing.tier = PreloadTier::Warm;
-                        existing.recompute_bytes();
+                        existing.demote_to_warm();
                         byte_delta = Some((old_bytes, existing.byte_size));
                     }
                 }
@@ -694,16 +722,19 @@ impl PreloadState {
                 .map(|(key, _)| key.clone());
             if let Some(victim) = hot_victim {
                 if let Some(entry) = self.entries.get_mut(&victim) {
-                    if !entry.hot_segments.is_empty() {
+                    let can_clear = Arc::strong_count(&entry.plan) == 1;
+                    let has_cached = !entry.hot_segments.is_empty()
+                        || (can_clear && entry.plan.uncounted_cached_bytes(&[]) > 0);
+                    if has_cached {
                         let old_bytes = entry.byte_size;
                         self.total_bytes = self.total_bytes.saturating_sub(old_bytes);
-                        entry.hot_segments.clear();
-                        entry.tier = PreloadTier::Warm;
-                        entry.recompute_bytes();
+                        entry.demote_to_warm();
                         self.total_bytes = self.total_bytes.saturating_add(entry.byte_size);
                         reclaimed_bytes = reclaimed_bytes
                             .saturating_add(old_bytes.saturating_sub(entry.byte_size));
-                        continue;
+                        if entry.byte_size < old_bytes {
+                            continue;
+                        }
                     }
                 }
                 if let Some(dist) = self.queue_distance(&victim) {
@@ -1231,6 +1262,9 @@ impl PreloadManager {
                     } else {
                         if desired == PreloadTier::Warm {
                             hot_segments.clear();
+                            if is_exclusively_owned_by_preloader(&guard.entries, &key, &plan) {
+                                plan.clear_cached_segments();
+                            }
                             tier = PreloadTier::Warm;
                         }
                         let mut entry = CachedAsset {
@@ -1259,11 +1293,17 @@ impl PreloadManager {
                     for index in 0..count {
                         let still_hot = {
                             let guard = state.lock();
-                            !token.is_cancelled()
+                            let hot = !token.is_cancelled()
                                 && guard.active_context.as_ref() == Some(&context)
                                 && guard.active_window.iter().any(|item| {
                                     item.song_id == req.song_id && item.tier == PreloadTier::Hot
-                                })
+                                });
+                            if !hot
+                                && is_exclusively_owned_by_preloader(&guard.entries, &key, &plan)
+                            {
+                                plan.clear_cached_segments();
+                            }
+                            hot
                         };
                         if !still_hot {
                             hot_segments.clear();
@@ -1397,7 +1437,11 @@ mod tests {
         }
     }
 
-    fn fake_plan(url: &str, seg_durations: &[f64]) -> Arc<StreamPlan> {
+    fn fake_plan_with_ram_cache(
+        url: &str,
+        seg_durations: &[f64],
+        ram_cache: Option<Arc<RamCachePolicy>>,
+    ) -> Arc<StreamPlan> {
         let segments = seg_durations
             .iter()
             .enumerate()
@@ -1434,7 +1478,11 @@ mod tests {
             plain_file_url: None,
             live: None,
         };
-        StreamPlan::from_resolved(reqwest::Client::new(), resolved, None)
+        StreamPlan::from_resolved(reqwest::Client::new(), resolved, ram_cache)
+    }
+
+    fn fake_plan(url: &str, seg_durations: &[f64]) -> Arc<StreamPlan> {
+        fake_plan_with_ram_cache(url, seg_durations, None)
     }
 
     fn fake_entry(url: &str, tier: PreloadTier, seg_bytes: usize, ttl: Duration) -> CachedAsset {
@@ -2474,6 +2522,202 @@ mod tests {
             ),
             (0, 0, 0, 0, 0, 0)
         );
+        srv.stop();
+    }
+
+    #[test]
+    fn hot_to_warm_demotion_releases_unshared_stream_plan_cache() {
+        let policy = Arc::new(RamCachePolicy::new(true));
+        let plan = fake_plan_with_ram_cache("https://cdn.test/a", &[6.0, 6.0], Some(policy));
+        let seg = Arc::new(vec![9u8; 512]);
+        plan.cache_segment(0, &seg);
+        let mut entry = CachedAsset {
+            tier: PreloadTier::Hot,
+            plan,
+            hot_segments: vec![seg],
+            fetched_at: Instant::now(),
+            ttl: Duration::from_secs(60),
+            last_used: Instant::now(),
+            plan_bytes: 0,
+            segment_bytes: 0,
+            byte_size: 0,
+        };
+        entry.recompute_bytes();
+        // Shared Arc between hot_segments and StreamPlan.cache must not be double-counted.
+        assert_eq!(entry.segment_bytes, 512);
+        let meta_bytes = entry.plan_bytes;
+
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let ka = CacheKey::new("a".into(), ctx.clone());
+        let mut state = PreloadState::new(usize::MAX, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        let old_window = vec![req("a", PreloadTier::Hot)];
+        state.active_context = Some(ctx.clone());
+        state.active_window = old_window.clone();
+        state.insert_or_replace(ka.clone(), entry, Instant::now());
+        assert_eq!(state.total_bytes, meta_bytes + 512);
+
+        let new_window = vec![req("b", PreloadTier::Hot), req("a", PreloadTier::Warm)];
+        state.active_window = new_window.clone();
+        state.reconcile_diff(&new_window, &old_window, &ctx, Instant::now(), 0);
+
+        let demoted = &state.entries[&ka];
+        assert_eq!(demoted.tier, PreloadTier::Warm);
+        assert!(demoted.hot_segments.is_empty());
+        assert_eq!(demoted.plan.uncounted_cached_bytes(&[]), 0);
+        assert_eq!(demoted.segment_bytes, 0);
+        assert_eq!(demoted.byte_size, meta_bytes);
+        assert_eq!(state.total_bytes, meta_bytes);
+        assert_eq!(demoted.plan.segments().len(), 2);
+    }
+
+    #[test]
+    fn hot_to_warm_demotion_keeps_shared_stream_plan_cache_and_accounts_bytes() {
+        let policy = Arc::new(RamCachePolicy::new(true));
+        let plan = fake_plan_with_ram_cache("https://cdn.test/a", &[6.0, 6.0], Some(policy));
+        let external_plan = plan.clone();
+        let seg = Arc::new(vec![5u8; 512]);
+        plan.cache_segment(0, &seg);
+        let mut entry = CachedAsset {
+            tier: PreloadTier::Hot,
+            plan,
+            hot_segments: vec![seg],
+            fetched_at: Instant::now(),
+            ttl: Duration::from_secs(60),
+            last_used: Instant::now(),
+            plan_bytes: 0,
+            segment_bytes: 0,
+            byte_size: 0,
+        };
+        entry.recompute_bytes();
+        let meta_bytes = entry.plan_bytes;
+
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let ka = CacheKey::new("a".into(), ctx.clone());
+        let kn = CacheKey::new("next1".into(), ctx.clone());
+        let next1 = fake_entry(
+            "https://cdn.test/next1",
+            PreloadTier::Hot,
+            128,
+            Duration::from_secs(60),
+        );
+        let next1_bytes = next1.byte_size;
+
+        let mut state = PreloadState::new(usize::MAX, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        let old_window = vec![req("a", PreloadTier::Hot)];
+        state.active_context = Some(ctx.clone());
+        state.active_window = old_window.clone();
+        state.insert_or_replace(ka.clone(), entry, Instant::now());
+
+        let new_window = vec![req("next1", PreloadTier::Hot), req("a", PreloadTier::Warm)];
+        state.active_window = new_window.clone();
+        state.reconcile_diff(&new_window, &old_window, &ctx, Instant::now(), 0);
+
+        let demoted = &state.entries[&ka];
+        assert_eq!(demoted.tier, PreloadTier::Warm);
+        assert!(demoted.hot_segments.is_empty());
+        assert_eq!(external_plan.uncounted_cached_bytes(&[]), 512);
+        assert_eq!(demoted.segment_bytes, 512);
+        assert_eq!(demoted.byte_size, meta_bytes + 512);
+        assert_eq!(state.total_bytes, meta_bytes + 512);
+
+        state.insert_or_replace(kn.clone(), next1, Instant::now());
+        state.max_cache_bytes = next1_bytes;
+        let (evicted, reclaimed) = state.evict_to_budget(None);
+        assert_eq!(evicted, 1);
+        assert_eq!(reclaimed, meta_bytes + 512);
+        assert!(!state.entries.contains_key(&ka));
+        assert!(state.entries.contains_key(&kn));
+        assert_eq!(state.total_bytes, next1_bytes);
+        assert_eq!(external_plan.uncounted_cached_bytes(&[]), 512);
+    }
+
+    #[test]
+    fn evict_to_budget_clears_unshared_plan_cache_without_hot_segments() {
+        let policy = Arc::new(RamCachePolicy::new(true));
+        let plan = fake_plan_with_ram_cache("https://cdn.test/w", &[6.0, 6.0], Some(policy));
+        plan.cache_segment(0, &Arc::new(vec![3u8; 512]));
+        let mut entry = CachedAsset {
+            tier: PreloadTier::Hot,
+            plan,
+            hot_segments: Vec::new(),
+            fetched_at: Instant::now(),
+            ttl: Duration::from_secs(60),
+            last_used: Instant::now(),
+            plan_bytes: 0,
+            segment_bytes: 0,
+            byte_size: 0,
+        };
+        entry.recompute_bytes();
+        let meta_bytes = entry.plan_bytes;
+        assert_eq!(entry.segment_bytes, 512);
+
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let kw = CacheKey::new("w".into(), ctx.clone());
+        let mut state = PreloadState::new(usize::MAX, MAX_HOT_ENTRY_BYTES, Duration::from_secs(60));
+        state.active_context = Some(ctx);
+        state.active_window = vec![req("next1", PreloadTier::Hot), req("w", PreloadTier::Warm)];
+        state.insert_or_replace(kw.clone(), entry, Instant::now());
+
+        state.max_cache_bytes = meta_bytes;
+        let (evicted, reclaimed) = state.evict_to_budget(None);
+        assert_eq!(evicted, 0);
+        assert_eq!(reclaimed, 512);
+        let kept = &state.entries[&kw];
+        assert_eq!(kept.tier, PreloadTier::Warm);
+        assert_eq!(kept.plan.uncounted_cached_bytes(&[]), 0);
+        assert_eq!(kept.segment_bytes, 0);
+        assert_eq!(state.total_bytes, meta_bytes);
+    }
+
+    #[tokio::test]
+    async fn sync_window_demotion_with_ram_cache_policy_reclaims_segment_bytes() {
+        let srv = MockServer::start().await;
+        let client = srv.client();
+        let ctx = PreloadContext::new(AudioFormat::Lossless, false, None);
+        let policy = Arc::new(RamCachePolicy::new(true));
+        let manager = PreloadManager::new().with_debounce(Duration::ZERO);
+
+        manager.sync_window(
+            &[req("a", PreloadTier::Hot), req("b", PreloadTier::Warm)],
+            &ctx,
+            client.clone(),
+            Arc::new(TestKeys),
+            Some(policy.clone()),
+        );
+        wait_idle(&manager, 2).await;
+
+        let ka = CacheKey::new("a".into(), ctx.clone());
+        let a_meta = {
+            let state = manager.state.lock();
+            let a = &state.entries[&ka];
+            // MockServer returns 2 segments of "clear-seg" (9 bytes each = 18 bytes).
+            assert_eq!(a.plan.uncounted_cached_bytes(&[]), 18);
+            assert_eq!(a.plan.uncounted_cached_bytes(&a.hot_segments), 0);
+            assert_eq!(a.segment_bytes, 18);
+            assert_eq!(a.byte_size, a.plan_bytes + 18);
+            a.plan_bytes
+        };
+        assert_eq!(manager.stats().hot_bytes, a_meta + 18);
+
+        manager.sync_window(
+            &[req("b", PreloadTier::Hot), req("a", PreloadTier::Warm)],
+            &ctx,
+            client,
+            Arc::new(TestKeys),
+            Some(policy),
+        );
+        wait_idle(&manager, 2).await;
+
+        {
+            let state = manager.state.lock();
+            let a = &state.entries[&ka];
+            assert_eq!(a.tier, PreloadTier::Warm);
+            assert!(a.hot_segments.is_empty());
+            assert_eq!(a.plan.uncounted_cached_bytes(&[]), 0);
+            assert_eq!(a.segment_bytes, 0);
+            assert_eq!(a.byte_size, a_meta);
+        }
+        assert_eq!(manager.stats().warm_bytes, a_meta);
         srv.stop();
     }
 }
