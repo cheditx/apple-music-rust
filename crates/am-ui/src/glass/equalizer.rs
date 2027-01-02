@@ -70,6 +70,7 @@ impl GlassApp {
             if switch(ui, tr("Even volume"), text, config.audio.even_volume) {
                 self.send(Message::Sound(SoundMsg::ToggleEven));
             }
+            self.mono_audio_switch(ui, config.audio.mono_audio);
             let text = tr(
                 "Experimental. Picks a preset from the genre of each song. Songs with an \
                  equalizer of their own keep it.",
@@ -125,6 +126,14 @@ impl GlassApp {
             }
             self.preamp(ui, &config.audio);
         });
+    }
+
+    fn mono_audio_switch(&mut self, ui: &mut Ui, enabled: bool) {
+        let text = tr("Combines left and right channels into the same sound. \
+             Skipped in Bit-perfect mode.");
+        if switch(ui, tr("Mono Audio"), text, enabled) {
+            self.send(Message::Sound(SoundMsg::ToggleMonoAudio));
+        }
     }
 
     fn preamp(&mut self, ui: &mut Ui, audio: &am_config::AudioConfig) {

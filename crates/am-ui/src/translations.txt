@@ -17945,3 +17945,33 @@ ko Sing이 보컬을 낮추는 중입니다. 샘플 레이트와 비트 심도�
 en-US Sing is turning the voice down: the song keeps its sample rate and bit depth, but its samples change.
 tr Sing sesi kısıyor: şarkının örnekleme hızı ve bit derinliği korunur, ancak örnekleri değişir.
 ar يخفض Sing الصوت: تحتفظ الأغنية بمعدل العينة وعمق البت، لكن عيناتها تتغير.
+
+Mono Audio
+it Audio mono
+zh-Hans 单声道音频
+zh-Hant 單聲道音訊
+ja モノラルオーディオ
+es Audio mono
+fr Audio mono
+de Mono-Audio
+ru Монозвук
+pt Áudio mono
+ko 모노 오디오
+en-US Mono Audio
+tr Mono Ses
+ar صوت أحادي
+
+Combines left and right channels into the same sound. Skipped in Bit-perfect mode.
+it Combina i canali sinistro e destro nello stesso suono. Saltato in modalità Bit-perfect.
+zh-Hans 将左右声道合并为相同的声音。在 Bit-perfect 模式下会跳过。
+zh-Hant 將左右聲道合併為相同的聲音。在 Bit-perfect 模式下會略過。
+ja 左右のチャンネルを同じ音にまとめます。Bit-perfect モードではスキップされます。
+es Combina los canales izquierdo y derecho en el mismo sonido. Se omite en modo Bit-perfect.
+fr Combine les canaux gauche et droit dans le même son. Ignoré en mode Bit-perfect.
+de Fasst den linken und rechten Kanal zum selben Klang zusammen. Im Bit-perfect-Modus übersprungen.
+ru Объединяет левый и правый каналы в одинаковый звук. Пропускается в режиме Bit-perfect.
+pt Combina os canais esquerdo e direito no mesmo som. Ignorado no modo Bit-perfect.
+ko 왼쪽과 오른쪽 채널을 같은 소리로 합칩니다. Bit-perfect 모드에서는 건너뜁니다.
+en-US Combines left and right channels into the same sound. Skipped in Bit-perfect mode.
+tr Sol ve sağ kanalları aynı seste birleştirir. Bit-perfect modunda atlanır.
+ar يدمج القناتين اليسرى واليمنى في الصوت نفسه. يُتخطى في وضع Bit-perfect.

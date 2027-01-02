@@ -188,6 +188,7 @@ fn find(query: &str) -> Vec<Hit> {
             ],
             Effects => &[
                 "Even volume",
+                "Mono Audio",
                 "Equalizer by Genre",
                 "Equalizer",
                 "Equalizer type",
@@ -287,6 +288,7 @@ fn find(query: &str) -> Vec<Hit> {
                 "Gapless Playback" => "gapless seamless transition silence",
                 "Preload Next Songs" => "preload prefetch buffer cache next memory",
                 "Equalizer" => "eq bass equaliser filters late night dynamic range compression drc",
+                "Mono Audio" => "mono downmix stereo combine channels accessibility single ear",
                 "Preset" => "late night drc",
                 "Language" => "english",
                 "Remember Library" => "startup cache playlists songs",
@@ -810,6 +812,9 @@ mod tests {
         assert!(find("late night")
             .iter()
             .any(|hit| hit.page == Page::Effects && hit.key == Some("Preset")));
+        assert!(find("mono downmix")
+            .iter()
+            .any(|hit| hit.page == Page::Effects && hit.key == Some("Mono Audio")));
         for (term, page, key) in [
             ("tasti laterali", Page::Shortcuts, "Mouse Side Buttons"),
             ("mouse back", Page::Shortcuts, "Mouse Side Buttons"),

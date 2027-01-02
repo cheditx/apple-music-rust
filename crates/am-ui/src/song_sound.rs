@@ -48,6 +48,7 @@ pub enum SoundMsg {
     /// The text of a profile, unless none was chosen.
     Profile(Option<String>),
     ToggleEven,
+    ToggleMonoAudio,
     Effect(Effect),
     /// The effect belongs to the current song alone, or to all.
     EffectOfSong(bool),
@@ -195,6 +196,7 @@ impl App {
             level: audio.even_volume,
             late_night: audio.equalizer_on
                 && audio.equalizer_preset == am_config::EqualizerPreset::LateNight,
+            mono_mix: audio.mono_audio,
         }
     }
 
@@ -457,6 +459,10 @@ impl App {
             SoundMsg::ToggleEven => {
                 let audio = &mut self.services.config.lock().audio;
                 audio.even_volume = !audio.even_volume;
+            }
+            SoundMsg::ToggleMonoAudio => {
+                let audio = &mut self.services.config.lock().audio;
+                audio.mono_audio = !audio.mono_audio;
             }
             SoundMsg::Effect(effect) => return self.change_effect(effect.sane()),
             SoundMsg::EffectOfSong(only) => {
@@ -858,6 +864,23 @@ mod tests {
             am_config::EqualizerPreset::None
         );
         assert!(!app.tone().late_night);
+
+        app.services.engine.shutdown();
+    }
+
+    #[tokio::test]
+    async fn mono_audio_toggle_updates_tone_and_config() {
+        let mut app = app().await;
+        assert!(!app.config().audio.mono_audio);
+        assert!(!app.tone().mono_mix);
+
+        let _ = app.update_sound(SoundMsg::ToggleMonoAudio);
+        assert!(app.config().audio.mono_audio);
+        assert!(app.tone().mono_mix);
+
+        let _ = app.update_sound(SoundMsg::ToggleMonoAudio);
+        assert!(!app.config().audio.mono_audio);
+        assert!(!app.tone().mono_mix);
 
         app.services.engine.shutdown();
     }

@@ -33,6 +33,7 @@ use crate::effect::Reverb;
 use crate::error::{EngineError, Result};
 use crate::late_night::LateNight;
 use crate::limiter::Limiter;
+use crate::mono::MonoDownmix;
 use crate::orbit::Mover;
 use crate::ring::RingBuffer;
 use crate::source::{FileTrackSource, TrackSource};
@@ -934,7 +935,7 @@ pub struct Mixer {
     /// The gain follows a curve, which the ear hears as even in a longer fade.
     soft: bool,
     levels: Arc<Levels>,
-    tone: Tone,
+    pub tone: Tone,
     pub effect: Effect,
     /// The volume the sink applies after everything else.
     after: Arc<AtomicU32>,
@@ -1324,6 +1325,7 @@ pub struct MixerPacker {
     converted: Vec<u8>,
     meter: Meter,
     late_night: LateNight,
+    mono: MonoDownmix,
     limiter: Limiter,
     reverb: Reverb,
     mover: Mover,
@@ -1349,6 +1351,7 @@ impl MixerPacker {
                 converted: Vec::new(),
                 meter,
                 late_night: LateNight::default(),
+                mono: MonoDownmix::default(),
                 limiter: Limiter::default(),
                 reverb: Reverb::default(),
                 mover: Mover::default(),
@@ -1386,7 +1389,7 @@ impl Packer for MixerPacker {
         let sink = *self.sink.lock();
         let channels = usize::from(sink.channels);
         let width = channels * MIXED.bytes();
-        let (wanted, volume, levels, room, orbit, late_night) = {
+        let (wanted, volume, levels, room, orbit, mono_mix, late_night) = {
             let mixer = self.mixer.lock();
             let volume = f32::from_bits(mixer.after.load(Ordering::Relaxed));
             let room = mixer.effect.reverb;
@@ -1396,6 +1399,7 @@ impl Packer for MixerPacker {
                 mixer.levels.clone(),
                 room,
                 mixer.effect.orbit,
+                mixer.tone.mono_mix,
                 mixer.tone.late_night,
             )
         };
@@ -1404,6 +1408,7 @@ impl Packer for MixerPacker {
         self.mover.apply(&mut out[..end], filled, format, orbit);
         levels.turn(self.mover.lap());
         let filled = self.reverb.apply(&mut out[..end], filled, format, room);
+        self.mono.apply(&mut out[..end], filled, format, mono_mix);
         self.late_night
             .apply(&mut out[..end], filled, format, late_night);
         let wanted = wanted
@@ -4788,6 +4793,80 @@ mod tests {
         for (index, sample) in plain.iter().enumerate() {
             let want = f32::from(value(from + index / 2)) / 32_768.0;
             assert_eq!(*sample, want, "sample {index}");
+        }
+    }
+
+    #[test]
+    fn mono_downmix_runs_after_reverb_before_late_night_and_bypasses_cleanly() {
+        const RATE: u32 = 48_000;
+        const BLOCK: usize = 480;
+        let frames_total = RATE as usize;
+        // Asymmetric stereo sine (L=+0.8, R=-0.4): mid=+0.2 (-13.98 dBFS) vs peak=0.8 (-1.94 dBFS).
+        let data: Vec<u8> = (0..frames_total)
+            .flat_map(|i| {
+                let s = (std::f64::consts::TAU * 1_000.0 * i as f64 / RATE as f64).sin();
+                let l = (s * 0.8 * 32_767.0) as i16;
+                let r = (-s * 0.4 * 32_767.0) as i16;
+                [l.to_le_bytes(), r.to_le_bytes()].concat()
+            })
+            .collect();
+
+        let render = |reverb: f32, mono_mix: bool, late_night: bool, blocks: usize| {
+            let source = PatternSource::new(data.clone()).with_rate(RATE);
+            let deck = Deck::start(Box::new(source), 1 << 20);
+            wait_for_fill(&deck, data.len());
+            let mut mixer = Mixer::new(1.0);
+            mixer.a = Some(deck);
+            mixer.effect = Effect::new(1.0, reverb);
+            mixer.tone.mono_mix = mono_mix;
+            mixer.tone.late_night = late_night;
+            let sink = am_output::DeviceFormat::new(SampleKind::S16, RATE, 2);
+            let (mut packer, _slot) = MixerPacker::new(Arc::new(Mutex::new(mixer)), sink);
+            let mut out = vec![0u8; BLOCK * 2 * MIXED.bytes()];
+            let mut samples = Vec::with_capacity(blocks * BLOCK * 2);
+            for _ in 0..blocks {
+                assert_eq!(packer.fill(&mut out, BLOCK), BLOCK);
+                samples.extend(
+                    out.chunks_exact(4)
+                        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
+                );
+            }
+            samples
+        };
+
+        // 1. Off state: strictly bit-identical to decoded S16 samples.
+        let off = render(0.0, false, false, 4);
+        for (idx, pair) in off.chunks_exact(2).enumerate() {
+            let s = (std::f64::consts::TAU * 1_000.0 * idx as f64 / RATE as f64).sin();
+            let want_l = f32::from((s * 0.8 * 32_767.0) as i16) / 32_768.0;
+            let want_r = f32::from((-s * 0.4 * 32_767.0) as i16) / 32_768.0;
+            assert_eq!(pair[0].to_bits(), want_l.to_bits(), "frame {idx} L");
+            assert_eq!(pair[1].to_bits(), want_r.to_bits(), "frame {idx} R");
+        }
+
+        // 2. Strictly AFTER Reverb: reverb creates wide L!=R echoes, yet settled output has L == R.
+        let after_reverb = render(0.6, true, false, 10);
+        for (idx, pair) in after_reverb[BLOCK * 4 * 2..].chunks_exact(2).enumerate() {
+            assert_eq!(
+                pair[0].to_bits(),
+                pair[1].to_bits(),
+                "reverb leaked stereo at settled frame {idx}: L={} R={}",
+                pair[0],
+                pair[1]
+            );
+        }
+
+        // 3. Strictly BEFORE Late Night: Late Night sees mid peak (~0.2), NOT stereo peak (0.8).
+        let with_drc = render(0.0, true, true, 40);
+        let settled = &with_drc[BLOCK * 30 * 2..];
+        let peak = settled.iter().fold(0.0_f32, |acc, &x| acc.max(x.abs()));
+        // Mono-before-DRC yields peak ~0.235 (vs DRC-before-Mono ~0.087).
+        assert!(
+            peak > 0.20,
+            "expected mono-before-DRC peak > 0.20, got {peak}"
+        );
+        for (idx, pair) in settled.chunks_exact(2).enumerate() {
+            assert_eq!(pair[0].to_bits(), pair[1].to_bits(), "DRC frame {idx}");
         }
     }
 }

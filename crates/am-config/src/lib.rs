@@ -110,6 +110,9 @@ pub struct AudioConfig {
     /// Every song as loud as the others.
     #[serde(skip_serializing_if = "is_off")]
     pub even_volume: bool,
+    /// Sum stereo left and right channels to mono in the mixer path.
+    #[serde(skip_serializing_if = "is_off")]
+    pub mono_audio: bool,
     /// Gain before the equalizer, in dB.
     #[serde(skip_serializing_if = "is_zero")]
     pub preamp: f32,
@@ -243,6 +246,7 @@ impl Default for AudioConfig {
             equalizer_preset: EqualizerPreset::default(),
             genre_equalizer: false,
             even_volume: false,
+            mono_audio: false,
             preamp: 0.0,
             preamp_fit: false,
             equalizer_expert: false,
@@ -1524,6 +1528,21 @@ mod tests {
         assert!(saved.contains("equalizer_preset = \"late-night\""));
         let loaded: Config = toml::from_str(&saved).expect("reload late night");
         assert_eq!(loaded.audio.equalizer_preset, EqualizerPreset::LateNight);
+    }
+
+    #[test]
+    fn mono_audio_round_trips_and_omits_default() {
+        let mut cfg: Config = toml::from_str("[audio]").expect("older config");
+        assert!(!cfg.audio.mono_audio);
+        assert!(!toml::to_string(&cfg)
+            .expect("save default")
+            .contains("mono_audio"));
+
+        cfg.audio.mono_audio = true;
+        let saved = toml::to_string(&cfg).expect("save mono audio");
+        assert!(saved.contains("mono_audio = true"));
+        let loaded: Config = toml::from_str(&saved).expect("reload mono audio");
+        assert!(loaded.audio.mono_audio);
     }
 
     #[test]
