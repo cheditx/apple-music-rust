@@ -389,6 +389,10 @@ impl App {
                     Message::FolderPicked,
                 );
             }
+            Message::ToggleWatchFolders => {
+                let mut config = self.services.config.lock();
+                config.library.watch = !config.library.watch;
+            }
             Message::RescanFolders => {
                 let folders = self
                     .library
