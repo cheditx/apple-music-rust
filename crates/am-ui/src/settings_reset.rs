@@ -36,6 +36,9 @@ impl App {
         match page {
             Page::General => {
                 let mut tasks = Vec::new();
+                if before.ui.automatic_updates != ui.automatic_updates {
+                    tasks.push(self.update(Message::Update(crate::UpdateMessage::ToggleAutomatic)));
+                }
                 if before.ui.graphics != ui.graphics {
                     tasks.push(self.update(Message::SetGraphicsCard(ui.graphics)));
                 }

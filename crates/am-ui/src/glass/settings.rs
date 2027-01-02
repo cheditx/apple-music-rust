@@ -414,6 +414,16 @@ impl GlassApp {
                     }
                     self.graphics_setting(ui, app);
                     self.update_setting(ui, app);
+                    if crate::update::supported()
+                        && switch(
+                            ui,
+                            tr("Install Updates Automatically"),
+                            tr("Download updates at startup and restart the app to install them."),
+                            config.ui.automatic_updates,
+                        )
+                    {
+                        self.send(Message::Update(UpdateMessage::ToggleAutomatic));
+                    }
                 });
                 self.tray_settings(ui, &app.config());
                 #[cfg(windows)]
@@ -598,17 +608,16 @@ impl GlassApp {
     /// What is known about newer versions, and a button to ask or install.
     fn update_setting(&mut self, ui: &mut Ui, app: &App) {
         let (text, label, message) = match &app.updater.status {
-            Status::Available(release) => (
-                fill("Version {0} is available.", &[&release.version]),
-                if release.installs_itself() {
-                    tr("Install Now")
-                } else {
-                    tr("Download")
-                },
-                Some(UpdateMessage::Install),
-            ),
-            Status::Downloading(_, percent) => (
-                fill("Downloading the update… {0}%", &[percent]),
+            Status::Available(release) => {
+                let action = release.action(app.config().ui.automatic_updates);
+                (
+                    fill("Version {0} is available.", &[&release.version]),
+                    action.label(),
+                    Some(UpdateMessage::Start(action)),
+                )
+            }
+            Status::Downloading(_, percent, action) => (
+                action.progress(*percent),
                 tr("Cancel"),
                 Some(UpdateMessage::Cancel),
             ),

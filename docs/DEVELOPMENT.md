@@ -74,21 +74,27 @@ from inside the app. `vendor/` holds local copies of the libraries that leave tv
 ## Updates
 
 At start, and every half hour, `crates/am-ui/src/update.rs` asks GitHub for the latest release of
-the repository named in `Cargo.toml`. A newer version is offered with *Install Now* or *Remind Me
-Later* (a day; a later version asks again at once). The button in the settings asks on demand.
+the repository named in `Cargo.toml`. The popup and General settings share the same update action.
+*Remind Me Later* defers that version for a day.
 
-- On Windows the program downloads `apple-music-rust-windows-<arch>.exe` beside itself, checks it
-  against the SHA-256 digest GitHub gives, takes the place of the running file and restarts. On
-  Linux and macOS the page of the release is opened.
-- The download waits beside the program under a name that can't be guessed, and is never written
-  over a file already there.
+- With automatic updates off (the default), *Download* saves a verified package in the cache.
+  *Install & Restart* is a separate choice. After a restart the next successful release check
+  restores that choice if the cached file matches. Installation verifies a private copy again.
+- With automatic updates on, startup checks install eligible updates automatically unless
+  playback intervenes. Manual and half-hour checks offer *Download & Install* for new packages.
+- Windows uses `apple-music-rust-windows-<arch>.exe` and packaged macOS builds use
+  `apple-music-rust-macos-<arch>.zip`. Other builds open the release page.
+- A temporary folder in the cache holds the download while the app checks its size and SHA-256
+  against GitHub's metadata. The replacement is staged beside the app. A helper waits for exit,
+  swaps the executable or bundle, and restores the previous version if launch fails or the new
+  process exits within four seconds.
 - `packaging/windows/installer.iss` makes `apple-music-rust-windows-<arch>-setup.exe` with Inno Setup.
   It installs for one user in `%LOCALAPPDATA%\Programs`, where the program can replace itself. At start
   `installed.rs` writes the version in *Installed apps* again. The updates look for the exact name of
   the standalone program, so never give that name to the installer.
 - The workflow attests where the files come from (`gh attestation verify`). The app doesn't check
   it: that, or a signature of ours, still has to be done.
-- Only the program file changes: settings, database, session, logs and downloads are left alone.
+- Only the executable or app bundle changes. settings, database, session, logs and downloads are left alone.
 - The releases must be public, because the app carries no token.
 - To publish one, raise `version` in `Cargo.toml` and push a tag `v<version>`.
 

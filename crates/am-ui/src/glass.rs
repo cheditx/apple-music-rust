@@ -1529,11 +1529,7 @@ impl GlassApp {
         let mut open = true;
         match &app.updater.status {
             Status::Available(release) => {
-                let action = if release.installs_itself() {
-                    tr("Install Now")
-                } else {
-                    tr("Download")
-                };
+                let action = release.action(app.config().ui.automatic_updates);
                 // One button under the other: side by side, "later" doesn't fit
                 // in every language.
                 let mut choice = None;
@@ -1565,9 +1561,11 @@ impl GlassApp {
                     }
                     ui.space(8.0);
                     let width = ui.available_width();
-                    let install = Button::new(action).kind(ButtonKind::Prominent).width(width);
+                    let install = Button::new(action.label())
+                        .kind(ButtonKind::Prominent)
+                        .width(width);
                     if ui.add(install).clicked() {
-                        choice = Some(UpdateMessage::Install);
+                        choice = Some(UpdateMessage::Start(action));
                     }
                     let later = Button::new(tr("Remind Me Later")).width(width);
                     if ui.add(later).clicked() {
@@ -1582,13 +1580,13 @@ impl GlassApp {
                     self.send(Message::Update(choice));
                 }
             }
-            Status::Downloading(release, percent) => {
+            Status::Downloading(release, percent, action) => {
                 let choice = alert(
                     ctx,
                     Id::new(("update-download", release.version.as_str())),
                     &mut open,
-                    &fill("Downloading the update… {0}%", &[percent]),
-                    tr("The app restarts by itself when the download is finished."),
+                    &action.progress(*percent),
+                    action.explanation(),
                     &[tr("Cancel")],
                 );
                 if choice.is_some() || !open {
