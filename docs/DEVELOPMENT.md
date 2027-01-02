@@ -74,11 +74,14 @@ from inside the app. `vendor/` holds local copies of the libraries that leave tv
 ## Updates
 
 At start, and every half hour, `crates/am-ui/src/update.rs` asks GitHub for the latest release of
-the repository named in `Cargo.toml`. A newer version is offered with *Install Now* or *Remind Me
-Later* (a day; a later version asks again at once). The button in the settings asks on demand.
+the repository named in `Cargo.toml`. The popup and General settings share the same update action.
+*Remind Me Later* defers that version for a day.
 
-- *Install Updates Automatically* in General is off by default. It applies only to the startup
-  check, respects reminders and defers installation if playback starts during the download.
+- With automatic updates off (the default), *Download* saves a verified package in the cache.
+  *Install & Restart* is a separate choice. After a restart the next successful release check
+  restores that choice if the cached file matches. Installation verifies a private copy again.
+- With automatic updates on, startup checks install eligible updates automatically unless
+  playback intervenes. Manual and half-hour checks offer *Download & Install* for new packages.
 - Windows uses `apple-music-rust-windows-<arch>.exe` and packaged macOS builds use
   `apple-music-rust-macos-<arch>.zip`. Other builds open the release page.
 - A temporary folder in the cache holds the download while the app checks its size and SHA-256

@@ -6,6 +6,7 @@
 //! at startup when enabled. Other builds link to the release page.
 
 mod installer;
+mod package;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -49,9 +50,65 @@ pub struct Release {
     pub(crate) notes: Vec<Note>,
     /// The program for this computer, when it can replace itself.
     asset: Option<Asset>,
+    downloaded: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Download,
+    DownloadAndInstall,
+    Install,
+}
+
+impl Action {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Download => tr("Download"),
+            Self::DownloadAndInstall => tr("Download & Install"),
+            Self::Install => tr("Install & Restart"),
+        }
+    }
+
+    pub(crate) fn progress(self, percent: u8) -> String {
+        if self == Self::Install {
+            tr("Verifying the update…").to_string()
+        } else {
+            fill("Downloading the update… {0}%", &[&percent])
+        }
+    }
+
+    pub(crate) fn explanation(self) -> &'static str {
+        match self {
+            Self::Download => tr("You can install the update later in Settings."),
+            Self::DownloadAndInstall => {
+                tr("The app restarts by itself when the download is finished.")
+            }
+            Self::Install => tr("Install & Restart"),
+        }
+    }
 }
 
 impl Release {
+    pub(crate) fn action(&self, automatic: bool) -> Action {
+        if self.downloaded {
+            Action::Install
+        } else if automatic && self.installs_itself() {
+            Action::DownloadAndInstall
+        } else {
+            Action::Download
+        }
+    }
+
+    async fn restore_download(&mut self, cache: PathBuf) {
+        if let Some(asset) = self.asset.clone() {
+            self.downloaded = tokio::task::spawn_blocking(move || {
+                package::verified(&cache, &asset, None).unwrap_or(false)
+            })
+            .await
+            .unwrap_or(false);
+        }
+    }
+
     pub(crate) fn installs_itself(&self) -> bool {
         self.asset.is_some()
     }
@@ -93,10 +150,10 @@ pub enum UpdateMessage {
     /// The announcement of the Discord server was read.
     InviteAnswered,
     ToggleAutomatic,
-    Install,
+    Start(Action),
     Cancel,
     Progress(u8),
-    Downloaded(Result<Arc<installer::Prepared>, String>),
+    Downloaded(Result<Option<Arc<installer::Prepared>>, String>),
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -106,7 +163,7 @@ pub(crate) enum Status {
     Checking,
     Latest,
     Available(Release),
-    Downloading(Release, u8),
+    Downloading(Release, u8, Action),
     /// The new program is in place and the window has to close.
     Ready,
     Failed(String),
@@ -223,6 +280,7 @@ fn read_release(
         page: release.html_url,
         notes: notes.into_iter().filter(|n| !n.lines.is_empty()).collect(),
         asset,
+        downloaded: false,
     }))
 }
 
@@ -414,28 +472,44 @@ fn is_leftover(name: &str, program: &str) -> bool {
 
 /// Keep the cache download private and discard it on cancellation or error.
 async fn install(
+    http: &reqwest::Client,
+    action: Action,
     asset: Asset,
     program: PathBuf,
     cache: PathBuf,
     cancel: Arc<AtomicBool>,
     progress: tokio::sync::mpsc::UnboundedSender<UpdateMessage>,
-) -> Result<Arc<installer::Prepared>, String> {
+) -> Result<Option<Arc<installer::Prepared>>, String> {
     tokio::fs::create_dir_all(&cache)
         .await
         .map_err(|e| e.to_string())?;
     let folder = tempfile::Builder::new()
         .prefix("update-")
-        .tempdir_in(cache)
+        .tempdir_in(&cache)
         .map_err(|e| e.to_string())?;
     let package = folder.path().join("package");
-    download(&client()?, &asset, &package, &cancel, &progress).await?;
+    if action != Action::Install {
+        download(http, &asset, &package, &cancel, &progress).await?;
+        if action == Action::Download {
+            // Publish only a fully verified file, never a partial download.
+            tokio::fs::rename(package, cache.join(package::FILE))
+                .await
+                .map_err(|e| e.to_string())?;
+            return Ok(None);
+        }
+    }
     tokio::task::spawn_blocking(move || {
+        if action == Action::Install
+            && !package::verified(&cache, &asset, Some(&package)).map_err(|e| e.to_string())?
+        {
+            return Err(tr("the downloaded file is damaged").to_string());
+        }
         let prepared = installer::Prepared::new(&program, &package).map_err(|e| e.to_string())?;
         drop(folder);
         if cancel.load(Ordering::Relaxed) {
             return Err(String::new());
         }
-        Ok(Arc::new(prepared))
+        Ok(Some(Arc::new(prepared)))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -497,6 +571,7 @@ async fn download(
 }
 
 fn installing(
+    action: Action,
     asset: Asset,
     program: PathBuf,
     cache: PathBuf,
@@ -506,7 +581,12 @@ fn installing(
     let messages = futures_util::stream::once(async move {
         let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
         tokio::spawn(async move {
-            let result = install(asset, program, cache, cancel, sender.clone()).await;
+            let result = match client() {
+                Ok(http) => {
+                    install(&http, action, asset, program, cache, cancel, sender.clone()).await
+                }
+                Err(error) => Err(error),
+            };
             let _ = sender.send(UpdateMessage::Downloaded(result));
         });
         futures_util::stream::unfold(receiver, |mut receiver| async move {
@@ -592,6 +672,7 @@ impl Updater {
                 lines: note_lines("## New\n- A first thing that changed in the app, told in a line that wraps\n- A second one\n- A third one\n## Fixed\n- Something that did not work\n- Something else"),
             }],
             asset: None,
+            downloaded: false,
         });
     }
 }
@@ -605,7 +686,9 @@ impl App {
 
     /// Keeps the question about the offered version away for a day.
     fn put_off_update(&self) {
-        if let Status::Available(release) | Status::Downloading(release, _) = &self.updater.status {
+        if let Status::Available(release) | Status::Downloading(release, _, _) =
+            &self.updater.status
+        {
             let folder = &self.services.paths.data_dir;
             if let Err(error) = postpone(folder, &release.version, now()) {
                 tracing::warn!(%error, "the reminder can't be saved");
@@ -643,7 +726,14 @@ impl App {
                 self.updater.checked = Some(Instant::now());
                 self.updater.in_flight = true;
                 let cached = self.updater.cached.clone();
-                let request = async move { check(&client()?, &releases_url(), cached).await };
+                let cache = self.services.paths.cache_dir.clone();
+                let request = async move {
+                    let (mut release, tag) = check(&client()?, &releases_url(), cached).await?;
+                    if let Some(release) = &mut release {
+                        release.restore_download(cache).await;
+                    }
+                    Ok((release, tag))
+                };
                 return Task::perform(request, move |result| {
                     Message::Update(UpdateMessage::Checked { asked, result })
                 });
@@ -673,9 +763,10 @@ impl App {
                             && release.installs_itself()
                             && self.config().ui.automatic_updates
                             && self.transport != crate::Transport::Playing;
+                        let action = release.action(true);
                         self.updater.status = Status::Available(release);
                         if automatic {
-                            let task = self.update_updater(UpdateMessage::Install);
+                            let task = self.update_updater(UpdateMessage::Start(action));
                             self.updater.automatic = true;
                             return task;
                         }
@@ -704,10 +795,13 @@ impl App {
                     tracing::warn!(%error, "the announcement can't be marked as read");
                 }
             }
-            UpdateMessage::Install => {
+            UpdateMessage::Start(action) => {
                 let Status::Available(release) = self.updater.status.clone() else {
                     return Task::none();
                 };
+                if action != release.action(self.config().ui.automatic_updates) {
+                    return Task::none();
+                }
                 let program = std::env::current_exe();
                 let (Some(asset), Ok(program)) = (release.asset.clone(), program) else {
                     self.updater.asking = false;
@@ -718,8 +812,9 @@ impl App {
                 self.updater.asking = true;
                 self.updater.automatic = false;
                 self.updater.cancel = Arc::default();
-                self.updater.status = Status::Downloading(release, 0);
+                self.updater.status = Status::Downloading(release, 0, action);
                 return installing(
+                    action,
                     asset,
                     program,
                     self.services.paths.cache_dir.clone(),
@@ -732,13 +827,24 @@ impl App {
                 self.put_off_update();
             }
             UpdateMessage::Progress(percent) => {
-                if let Status::Downloading(_, shown) = &mut self.updater.status {
+                if let Status::Downloading(_, shown, _) = &mut self.updater.status {
                     *shown = percent;
                 }
             }
             UpdateMessage::Downloaded(result) => {
-                let Status::Downloading(release, _) = self.updater.status.clone() else {
+                let Status::Downloading(mut release, _, action) = self.updater.status.clone()
+                else {
                     return Task::none();
+                };
+                let result = match result {
+                    Ok(Some(prepared)) => Ok(prepared),
+                    Err(error) => Err(error),
+                    Ok(None) => {
+                        release.downloaded = true;
+                        self.updater.status = Status::Available(release);
+                        // Keep the popup open for Install & Restart unless cancelled.
+                        return Task::none();
+                    }
                 };
                 self.updater.asking = false;
                 let result = result.and_then(|prepared| {
@@ -757,12 +863,19 @@ impl App {
                         .map_err(|e| e.to_string())
                 });
                 match result {
-                    Ok(()) => self.updater.status = Status::Ready,
+                    Ok(()) => {
+                        let _ =
+                            std::fs::remove_file(self.services.paths.cache_dir.join(package::FILE));
+                        self.updater.status = Status::Ready;
+                    }
                     // Stopped by the user: the release is still there.
                     Err(error) if error.is_empty() => {
                         self.updater.status = Status::Available(release);
                     }
                     Err(error) => {
+                        if action == Action::Install {
+                            release.downloaded = false;
+                        }
                         tracing::warn!(%error, "update not installed");
                         self.error = Some(fill("Update not installed: {0}", &[&error]));
                         self.updater.status = Status::Available(release);
@@ -1080,6 +1193,77 @@ mod tests {
                 install
             );
         }
+    }
+
+    #[tokio::test]
+    async fn manual_download_survives_restart_and_is_checked_again_before_install() {
+        let folder = tempfile::tempdir().unwrap();
+        let cache = folder.path().to_owned();
+        let (url, server) = replies(vec![("200 OK", "abc".into())]).await;
+        let mut offered = read_release(
+            &release("v99.1.2", r#""sha256:abcd""#),
+            "1.0.0",
+            asset_name("windows", "x86_64"),
+        )
+        .unwrap()
+        .unwrap();
+        let asset = Asset {
+            url,
+            size: 3,
+            sha256: format!("{:x}", Sha256::digest(b"abc")),
+        };
+        offered.asset = Some(asset.clone());
+        assert_eq!(offered.action(false), Action::Download);
+        assert_eq!(offered.action(true), Action::DownloadAndInstall);
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let program = cache.join("untouched.exe");
+        let http = local_client();
+        let saved = install(
+            &http,
+            Action::Download,
+            asset.clone(),
+            program.clone(),
+            cache.clone(),
+            Arc::default(),
+            tx.clone(),
+        )
+        .await
+        .unwrap();
+        assert!(saved.is_none());
+        assert_eq!(server.await.unwrap().len(), 1);
+        assert!(!program.exists());
+        let (mut app, _) = App::new(crate::glass::preview_tests::services().await);
+        app.updater.asking = true;
+        app.updater.status = Status::Downloading(offered.clone(), 100, Action::Download);
+        let _ = app.update_updater(UpdateMessage::Downloaded(Ok(saved)));
+        assert!(app.updater.asking);
+        assert!(
+            matches!(&app.updater.status,Status::Available(r) if r.action(false)==Action::Install)
+        );
+
+        // A fresh release check can restore the button without another download.
+        offered.restore_download(cache.clone()).await;
+        assert_eq!(offered.action(false), Action::Install);
+        assert_eq!(offered.action(true), Action::Install);
+        let copy = cache.join("checked");
+        assert!(package::verified(&cache, &asset, Some(&copy)).unwrap());
+        assert_eq!(std::fs::read(copy).unwrap(), b"abc");
+        std::fs::write(cache.join(package::FILE), b"bad").unwrap();
+        let error = install(
+            &http,
+            Action::Install,
+            asset,
+            program.clone(),
+            cache.clone(),
+            Arc::default(),
+            tx,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error, tr("the downloaded file is damaged"));
+        assert!(!program.exists());
+        offered.restore_download(cache).await;
+        assert_eq!(offered.action(false), Action::Download);
     }
 
     #[test]

@@ -13723,19 +13723,61 @@ ko 시작할 때 업데이트를 다운로드하고 앱을 재시작하여 설�
 tr Başlangıçta güncellemeleri indir ve yüklemek için uygulamayı yeniden başlat.
 ar تنزيل التحديثات عند بدء التشغيل وإعادة تشغيل التطبيق لتثبيتها.
 
-Install Now
-it Installa ora
-zh-Hans 立即安装
-zh-Hant 立即安裝
-ja 今すぐインストール
-es Instalar ahora
-fr Installer maintenant
-de Jetzt installieren
-ru Установить сейчас
-pt Instalar agora
-ko 지금 설치
-tr Şimdi Yükle
-ar تثبيت الآن
+Download & Install
+it Scarica e installa
+zh-Hans 下载并安装
+zh-Hant 下載並安裝
+ja ダウンロードしてインストール
+es Descargar e instalar
+fr Télécharger et installer
+de Laden und installieren
+ru Скачать и установить
+pt Baixar e instalar
+ko 다운로드 및 설치
+tr İndir ve Yükle
+ar تنزيل وتثبيت
+
+Install & Restart
+it Installa e riavvia
+zh-Hans 安装并重启
+zh-Hant 安裝並重新啟動
+ja インストールして再起動
+es Instalar y reiniciar
+fr Installer et redémarrer
+de Installieren und neu starten
+ru Установить и перезапустить
+pt Instalar e reiniciar
+ko 설치 및 재시작
+tr Yükle ve Yeniden Başlat
+ar تثبيت وإعادة تشغيل
+
+Verifying the update…
+it Verifica dell’aggiornamento…
+zh-Hans 正在验证更新…
+zh-Hant 正在驗證更新…
+ja アップデートを検証中…
+es Verificando la actualización…
+fr Vérification de la mise à jour…
+de Update wird geprüft…
+ru Проверка обновления…
+pt Verificando a atualização…
+ko 업데이트 확인 중…
+tr Güncelleme doğrulanıyor…
+ar جارٍ التحقق من التحديث…
+
+You can install the update later in Settings.
+it Puoi installare l’aggiornamento più tardi nelle impostazioni.
+zh-Hans 你可以稍后在设置中安装更新。
+zh-Hant 你可以稍後在設定中安裝更新。
+ja 後で設定からアップデートをインストールできます。
+es Puedes instalar la actualización más tarde en Ajustes.
+fr Vous pourrez installer la mise à jour plus tard dans les réglages.
+de Du kannst das Update später in den Einstellungen installieren.
+ru Обновление можно установить позже в настройках.
+pt Você pode instalar a atualização mais tarde nos ajustes.
+ko 나중에 설정에서 업데이트를 설치할 수 있습니다.
+tr Güncellemeyi daha sonra Ayarlar’dan yükleyebilirsiniz.
+ar يمكنك تثبيت التحديث لاحقًا من الإعدادات.
 
 Remind Me Later
 it Ricordami più tardi
