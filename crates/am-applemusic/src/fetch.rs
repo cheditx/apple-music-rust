@@ -364,12 +364,22 @@ pub(crate) async fn get_segment(http: &Client, segment: &Segment, base: &Url) ->
     get_range(http, &url, segment.range).await
 }
 
+/// Builds an HTTP `Range` header for an HLS `(length, offset)` byte range.
+fn byte_range_header(range: (u64, Option<u64>)) -> Result<String> {
+    let (len, off) = range;
+    if len == 0 {
+        return Err(AppleError::Manifest("empty EXT-X-BYTERANGE".into()));
+    }
+    let off = off.unwrap_or(0);
+    let end = off
+        .checked_add(len - 1)
+        .ok_or_else(|| AppleError::Manifest("EXT-X-BYTERANGE overflow".into()))?;
+    Ok(format!("bytes={off}-{end}"))
+}
+
 /// GETs `url`, optionally restricted to a byte range.
 async fn get_range(http: &Client, url: &str, range: Option<(u64, Option<u64>)>) -> Result<Bytes> {
-    let range = range.map(|(len, off)| {
-        let off = off.unwrap_or(0);
-        format!("bytes={off}-{}", off + len - 1)
-    });
+    let range = range.map(byte_range_header).transpose()?;
     get(http, url, range).await
 }
 
@@ -803,5 +813,25 @@ mod tests {
         let tencs = std::collections::HashMap::from([(1, tenc)]);
         let error = decrypt_segment(&raw, &key, &tencs).expect_err("16 of 32 bytes");
         assert!(error.to_string().contains("16 of 32"), "{error}");
+    }
+
+    #[test]
+    fn byte_range_header_rejects_empty_and_overflowing_ranges() {
+        assert_eq!(
+            byte_range_header((1024, Some(512))).expect("valid range"),
+            "bytes=512-1535"
+        );
+        assert_eq!(
+            byte_range_header((16, None)).expect("implicit zero offset"),
+            "bytes=0-15"
+        );
+        assert!(byte_range_header((0, Some(0))).is_err());
+        assert!(byte_range_header((0, None)).is_err());
+        assert!(byte_range_header((10, Some(u64::MAX))).is_err());
+        assert!(byte_range_header((2, Some(u64::MAX))).is_err());
+        assert_eq!(
+            byte_range_header((1, Some(u64::MAX))).expect("exact last byte"),
+            format!("bytes={}-{}", u64::MAX, u64::MAX)
+        );
     }
 }
