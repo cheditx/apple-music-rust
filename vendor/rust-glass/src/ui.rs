@@ -373,6 +373,11 @@ impl<'a> Ui<'a> {
         self.auto += 1;
         self.id.with(self.auto)
     }
+    /// Reserve the IDs that `count` calls to [`Self::next_id`] would take.
+    /// A virtual list uses this for rows skipped above or below the viewport.
+    pub fn skip_ids(&mut self, count: usize) {
+        self.auto += count as u64;
+    }
     /// Derives an id from this `Ui`'s id and `source`.
     pub fn make_id(&self, source: impl Hash) -> Id {
         self.id.with(source)

@@ -153,6 +153,7 @@ mod song_click;
 mod song_order;
 mod song_table;
 mod sound;
+mod track_window;
 mod traffic_lights;
 mod tray;
 mod tv;
@@ -1073,7 +1074,15 @@ impl GlassApp {
         }
         // Rows touch each other: only the hairline separates them.
         let spacing = std::mem::replace(&mut ui.spacing, 0.0);
-        for (index, track) in tracks.iter().take(count).enumerate() {
+        let window = track_window::window(ui, count, reveal);
+        track_window::skip(
+            ui,
+            0..window.start,
+            count,
+            reorderable.then_some(&mut self.drag_rows),
+        );
+        for index in window.clone() {
+            let track = &tracks[index];
             let divider = index + 1 < count;
             // A row far from the screen only takes its space. The margin keeps
             // the next rows reachable with the keyboard.
@@ -1106,12 +1115,23 @@ impl GlassApp {
                 .now
                 .as_ref()
                 .is_some_and(|current| current.id == track.id);
-            let image = self.listed_artwork(track.artwork.as_ref());
-            let duration = match track.info.unavailable {
-                true => String::new(),
-                false => am_platform::format_duration(track.duration_ms),
+            // Keyboard neighbours and screen-reader rows still take input, but
+            // don't need artwork, format probes or a file lookup.
+            let painted = track_window::painted(ui, row);
+            let (image, duration, audio, upload) = if painted {
+                (
+                    self.listed_artwork(track.artwork.as_ref()),
+                    if track.info.unavailable {
+                        String::new()
+                    } else {
+                        am_platform::format_duration(track.duration_ms)
+                    },
+                    self.track_audio(app, track),
+                    app.upload_badge(&track.id.0),
+                )
+            } else {
+                (None, String::new(), None, None)
             };
-            let audio = self.track_audio(app, track);
             let quick = queue_button::available(button, track);
             let row = widgets::TrackRow {
                 show_play: !quick,
@@ -1121,9 +1141,9 @@ impl GlassApp {
                 duration: &duration,
                 info: &track.info,
                 audio,
-                upload: app.upload_badge(&track.id.0),
-                downloaded: app.is_downloaded(&track.id.0),
-                favourite: app.favourite_ids.contains(&track.id.0),
+                upload,
+                downloaded: painted && app.is_downloaded(&track.id.0),
+                favourite: painted && app.favourite_ids.contains(&track.id.0),
                 playing: active && app.transport == am_audio::Transport::Playing,
             };
             // The row stays in its place, faded, while its copy is carried.
@@ -1207,6 +1227,12 @@ impl GlassApp {
                 widgets::track_divider(ui);
             }
         }
+        track_window::skip(
+            ui,
+            window.end..count,
+            count,
+            reorderable.then_some(&mut self.drag_rows),
+        );
         ui.spacing = spacing;
         if reorderable {
             self.finish_track_drag(ui, tracks, count, app);
