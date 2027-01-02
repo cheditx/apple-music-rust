@@ -105,8 +105,15 @@ impl Hit {
             "Transparency" => config.ui.design != am_config::DesignStyle::Solid,
             "Fade Length" => config.audio.transition == am_config::Transition::Fade,
             "Mix Length" => config.audio.transition == am_config::Transition::AutoMix,
-            "Preamp" | "Equalizer type" | "Make room for peaks" => config.audio.equalizer_on,
-            "Preset" => config.audio.equalizer_on && !config.audio.equalizer_expert,
+            "Preamp" | "Equalizer type" | "Make room for peaks" | "Preset" => {
+                config.audio.equalizer_on
+            }
+            "Copy to Professional" => config.audio.equalizer_on && !config.audio.equalizer_expert,
+            "Export Profile" => {
+                crate::local_editor::SAVES
+                    && config.audio.equalizer_on
+                    && config.audio.equalizer_expert
+            }
             "Profiles" => config.audio.equalizer_on && config.audio.equalizer_expert,
             "Look for New Songs" => !app.library.local_folders.is_empty(),
             "Only for this song" => app.now.is_some() && !app.on_radio(),
@@ -188,7 +195,9 @@ fn find(query: &str) -> Vec<Hit> {
                 "Preamp",
                 "Make room for peaks",
                 "Preset",
+                "Copy to Professional",
                 "Profiles",
+                "Export Profile",
                 "Effects",
                 "Speed and pitch",
                 "Reverb",
@@ -937,12 +946,14 @@ mod tests {
 
         let preset = find("preset")[0];
         let profiles = find("profiles")[0];
+        let copy = find("copy to professional")[0];
         assert!(!preset.available(&app, &config));
         config.audio.equalizer_on = true;
         assert!(preset.available(&app, &config));
-        assert!(!profiles.available(&app, &config));
+        assert!(!profiles.available(&app, &config) && copy.available(&app, &config));
         config.audio.equalizer_expert = true;
-        assert!(!preset.available(&app, &config));
+        // Both types have presets.
+        assert!(preset.available(&app, &config) && !copy.available(&app, &config));
         assert!(profiles.available(&app, &config));
         app.services.engine.shutdown();
     }

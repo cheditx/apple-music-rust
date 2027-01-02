@@ -28,6 +28,7 @@ mod data_move;
 mod discord;
 mod download_groups;
 mod downloads;
+mod eq_presets;
 mod fonts;
 mod glass;
 mod glyphs;
