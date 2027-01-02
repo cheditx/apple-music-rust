@@ -208,7 +208,10 @@ impl App {
         let effect = own.copied().unwrap_or_else(all).sane();
         // What is on air now cannot be heard faster than it is said.
         if self.on_radio() {
-            Effect::new(1.0, effect.reverb)
+            Effect {
+                speed: 1.0,
+                ..effect
+            }
         } else {
             effect
         }
@@ -474,6 +477,7 @@ impl App {
             }
             SoundMsg::SaveEffect(SavedEffect { name, effect }) => {
                 let name = match name.trim() {
+                    "" if !effect.orbit.is_off() => format!("360° · {:.0} s", effect.orbit.seconds),
                     "" => format!("{:.2}× · {:.0}%", effect.speed, effect.reverb * 100.0),
                     name => name.chars().take(40).collect(),
                 };
@@ -711,6 +715,33 @@ mod tests {
         );
         let _ = app.update_sound(SoundMsg::ForgetEffect(0));
         assert!(app.config().audio.effects.is_empty());
+        app.services.engine.shutdown();
+    }
+
+    #[tokio::test]
+    async fn a_moving_sound_is_kept_for_its_song_and_in_a_saved_effect() {
+        use am_core::orbit::{Ease, Orbit, Path};
+        let mut app = app().await;
+        let moving = Effect {
+            orbit: Orbit {
+                ease: Ease::Custom,
+                curve: [0.25, 0.5, 0.75, 1.0],
+                ..Orbit::new(Path::Eight, 7.0, 0.5)
+            },
+            ..Effect::new(1.0, 0.2)
+        };
+        let _ = app.update_sound(SoundMsg::Effect(moving));
+        let _ = app.update_sound(SoundMsg::EffectOfSong(true));
+        assert_eq!(app.effect(), moving);
+        assert!(app.effect_for(Some(&song("b"))).is_plain());
+        let _ = app.update_sound(SoundMsg::SaveEffect(SavedEffect {
+            name: String::new(),
+            effect: moving,
+        }));
+        let written = serde_json::to_string(&app.config().audio).expect("json");
+        let read: am_config::AudioConfig = serde_json::from_str(&written).expect("config");
+        assert_eq!(read.effects[0].effect, moving);
+        assert_eq!(read.effects[0].name, "360° · 7 s");
         app.services.engine.shutdown();
     }
 

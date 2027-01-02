@@ -856,7 +856,7 @@ impl App {
             shuffle: self.shuffle,
             repeat: repeat_mode(self.repeat),
             quality: self.path.source,
-            bit_perfect: self.path.is_bit_perfect(),
+            bit_perfect: self.is_bit_perfect(),
             output: self.output_label(),
         }
     }

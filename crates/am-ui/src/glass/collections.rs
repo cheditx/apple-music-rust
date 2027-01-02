@@ -2,6 +2,7 @@
 //! track row.
 
 use crate::lang::tr;
+use am_config::PlaylistPlace;
 use rust_glass::accessibility::Role;
 use rust_glass::prelude::*;
 
@@ -9,6 +10,7 @@ use super::{mini_player, GlassApp};
 use crate::collection_menu::CollectionMessage;
 use crate::library_items::{LibraryMessage, Membership};
 use crate::playlist_edit::PlaylistEdit;
+use crate::playlist_targets::Target;
 use crate::theme::{colors, spacing, Metrics};
 use crate::track_menu::TrackMenuMessage;
 use crate::video::VideoMsg;
@@ -226,10 +228,8 @@ impl GlassApp {
         }
         let menu = target.id.with("ctx");
         let face_id = menu.with("face");
-        let position = menu.with("position");
         if target.secondary_clicked {
             ui.ctx.set(face_id, 0u8);
-            ui.ctx.set(position, 0u8);
             // Needed by "Show Artist" and "Show Album".
             self.request_links(app, track);
             self.send(Message::Video(VideoMsg::LookUp(Box::new(track.clone()))));
@@ -246,7 +246,7 @@ impl GlassApp {
             let face = ui.ctx.get::<u8>(face_id);
             let about = (queued, player);
             match face {
-                PLAYLISTS => self.playlist_choices(ui, menu, face_id, position, track, app),
+                PLAYLISTS => self.playlist_choices(ui, menu, face_id, track, app),
                 QUEUE => self.queue_choices(ui, menu, face_id, track),
                 LASTFM => {
                     let current = current_play(track, app.now_playing(), queued);
@@ -790,102 +790,69 @@ impl GlassApp {
         ui: &mut Ui,
         menu: Id,
         face_id: Id,
-        position_id: Id,
         track: &am_core::Track,
         app: &App,
     ) {
         back_item(ui, face_id);
-        let mut position = ui.ctx.get::<u8>(position_id);
-        for (index, (label, icon)) in [
-            (tr("At the end"), Icon::ChevronDown),
-            (tr("At the start"), Icon::ChevronUp),
-            (tr("At Random"), Icon::Flash),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            if ui
-                .add(
-                    MenuItem::new(label)
-                        .icon(icon)
-                        .checked(position == index as u8),
-                )
-                .clicked()
-            {
-                position = index as u8;
-                ui.ctx.set(position_id, position);
+        let mut place = app.services.config.lock().ui.playlist_place;
+        for (choice, label, icon) in [
+            (PlaylistPlace::End, tr("At the end"), Icon::ChevronDown),
+            (PlaylistPlace::Start, tr("At the start"), Icon::ChevronUp),
+            (PlaylistPlace::Random, tr("At Random"), Icon::Flash),
+        ] {
+            let item = MenuItem::new(label).icon(icon).checked(place == choice);
+            if ui.add(item).clicked() {
+                place = choice;
+                self.send(Message::SetPlaylistPlace(place));
             }
         }
+        let front = place == PlaylistPlace::Start;
+        let random = place == PlaylistPlace::Random;
         ui.secondary(tr("  in the playlist:"));
         // The account's playlists host every song: a track of this computer
         // joins one by being uploaded to the cloud library on the way in.
-        let account: Vec<&am_core::Playlist> =
-            app.playlists.iter().filter(|p| p.editable).collect();
-        if app.can_share(&track.id.0) && !account.is_empty() {
+        let (targets, recent) = app.playlist_targets(|_| true);
+        let account = targets.iter().any(|t| matches!(t, Target::Account(_)));
+        if app.can_share(&track.id.0) && account {
             ui.caption(tr("  Those of your account (♥) upload it to Apple."));
         }
-        let local = app.visible_local_playlists();
-        let rows = local.clone().count() + account.len();
-        // Past eight playlists the list scrolls, so the menu stays on screen.
-        let height = rows.min(8) as f32 * 38.0;
-        if rows > 0 {
-            ScrollArea::new()
-                .id("playlist-choices")
-                .height(height)
-                .show(ui, |ui| {
-                    for playlist in local {
-                        let name = widgets::fitted(&playlist.name, 200.0, 17.0);
-                        if ui.add(MenuItem::new(&name).icon(Icon::Layers)).clicked() {
-                            self.send(if position == 2 {
-                                Message::AddToPlaylistRandom {
-                                    playlist: playlist.id,
-                                    track: Box::new(track.clone()),
-                                }
-                            } else {
-                                Message::AddToPlaylist {
-                                    playlist: playlist.id,
-                                    track: Box::new(track.clone()),
-                                    front: position == 1,
-                                }
-                            });
-                            ui.ctx.set_popup(menu, false);
-                        }
-                    }
-                    // A song of this computer is uploaded to the cloud
-                    // library first: Apple's playlists take only the songs
-                    // their library keeps. A song of Apple goes in directly.
-                    let local = am_catalog::local_row(&track.id.0).is_some();
-                    for playlist in account {
-                        let name = widgets::fitted(&playlist.name, 200.0, 17.0);
-                        if ui.add(MenuItem::new(&name).icon(Icon::Heart)).clicked() {
-                            if local {
-                                // The upload flow keeps the requested position;
-                                // random is resolved after Apple returns the
-                                // library twin of the uploaded song.
-                                self.send(Message::UploadToCloudThenAdd {
-                                    playlist: Some(playlist.id.0.clone()),
-                                    track: Box::new(track.clone()),
-                                    front: position == 1,
-                                    random: position == 2,
-                                });
-                            } else if position == 2 {
-                                self.send(Message::TrackMenu(
-                                    TrackMenuMessage::AddRandomToAccount {
-                                        playlist: playlist.id.0.clone(),
-                                        track: Box::new(track.clone()),
-                                    },
-                                ));
-                            } else {
-                                self.send(Message::PlaylistEdit(PlaylistEdit::AddToAccount {
-                                    playlist: playlist.id.0.clone(),
-                                    track: Box::new(track.clone()),
-                                    front: position == 1,
-                                }));
-                            }
-                            ui.ctx.set_popup(menu, false);
-                        }
-                    }
-                });
+        // A song of this computer is uploaded to the cloud library first:
+        // Apple's playlists take only the songs their library keeps. A song of
+        // Apple goes in directly.
+        let uploaded = am_catalog::local_row(&track.id.0).is_some();
+        if let Some(target) = target_rows(ui, "playlist-choices", &targets, recent) {
+            let track = Box::new(track.clone());
+            self.send(match target {
+                Target::Local(playlist) if random => Message::AddToPlaylistRandom {
+                    playlist: playlist.id,
+                    track,
+                },
+                Target::Local(playlist) => Message::AddToPlaylist {
+                    playlist: playlist.id,
+                    track,
+                    front,
+                },
+                // The upload flow keeps the requested position; random is resolved
+                // after Apple returns the library twin of the uploaded song.
+                Target::Account(playlist) if uploaded => Message::UploadToCloudThenAdd {
+                    playlist: Some(playlist.id.0.clone()),
+                    track,
+                    front,
+                    random,
+                },
+                Target::Account(playlist) if random => {
+                    Message::TrackMenu(TrackMenuMessage::AddRandomToAccount {
+                        playlist: playlist.id.0.clone(),
+                        track,
+                    })
+                }
+                Target::Account(playlist) => Message::PlaylistEdit(PlaylistEdit::AddToAccount {
+                    playlist: playlist.id.0.clone(),
+                    track,
+                    front,
+                }),
+            });
+            ui.ctx.set_popup(menu, false);
         }
         if ui
             .add(MenuItem::new(tr("New Playlist…")).icon(Icon::Star))
@@ -899,6 +866,8 @@ impl GlassApp {
 
 /// Height the first face of the track menu takes at most, before it scrolls.
 const MAIN_MENU_HEIGHT: f32 = 640.0;
+/// The height of [`group_line`].
+const LINE: f32 = 9.0;
 /// Pixels of the picture asked for each artist of the author menu.
 const ARTIST_PICTURE: u32 = 120;
 
@@ -920,6 +889,39 @@ fn lastfm_offered(track: &am_core::Track, app: &App, current: bool) -> bool {
 
 fn is_catalog_song(track: &am_core::Track) -> bool {
     !track.id.0.is_empty() && track.id.0.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The rows of the playlists a song can go in, with a line after the `recent` ones.
+/// It returns the one clicked.
+pub(super) fn target_rows<'t, 'a>(
+    ui: &mut Ui,
+    id: &'static str,
+    targets: &'t [Target<'a>],
+    recent: usize,
+) -> Option<&'t Target<'a>> {
+    if targets.is_empty() {
+        return None;
+    }
+    let line = recent > 0 && recent < targets.len();
+    // Past eight playlists the list scrolls, so the menu stays on screen.
+    let height = targets.len().min(8) as f32 * 38.0 + if line { LINE } else { 0.0 };
+    let mut clicked = None;
+    ScrollArea::new().id(id).height(height).show(ui, |ui| {
+        for (index, target) in targets.iter().enumerate() {
+            if line && index == recent {
+                group_line(ui);
+            }
+            let icon = match target {
+                Target::Local(_) => Icon::Layers,
+                Target::Account(_) => Icon::Heart,
+            };
+            let name = widgets::fitted(target.name(), 200.0, 17.0);
+            if ui.add(MenuItem::new(&name).icon(icon)).clicked() {
+                clicked = Some(target);
+            }
+        }
+    });
+    clicked
 }
 
 /// The thin line between two groups of a menu.

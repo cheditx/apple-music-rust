@@ -272,7 +272,7 @@ impl GlassApp {
         } else {
             None
         };
-        if app.is_direct() && app.path().is_bit_perfect() {
+        if app.is_direct() && app.is_bit_perfect() {
             ui.space(4.0);
             let text = tr("Bit-perfect: it reaches the device as it is.");
             line(ui, text, 12.0, Weight::Regular, soft);

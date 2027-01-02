@@ -10,6 +10,11 @@ use rust_glass::prelude::*;
 use rust_glass::widgets::scroll::set_scroll_offset;
 
 const SPLIT: f32 = 840.0;
+
+/// Whether a page this wide shows the list of the sections beside the open one.
+pub(in crate::glass) fn splits(width: f32) -> bool {
+    width >= SPLIT
+}
 const GAP: f32 = 28.0;
 const NAV: f32 = 270.0;
 /// The list and the gap after it on a TV, where the page is narrower.
@@ -514,7 +519,7 @@ impl GlassApp {
         let route = app.preferences;
         let available = ui.available();
         let remote = ui.ctx.remote;
-        let split = remote || available.width() >= SPLIT;
+        let split = remote || splits(available.width());
         let gap = if remote { TV.1 } else { GAP };
         let page = route.page.or(split.then_some(Page::General));
         let index_visible = split || page.is_none();

@@ -1,11 +1,14 @@
 //! The entry of the Windows installer in "Installed apps". An update from inside
-//! the app replaces only the program: the version written there follows it.
+//! the app replaces only the program: the version written there follows it, where
+//! the installer ran for one user only, as it did up to 0.3.2. The entry of an
+//! installation for everyone is changed by the installer alone.
 
 use std::io;
 use std::path::Path;
 
 use windows_sys::Win32::System::Registry::{
-    RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ,
+    RegGetValueW, RegSetKeyValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ,
+    RRF_RT_REG_SZ,
 };
 
 /// Made by Inno Setup from the `AppId` of `packaging/windows/installer.iss`.
@@ -16,13 +19,17 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 fn read(key: &str, name: &str) -> Option<String> {
+    read_in(HKEY_CURRENT_USER, key, name)
+}
+
+fn read_in(root: HKEY, key: &str, name: &str) -> Option<String> {
     let (key, name) = (wide(key), wide(name));
     let mut value = [0u16; 1024];
     let mut bytes = std::mem::size_of_val(&value) as u32;
     // SAFETY: the names end with a zero, and `value` has room for `bytes` bytes.
     let code = unsafe {
         RegGetValueW(
-            HKEY_CURRENT_USER,
+            root,
             key.as_ptr(),
             name.as_ptr(),
             RRF_RT_REG_SZ,
@@ -60,6 +67,12 @@ fn write(key: &str, name: &str, value: &str) -> io::Result<()> {
 fn is_here(location: &str, folder: &Path) -> bool {
     let plain = |path: &str| path.trim_end_matches('\\').to_lowercase();
     plain(location) == plain(&folder.to_string_lossy())
+}
+
+/// Whether the installer put the program in `folder` for every user.
+pub fn for_everyone(folder: &Path) -> bool {
+    read_in(HKEY_LOCAL_MACHINE, ENTRY, "InstallLocation")
+        .is_some_and(|location| is_here(&location, folder))
 }
 
 /// Writes `version` in the entry of the installer, when the program in `folder`

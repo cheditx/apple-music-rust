@@ -3,6 +3,7 @@
 
 use am_core::effect::{Effect, SavedEffect, MOST_EFFECTS};
 use rust_glass::prelude::*;
+use rust_glass::widgets::segmented::Segmented;
 
 use super::form::field;
 use super::player::switched_button;
@@ -37,7 +38,7 @@ fn speed_step(speed: f32) -> f32 {
 
 /// What was done to a pill.
 #[derive(PartialEq)]
-enum Pressed {
+pub(super) enum Pressed {
     No,
     Chosen,
     Removed,
@@ -79,31 +80,54 @@ impl GlassApp {
         let saved = app.config().audio.effects;
         let send = |me: &mut Self, message| me.send(Message::Sound(message));
 
-        let known = KNOWN.iter().map(|(name, effect)| (tr(name), *effect));
-        let own = saved.iter().map(|own| (own.name.as_str(), own.effect));
-        let all: Vec<_> = known.chain(own).collect();
+        let tab = Id::new("effects-tab");
+        let mut moving = ui.ctx.get::<usize>(tab);
         let width = ui.available_width();
+        let tabs = [tr("Speed and reverb"), tr("Moving sound")];
+        ui.add(Segmented::new(&mut moving, &tabs).width(width));
+        ui.ctx.set(tab, moving);
+        ui.space(4.0);
+
+        // The ready ones of the tab, then the user's own, which can move too.
+        let known = KNOWN.iter().map(|(name, effect)| (tr(name), *effect));
+        let known: Vec<_> = known.filter(|_| moving == 0).collect();
+        let ready = known.len();
+        let own = saved.iter().map(|own| (own.name.as_str(), own.effect));
+        let all: Vec<_> = known.into_iter().chain(own).collect();
         let wide = (width - GAP) * 0.5;
         let rows = all.len().div_ceil(2);
-        let grid = ui.allocate(vec2(width, rows as f32 * (PILL + GAP) - GAP));
+        let height = (rows as f32 * (PILL + GAP) - GAP).max(0.0);
+        let grid = ui.allocate(vec2(width, height));
         for (index, (name, its)) in all.iter().enumerate() {
+            let own = index.checked_sub(ready);
+            // A ready speed and reverb leaves the movement as it is; "Original"
+            // and the user's own say everything.
+            let its = match own {
+                None if !its.is_plain() => Effect {
+                    orbit: effect.orbit,
+                    ..*its
+                },
+                _ => *its,
+            };
             let at = grid.min
                 + vec2(
                     (index % 2) as f32 * (wide + GAP),
                     (index / 2) as f32 * (PILL + GAP),
                 );
             let area = rect(at.x, at.y, wide, PILL);
-            let own = index.checked_sub(KNOWN.len());
-            match pill(ui, index, area, name, *its == effect, own.is_some()) {
+            match pill(ui, index, area, name, its == effect, own.is_some()) {
                 Pressed::No => {}
-                Pressed::Chosen => send(self, SoundMsg::Effect(*its)),
+                Pressed::Chosen => send(self, SoundMsg::Effect(its)),
                 Pressed::Removed => send(self, SoundMsg::ForgetEffect(own.unwrap_or_default())),
             }
         }
 
         ui.space(4.0);
+        if moving == 1 {
+            self.orbit_panel(ui, app, effect);
+        }
         // A radio cannot run ahead of who speaks.
-        if !app.on_radio() {
+        if moving == 0 && !app.on_radio() {
             let value = format!("{:.2}×", effect.speed);
             let mut speed = effect.speed;
             let (least, most) = Effect::SPEEDS;
@@ -116,7 +140,7 @@ impl GlassApp {
         }
         let value = format!("{:.0}%", effect.reverb * 100.0);
         let mut reverb = effect.reverb;
-        if slider(ui, tr("Reverb"), &value, &mut reverb, 0.0..=1.0) {
+        if moving == 0 && slider(ui, tr("Reverb"), &value, &mut reverb, 0.0..=1.0) {
             let reverb = (reverb * 100.0).round() / 100.0;
             if reverb != effect.reverb {
                 send(self, SoundMsg::Effect(Effect { reverb, ..effect }));
@@ -148,7 +172,15 @@ impl GlassApp {
             }
         }
 
-        let new = !all.iter().any(|(_, its)| *its == effect);
+        // Nothing to save when a pill alone already gives it.
+        let still = effect.orbit.is_off() && KNOWN.iter().any(|(_, its)| *its == effect);
+        let moved = super::orbit::is_preset(effect.orbit)
+            && Effect {
+                orbit: Default::default(),
+                ..effect
+            }
+            .is_plain();
+        let new = !still && !moved && !saved.iter().any(|own| own.effect == effect);
         if new && saved.len() < MOST_EFFECTS {
             let key = Id::new("effect-name");
             let mut name = ui.ctx.get::<String>(key);
@@ -181,7 +213,7 @@ impl GlassApp {
 }
 
 /// A name and its value over a slider. Whether it was moved.
-fn slider(
+pub(super) fn slider(
     ui: &mut Ui,
     name: &str,
     text: &str,
@@ -203,7 +235,14 @@ fn slider(
     response.changed()
 }
 
-fn pill(ui: &mut Ui, index: usize, area: Rect, name: &str, on: bool, own: bool) -> Pressed {
+pub(super) fn pill(
+    ui: &mut Ui,
+    index: usize,
+    area: Rect,
+    name: &str,
+    on: bool,
+    own: bool,
+) -> Pressed {
     let id = ui.make_id(("effect", index));
     let response = ui.interact(id, area, Sense::Click);
     if let Some(node) = ui.access(id, rust_glass::accessibility::Role::RadioButton, area) {

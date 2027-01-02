@@ -130,6 +130,7 @@ mod mini;
 mod mini_player;
 mod motion;
 mod new_playlist;
+mod orbit;
 mod page_turn;
 mod phone;
 mod player;
@@ -146,6 +147,7 @@ mod settings;
 mod shell;
 mod side_buttons;
 mod sidebar_icons;
+mod sing;
 mod smart_playlists;
 mod song_click;
 mod song_order;
@@ -483,6 +485,7 @@ struct GlassApp {
     /// Which window this is for `pending_artwork`.
     artwork_window: u64,
     lyrics_view: lyrics::LyricsView,
+    sing_view: sing::SingView,
     glow: glow::Glow,
     covers: artwork::ArtworkCache,
     /// Thumbnails already asked for, so a frame does not ask twice.
@@ -2063,7 +2066,7 @@ impl AppTrait for GlassApp {
         }
         if self.draw_video(ctx, request) {
             #[cfg(any(target_os = "linux", target_os = "macos"))]
-            self.handle_window_input(ctx, 0.0);
+            self.handle_window_input(ctx, (0.0, 0.0));
             if !self.video.full {
                 self.draw_window_buttons(ctx, true);
             }
@@ -2153,7 +2156,7 @@ impl AppTrait for GlassApp {
             self.follow_fullscreen(ctx, None);
             self.queue_sidebar = Default::default();
             #[cfg(any(target_os = "linux", target_os = "macos"))]
-            self.handle_window_input(ctx, phone::back_inset(&app, metrics, self.window_buttons));
+            self.handle_window_input(ctx, (0.0, 0.0));
             self.draw_window_buttons(ctx, app.dark);
             let (left, right) = shell::title_insets(self.window_buttons);
             chrome::set_title_bar_insets(left, right);
@@ -2270,8 +2273,10 @@ impl AppTrait for GlassApp {
         } else {
             self.draw_compact_tabs(ctx, metrics);
         }
-        if !metrics.sidebar && !covered {
-            self.draw_compact_back(ctx, &app);
+        let back =
+            phone::back_button(&app, metrics, self.window_buttons).filter(|_| !covered && !tv);
+        if let Some(area) = back {
+            self.draw_back(ctx, &app, area);
         }
         if !covered && !tv {
             if dock.reserved > 0.0 {
@@ -2283,7 +2288,7 @@ impl AppTrait for GlassApp {
         let fullscreen = app.services.config.lock().ui.immersive.fullscreen;
         self.follow_fullscreen(ctx, Some(fullscreen));
         #[cfg(any(target_os = "linux", target_os = "macos"))]
-        self.handle_window_input(ctx, phone::back_inset(&app, metrics, self.window_buttons));
+        self.handle_window_input(ctx, phone::back_gap(back));
         #[cfg(target_os = "android")]
         {
             let awake = lyrics || self.big_player.open;
@@ -2295,8 +2300,9 @@ impl AppTrait for GlassApp {
         }
         self.draw_window_buttons(ctx, app.dark || lyrics);
         let (left, right) = shell::title_insets(self.window_buttons);
-        let left = left.max(phone::back_inset(&app, metrics, self.window_buttons));
         chrome::set_title_bar_insets(left, right);
+        let (from, to) = phone::back_gap(back);
+        chrome::set_title_bar_gap(from * ctx.zoom, to * ctx.zoom);
         // A carried row keeps the hand closed wherever the pointer goes.
         if self.track_drag.is_some()
             || self.queue_sidebar.carrying()
@@ -2446,6 +2452,7 @@ pub fn run(services: Arc<Services>, link: Option<String>) -> Result<(), String> 
             pending_artwork,
             artwork_window: 0,
             lyrics_view: Default::default(),
+            sing_view: Default::default(),
             glow: Default::default(),
             covers: Default::default(),
             artwork_requested: Default::default(),
@@ -2647,6 +2654,7 @@ pub fn run_android_ui(session: &AndroidSession, link: Option<String>) -> Result<
             artwork_window,
             connect_name: None,
             lyrics_view: Default::default(),
+            sing_view: Default::default(),
             glow: Default::default(),
             covers: Default::default(),
             artwork_requested: Default::default(),
@@ -2710,6 +2718,7 @@ pub(crate) mod preview_tests {
     mod arabic;
     mod artists;
     mod artwork_contrast;
+    mod back_arrow;
     mod bar_hover;
     mod calendar;
     mod closing_glass;
@@ -2727,6 +2736,7 @@ pub(crate) mod preview_tests {
     mod queue_page;
     mod selected_label;
     mod side_buttons;
+    mod sing;
     mod smart_playlist_pages;
     mod song_menu;
     mod song_table;
@@ -3036,6 +3046,7 @@ pub(crate) mod preview_tests {
             pending_artwork: PendingArtwork::default(),
             artwork_window: 0,
             lyrics_view: Default::default(),
+            sing_view: Default::default(),
             glow: Default::default(),
             covers: Default::default(),
             artwork_requested: Default::default(),
@@ -3642,6 +3653,7 @@ pub(crate) mod preview_tests {
             (true, 880, "effects-narrow"),
             (true, 1208, "effects-chosen"),
             (true, 1209, "effects-closed"),
+            (true, 1210, "effects-moving"),
         ] {
             app.app.lock().dark = dark;
             if width > 1207 {
@@ -3652,6 +3664,15 @@ pub(crate) mod preview_tests {
             app.setup(&mut headless.ctx);
             app.covers = Default::default();
             headless.step(&mut app, 1.0 / 60.0, &[]);
+            if width == 1210 {
+                use am_core::orbit::{Ease, Orbit, Path};
+                let state = app.app.lock();
+                state.services.config.lock().audio.effect.orbit = Orbit {
+                    ease: Ease::Custom,
+                    ..Orbit::new(Path::Eight, 9.0, 0.9)
+                };
+                headless.ctx.set(Id::new("effects-tab"), 1usize);
+            }
             headless
                 .ctx
                 .set_popup(Id::new("player-effects").with("bar"), width != 1209);
@@ -4750,6 +4771,7 @@ pub(crate) mod preview_tests {
             pending_artwork: PendingArtwork::default(),
             artwork_window: 0,
             lyrics_view: Default::default(),
+            sing_view: Default::default(),
             glow: Default::default(),
             covers: Default::default(),
             artwork_requested: Default::default(),

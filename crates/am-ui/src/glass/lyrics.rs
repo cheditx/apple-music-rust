@@ -605,6 +605,10 @@ impl GlassApp {
                 (height - HEADER).max(0.0),
             );
             self.lyrics_lines(ui, app, view);
+            // Above the time left, on the right of the player.
+            let right = metrics.player_x + metrics.player_width - 8.0;
+            let corner = vec2(right, metrics.player_y - 12.0);
+            self.sing_control(ui, app, corner);
         });
     }
 

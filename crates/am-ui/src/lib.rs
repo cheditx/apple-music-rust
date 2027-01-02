@@ -56,6 +56,7 @@ mod playlist_folders;
 mod playlist_load;
 mod playlist_refresh;
 mod playlist_rename;
+mod playlist_targets;
 mod playlist_view;
 mod preferences;
 mod queue;
@@ -65,6 +66,7 @@ mod session;
 mod settings;
 mod settings_reset;
 mod sign_in_error;
+mod sing;
 mod smart_playlists;
 mod song_sound;
 mod song_tone;
@@ -746,6 +748,8 @@ pub enum Message {
     /// Moves the volume to a position of the slider, from 0 to 1.
     SetVolume(f32),
     SetVolumeStep(f32),
+    /// The singer turned down while the song plays.
+    Sing(sing::Action),
     ToggleSlowNetwork,
     ToggleShuffle,
     SetArtistSpacing(bool),
@@ -902,6 +906,7 @@ pub enum Message {
     ToggleSidebarPage(&'static str),
     Blocking(blocking::Change),
     SetRemainingTime(bool),
+    SetPlaylistPlace(am_config::PlaylistPlace),
     SetSongButton(am_config::SongButton),
     SetPlayerButtons {
         immersive: bool,
@@ -1319,6 +1324,8 @@ pub(crate) struct PlaylistDownloadState {
 }
 
 pub struct App {
+    /// The network of Sing is on its way.
+    sing_loading: bool,
     /// The card asked for when the window was made.
     graphics_at_start: am_config::GraphicsCard,
     home: home::Home,
@@ -1614,6 +1621,10 @@ pub struct App {
 
 impl App {
     pub fn new(services: Arc<Services>) -> (Self, Task<Message>) {
+        // Before any song, for all of them to be ready for it.
+        if sing::SUPPORTED {
+            services.engine.sing();
+        }
         let config = services.config.lock().clone();
         // With web access there is no library service to wait for.
         let account = services.session.load();
@@ -1708,6 +1719,7 @@ impl App {
         let mut lastfm = lastfm::LastFm::load(&services.paths.data_dir);
         lastfm.set_sharing_paused(config.paused_sharing);
         let app = Self {
+            sing_loading: false,
             home: Default::default(),
             lastfm,
             stations,
@@ -2680,6 +2692,7 @@ impl App {
         if self.goes_to_remote(&message) {
             return Task::none();
         }
+        self.remember_playlist(&message);
         // An explicit playback choice takes precedence over a playlist still loading.
         if self.play_after_load.is_some()
             && matches!(
@@ -4070,6 +4083,7 @@ impl App {
                 self.services.engine.set_volume(gain);
                 self.services.config.lock().audio.volume = gain;
             }
+            Message::Sing(action) => return self.sing_action(action),
             Message::SetVolumeStep(value) => {
                 self.services.config.lock().audio.volume_step = value.clamp(0.01, 0.5);
             }
@@ -4143,6 +4157,9 @@ impl App {
                 return self.play(track);
             }
             Message::SetSongButton(mode) => self.services.config.lock().ui.song_button = mode,
+            Message::SetPlaylistPlace(place) => {
+                self.services.config.lock().ui.playlist_place = place;
+            }
             Message::SetRemainingTime(on) => {
                 self.services.config.lock().ui.show_remaining_time = on;
             }

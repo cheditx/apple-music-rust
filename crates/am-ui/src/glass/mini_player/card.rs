@@ -739,6 +739,8 @@ impl GlassApp {
         ui.clip = ui.clip.intersect(at.panel.expand2(vec2(20.0, 0.0)));
         self.lyrics_column(ui, app, at.panel, column, size);
         ui.clip = clip;
+        // The microphone of Sing, on the right as on the lyrics page.
+        self.sing_control(ui, app, at.panel.max - vec2(4.0, 4.0));
         let inside = ui
             .ctx
             .input

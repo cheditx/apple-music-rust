@@ -568,6 +568,16 @@ pub enum SongButton {
     Last,
 }
 
+/// Where a song goes in the playlist it is added to.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PlaylistPlace {
+    #[default]
+    End,
+    Start,
+    Random,
+}
+
 /// Visibility only. The queue, keyboard shortcuts and playback modes are independent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -831,6 +841,12 @@ pub struct UiConfig {
     /// Playlists whose main action starts a shuffled queue on this device.
     #[serde(skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub shuffle_playlists: std::collections::BTreeSet<String>,
+    /// The place chosen the last time a song was added to a playlist.
+    #[serde(skip_serializing_if = "is_default")]
+    pub playlist_place: PlaylistPlace,
+    /// The last playlists changed here, by id, the latest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub recent_playlists: Vec<String>,
     #[serde(skip_serializing_if = "is_default")]
     pub song_sort: SongSort,
     #[serde(skip_serializing_if = "is_default")]
@@ -931,6 +947,8 @@ impl Default for UiConfig {
             row_height: 36.0,
             playlist_sort: Default::default(),
             shuffle_playlists: Default::default(),
+            playlist_place: PlaylistPlace::default(),
+            recent_playlists: Vec::new(),
             song_sort: SongSort::default(),
             album_sort: AlbumSort::default(),
             hidden_sidebar: Default::default(),
@@ -1353,6 +1371,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_moving_sound_is_written_and_read_back() {
+        use am_core::orbit::{Orbit, Path};
+        let mut audio = AudioConfig::default();
+        let effect = am_core::effect::Effect {
+            orbit: Orbit::new(Path::Circle, 9.0, 1.0),
+            ..am_core::effect::Effect::new(0.9, 0.2)
+        };
+        audio.effect = effect;
+        audio.effects = vec![am_core::effect::SavedEffect {
+            name: "Mine".into(),
+            effect,
+        }];
+        let written = toml::to_string_pretty(&audio).expect("toml");
+        let read: AudioConfig = toml::from_str(&written).expect("config");
+        assert_eq!((read.effect, read.effects), (audio.effect, audio.effects));
+    }
+
+    #[test]
     fn each_look_keeps_its_own_player_buttons() {
         let mut config = Config::default();
         let text = toml::to_string(&config).unwrap();
@@ -1661,6 +1697,13 @@ mod tests {
         let text = toml::to_string(&config).unwrap();
         assert!(!text.contains("immersive"));
         assert!(!text.contains("show_remaining_time") && !text.contains("mouse_buttons"));
+        assert!(!text.contains("playlist_place") && !text.contains("recent_playlists"));
+        config.ui.playlist_place = PlaylistPlace::Random;
+        config.ui.recent_playlists = vec!["p.one".into(), "db:2".into()];
+        let saved = toml::to_string(&config).unwrap();
+        assert!(saved.contains("playlist_place = \"random\""));
+        assert_eq!(toml::from_str::<Config>(&saved).unwrap(), config);
+        config = Config::default();
         assert_eq!(toml::from_str::<Config>(&text).unwrap(), config);
         assert!(!text.contains("format =") && !text.contains("mix_length"));
         config.apple_music.format = AudioFormat::Dolby;

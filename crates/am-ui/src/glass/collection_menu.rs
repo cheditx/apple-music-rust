@@ -4,13 +4,13 @@ use crate::lang::tr;
 use rust_glass::prelude::*;
 
 use super::album::{album_artist_track, album_songs, song_by};
-use super::collections::back_item;
+use super::collections::{back_item, target_rows};
 use super::{Confirm, GlassApp, PlaylistDeletion};
 use crate::collection_menu::{CollectionMessage, ALBUM_DOWNLOAD};
 use crate::collections::local_playlist_row;
 use crate::library_items::{LibraryMessage, Membership};
 use crate::playlist_edit::PlaylistEdit;
-use crate::widgets;
+use crate::playlist_targets::Target;
 use crate::{App, Message, Screen};
 
 const WIDTH: f32 = 300.0;
@@ -438,42 +438,23 @@ impl GlassApp {
         };
         // Apple's playlists take only songs that Apple has.
         let apple = tracks.iter().all(|t| !am_catalog::is_local(&t.id.0));
-        let account: Vec<_> = app
-            .playlists
-            .iter()
-            .filter(|p| apple && p.editable && !app.showing_playlist(p.id.as_str()))
-            .collect();
-        let local: Vec<_> = app
-            .visible_local_playlists()
-            .filter(|p| local_playlist_row(open) != Some(p.id))
-            .collect();
-        let rows = local.len() + account.len();
-        if rows > 0 {
-            ScrollArea::new()
-                .id("collection-playlists")
-                .height(rows.min(8) as f32 * 38.0)
-                .show(ui, |ui| {
-                    for playlist in local {
-                        let name = widgets::fitted(&playlist.name, 200.0, 17.0);
-                        if ui.add(MenuItem::new(&name).icon(Icon::Layers)).clicked() {
-                            self.send(Message::Collection(CollectionMessage::AddToLocal {
-                                playlist: playlist.id,
-                                tracks: tracks.to_vec(),
-                            }));
-                            ui.ctx.set_popup(menu, false);
-                        }
-                    }
-                    for playlist in account {
-                        let name = widgets::fitted(&playlist.name, 200.0, 17.0);
-                        if ui.add(MenuItem::new(&name).icon(Icon::Heart)).clicked() {
-                            self.send(Message::Collection(CollectionMessage::AddToAccount {
-                                playlist: playlist.id.0.clone(),
-                                tracks: tracks.to_vec(),
-                            }));
-                            ui.ctx.set_popup(menu, false);
-                        }
-                    }
-                });
+        let (targets, recent) = app.playlist_targets(|target| match target {
+            Target::Local(playlist) => local_playlist_row(open) != Some(playlist.id),
+            Target::Account(playlist) => apple && !app.showing_playlist(playlist.id.as_str()),
+        });
+        if let Some(target) = target_rows(ui, "collection-playlists", &targets, recent) {
+            let tracks = tracks.to_vec();
+            self.send(Message::Collection(match target {
+                Target::Local(playlist) => CollectionMessage::AddToLocal {
+                    playlist: playlist.id,
+                    tracks,
+                },
+                Target::Account(playlist) => CollectionMessage::AddToAccount {
+                    playlist: playlist.id.0.clone(),
+                    tracks,
+                },
+            }));
+            ui.ctx.set_popup(menu, false);
         }
         if ui
             .add(MenuItem::new(tr("New Playlist…")).icon(Icon::Star))

@@ -1173,7 +1173,16 @@ impl GlassApp {
             self.send(Message::ToggleBitPerfect);
         }
         if direct {
-            let (title, text) = verdict(app.path(), app.transport);
+            let (title, mut text) = verdict(app.path(), app.transport);
+            let mut title = title;
+            if app.path().is_bit_perfect() && !app.is_bit_perfect() {
+                title = tr("Not intact");
+                text = tr(
+                    "Sing is turning the voice down: the song keeps its sample rate and bit \
+                     depth, but its samples change.",
+                )
+                .to_string();
+            }
             row(ui, title, &text, 0.0, |_, _| ());
         }
         if !cfg!(target_os = "android") {

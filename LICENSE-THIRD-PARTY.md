@@ -25,6 +25,17 @@
 - What was taken: the FairPlay Streaming SPC v2 / CKC / `cbcs` algorithms, ported to
   Rust and split into the modules listed in `crates/am-fps/src/lib.rs`.
 
+## Kim_Vocal_2 — the model of Sing
+
+- Author: Kimberley Jensen. An MDX-Net model (architecture by KUIELab), published with
+  the models of [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui).
+- Terms: no licence file; on 2026-10-02 the author answered another developer that `Kim_Vocal_2.onnx` may be
+  used "in any way you like, including for commercial use"
+  ([comment](https://github.com/KimberleyJensen/kmdx-net_music-source-separation/issues/3#issuecomment-5959739555)).
+- It isn't part of the source or of the downloads: the app fetches it from
+  <https://huggingface.co/seanghay/uvr_models> the first time Sing is turned on, and
+  checks its SHA-256.
+
 ## OpenH264 — animated covers outside Windows
 
 - Upstream: <https://github.com/cisco/openh264>, compiled in through the `openh264` crate

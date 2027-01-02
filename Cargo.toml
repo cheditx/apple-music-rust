@@ -8,6 +8,7 @@ members = [
     "crates/am-fps",
     "crates/am-output",
     "crates/am-audio",
+    "crates/am-sing",
     "crates/am-analysis",
     "crates/am-automix",
     "crates/am-applemusic",
@@ -40,6 +41,7 @@ am-db = { path = "crates/am-db" }
 am-fps = { path = "crates/am-fps" }
 am-output = { path = "crates/am-output" }
 am-audio = { path = "crates/am-audio" }
+am-sing = { path = "crates/am-sing" }
 am-analysis = { path = "crates/am-analysis" }
 am-automix = { path = "crates/am-automix" }
 am-applemusic = { path = "crates/am-applemusic" }
@@ -122,6 +124,9 @@ debug = false
 # Sound has to keep up with the clock, even here.
 [profile.dev.package.am-analysis]
 opt-level = 1
+
+[profile.dev.package.am-sing]
+opt-level = 2
 
 [profile.dev.package.am-audio]
 opt-level = 1

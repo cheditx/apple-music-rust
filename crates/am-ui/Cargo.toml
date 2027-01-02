@@ -10,6 +10,7 @@ description = "rust-glass desktop user interface."
 [dependencies]
 am-core.workspace = true
 am-audio.workspace = true
+am-sing.workspace = true
 am-catalog.workspace = true
 am-config.workspace = true
 am-db.workspace = true
@@ -103,6 +104,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_UI_Controls_Dialogs",
     "Win32_System_Registry",

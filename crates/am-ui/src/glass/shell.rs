@@ -908,7 +908,7 @@ impl GlassApp {
     /// Handles title-bar dragging and, on Linux, edge resizing without native
     /// decorations. The Mac window keeps its own frame, which resizes it.
     #[cfg(any(target_os = "linux", target_os = "macos"))]
-    pub(super) fn handle_window_input(&mut self, ctx: &mut Context, taken: f32) {
+    pub(super) fn handle_window_input(&mut self, ctx: &mut Context, taken: (f32, f32)) {
         if !ctx.input.pressed {
             return;
         }
@@ -948,9 +948,9 @@ impl GlassApp {
             return;
         }
         let (left, right) = title_insets(self.window_buttons);
-        let left = left.max(taken);
         let drag = rect(left, 0.0, (width - left - right).max(0.0), TITLE_BAR);
         if drag.contains(pointer)
+            && !(taken.0..taken.1).contains(&pointer.x)
             && (self.window_buttons != WindowButtons::Mac
                 || !traffic_lights::GROUP.contains(pointer))
         {

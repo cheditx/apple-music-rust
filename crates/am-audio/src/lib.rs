@@ -10,6 +10,7 @@
 //! | [`tone`] | equalizer, even loudness and the rules of a song |
 //! | [`late_night`] | zero-allocation soft-knee dynamic range compressor and safety limiter |
 //! | [`levels`] | how loud each band is, for the interface |
+//! | [`sing`] | the singer turned down while the song plays |
 //! | [`blend`] | the mix of two songs, made before it is heard |
 //! | [`diagnostics`] | why a path is or is not bit-perfect |
 //! | [`engine`] | decks, transport, control loop |
@@ -27,8 +28,10 @@ pub mod late_night;
 pub mod levels;
 mod limiter;
 mod matched;
+mod orbit;
 pub mod resample;
 pub mod ring;
+pub mod sing;
 pub mod source;
 pub mod tone;
 
@@ -41,6 +44,7 @@ pub use blend::{blend, study, Blend, BlendRequest};
 pub use diagnostics::{Limitation, PathReport};
 pub use engine::{Engine, EngineConfig, Event, Transport};
 pub use error::{EngineError, Result};
+pub use sing::{Separator, Sing};
 pub use source::TrackSource;
 pub use tone::{Loudness, Ruled, Rules, Tone};
 

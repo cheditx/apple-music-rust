@@ -60,6 +60,8 @@ mod native {
     /// the window buttons on the left and, in narrow windows, the account button
     /// on the right.
     static CLIENT_LEFT: AtomicU32 = AtomicU32::new(84);
+    static GAP_FROM: AtomicU32 = AtomicU32::new(0);
+    static GAP_TO: AtomicU32 = AtomicU32::new(0);
     static CLIENT_RIGHT: AtomicU32 = AtomicU32::new(0);
     /// The window of the app, for the links that come from other programs.
     static MAIN: AtomicIsize = AtomicIsize::new(0);
@@ -359,9 +361,17 @@ mod native {
         }
     }
 
+    /// A button in the middle of the strip, which the window isn't dragged by. It is
+    /// forgotten when the insets are set.
+    pub fn set_title_bar_gap(from: f32, to: f32) {
+        GAP_FROM.store(from.max(0.0) as u32, Ordering::Relaxed);
+        GAP_TO.store(to.max(0.0).ceil() as u32, Ordering::Relaxed);
+    }
+
     pub fn set_title_bar_insets(left: f32, right: f32) {
         CLIENT_LEFT.store(left.max(0.0) as u32, Ordering::Relaxed);
         CLIENT_RIGHT.store(right.max(0.0) as u32, Ordering::Relaxed);
+        set_title_bar_gap(0.0, 0.0);
     }
 
     pub fn has_pending_hotkey() -> bool {
@@ -493,7 +503,9 @@ mod native {
         }
         let in_title_bar = from_top < super::TITLE_BAR
             && from_left >= CLIENT_LEFT.load(Ordering::Relaxed) as f32
-            && from_right > CLIENT_RIGHT.load(Ordering::Relaxed) as f32;
+            && from_right > CLIENT_RIGHT.load(Ordering::Relaxed) as f32
+            && !(GAP_FROM.load(Ordering::Relaxed) as f32..GAP_TO.load(Ordering::Relaxed) as f32)
+                .contains(&from_left);
         Some(if in_title_bar { HTCAPTION } else { HTCLIENT })
     }
 
@@ -625,6 +637,8 @@ mod native {
 
     pub fn set_title_bar_insets(_left: f32, _right: f32) {}
 
+    pub fn set_title_bar_gap(_from: f32, _to: f32) {}
+
     pub fn has_pending_hotkey() -> bool {
         false
     }
@@ -650,7 +664,7 @@ pub(crate) fn clamp_to_work_area(
 }
 
 pub use native::{
-    has_pending_hotkey, raise, set_title_bar_insets, take_hotkey_toggle_mini,
+    has_pending_hotkey, raise, set_title_bar_gap, set_title_bar_insets, take_hotkey_toggle_mini,
     take_hotkey_unlock_click, WindowHandle,
 };
 

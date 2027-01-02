@@ -3,7 +3,7 @@
 
 use am_applemusic::home::HomeItem;
 use am_config::WindowButtons;
-use rust_glass::accessibility::Action;
+use rust_glass::accessibility::{Action, Role};
 use rust_glass::input::Key;
 use rust_glass::prelude::*;
 use rust_glass::widgets::press::PressEffect;
@@ -11,7 +11,7 @@ use rust_glass::widgets::scroll::{scroll_offset, scroll_to};
 use rust_glass::widgets::tab_bar::TabBar;
 
 use super::album::{navigation, Page};
-use super::GlassApp;
+use super::{settings, GlassApp};
 use crate::chrome::TITLE_BAR;
 use crate::lang::tr;
 use crate::theme::{colors, rounded, spacing, Metrics};
@@ -77,6 +77,34 @@ fn needs_back(app: &App) -> bool {
     }
 }
 
+/// Whether a wide window shows the arrow back. The pages with an arrow of their own
+/// go without, and so does a TV, whose remote has a button for it.
+fn offers_back(app: &App, metrics: Metrics) -> bool {
+    match &app.screen {
+        Screen::Album(_)
+        | Screen::Playlist(_)
+        | Screen::DownloadedGroup(_)
+        | Screen::Queue
+        | Screen::ListeningCalendar
+        | Screen::Diagnostics => false,
+        // Its page has the arrow once it is loaded.
+        Screen::Artist(name) => app.can_go_back() && !app.artists.pages.contains_key(name),
+        Screen::Settings if app.preferences.page.is_some() => {
+            settings::browser::splits(metrics.content_width)
+        }
+        _ => app.can_go_back(),
+    }
+}
+
+/// The arrow back of the page on screen, if it has one in the strip of the title.
+pub(super) fn back_button(app: &App, metrics: Metrics, buttons: WindowButtons) -> Option<Rect> {
+    if metrics.compact {
+        return needs_back(app).then(|| back_area(buttons));
+    }
+    let top = (TITLE_BAR - BACK) * 0.5;
+    (metrics.sidebar && offers_back(app, metrics)).then(|| rect(metrics.content_x, top, BACK, BACK))
+}
+
 /// Where the arrow back goes in the strip of the title, clear of the window
 /// buttons.
 fn back_area(buttons: WindowButtons) -> Rect {
@@ -111,13 +139,9 @@ pub(super) fn page_top(app: &App, metrics: Metrics, buttons: WindowButtons) -> f
     }
 }
 
-/// The end of the strip taken by the arrow back, where the window isn't dragged.
-pub(super) fn back_inset(app: &App, metrics: Metrics, buttons: WindowButtons) -> f32 {
-    if metrics.compact && needs_back(app) {
-        back_area(buttons).max.x + 4.0
-    } else {
-        0.0
-    }
+/// The part of the strip taken by the arrow back, where the window isn't dragged.
+pub(super) fn back_gap(back: Option<Rect>) -> (f32, f32) {
+    back.map_or((0.0, 0.0), |area| (area.min.x - 4.0, area.max.x + 4.0))
 }
 
 impl GlassApp {
@@ -145,18 +169,19 @@ impl GlassApp {
         }
     }
 
-    /// The arrow back beside the window buttons.
-    pub(super) fn draw_compact_back(&mut self, ctx: &mut Context, app: &App) {
-        if !needs_back(app) {
-            return;
-        }
-        let area = back_area(self.window_buttons);
+    /// The arrow back in the strip of the title.
+    pub(super) fn draw_back(&mut self, ctx: &mut Context, app: &App, area: Rect) {
         let dark = app.dark || app.screen == Screen::Lyrics;
         region(ctx, "compact-back", area, |ui| {
             let id = ui.make_id("back");
             let response = ui.interact(id, area, Sense::Click);
             ui.ctx.focusable(id);
-            ui.ctx.access_label(id, tr("Back"));
+            if let Some(node) = ui.access(id, Role::Button, area) {
+                node.label = tr("Back").into();
+            }
+            if response.hovered {
+                ui.ctx.cursor = rust_glass::context::Cursor::Pointer;
+            }
             let (ink, paper) = if dark {
                 (Color::WHITE, Color::BLACK)
             } else {
@@ -174,7 +199,16 @@ impl GlassApp {
                 .icon(bounds.center(), size, Icon::ChevronLeft, ink);
             ui.focus_ring(id, area, Corner::Capsule);
             if response.clicked {
-                self.send(if app.history.is_empty() {
+                let section = app.screen == Screen::Settings && app.preferences.page.is_some();
+                // With the sections beside it, the first page of Settings is the same
+                // with its section chosen or not: one click leaves both.
+                if app.can_go_back()
+                    && section
+                    && app.preferences.page == Some(crate::preferences::Page::General)
+                {
+                    self.send(Message::Back);
+                }
+                self.send(if app.history.is_empty() && !section {
                     Message::Navigate(Screen::Library)
                 } else {
                     Message::Back

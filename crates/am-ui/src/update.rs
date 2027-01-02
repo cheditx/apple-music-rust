@@ -4,7 +4,9 @@
 //! install it now or later, with what changed since this version. It asks again every
 //! half hour, so that a release published while it is open is offered too. On Windows the program replaces its own file: the new
 //! one is downloaded beside it, checked against the digest GitHub gives, and put in
-//! its place. Elsewhere the page of the release is opened.
+//! its place. Where the installer put it in a folder only an administrator can write
+//! to, the installer of the new version does it. Elsewhere the page of the release is
+//! opened.
 //!
 //! Only the program file is touched. Settings, database, session and downloads are
 //! in other folders and stay as they are.
@@ -24,6 +26,9 @@ use sha2::{Digest, Sha256};
 
 use crate::lang::{fill, tr};
 use crate::{App, Message, Task};
+
+#[cfg(windows)]
+mod setup;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How long "later" lasts.
@@ -82,6 +87,9 @@ struct Asset {
     url: String,
     sha256: String,
     size: u64,
+    /// The installer, rather than the program itself.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    installer: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -161,6 +169,23 @@ fn asset_name(os: &str, arch: &str) -> Option<&'static str> {
     }
 }
 
+/// Whether the installer has to put the new program in place.
+fn by_installer() -> bool {
+    #[cfg(windows)]
+    {
+        setup::needed()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// The installer that comes with the program called `name`.
+fn setup_name(name: &str) -> String {
+    format!("{}-setup.exe", name.trim_end_matches(".exe"))
+}
+
 #[derive(Deserialize)]
 struct ReleaseJson {
     tag_name: String,
@@ -187,6 +212,7 @@ fn read_release(
     body: &[u8],
     current: &str,
     wanted: Option<&str>,
+    installer: bool,
 ) -> Result<Option<Release>, String> {
     let release: ReleaseJson = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     if !newer(&release.tag_name, current) {
@@ -196,19 +222,26 @@ fn read_release(
         None => None,
         // A release still being filled has no program for this computer yet.
         Some(wanted) => {
-            let Some(found) = release.assets.into_iter().find(|a| a.name == wanted) else {
+            let named = |name: &str| release.assets.iter().find(|a| a.name == name);
+            let Some(mut found) = named(wanted) else {
                 return Ok(None);
             };
-            // Without a digest the file can't be checked: the page is offered.
+            let setup = installer.then(|| named(&setup_name(wanted)));
+            if let Some(Some(setup)) = setup {
+                found = setup;
+            }
+            // Without a digest the file can't be checked: the page is offered. So
+            // it is for a release that has no installer.
             found
                 .digest
                 .as_deref()
                 .and_then(|d| d.strip_prefix("sha256:"))
-                .filter(|_| found.size <= LARGEST)
+                .filter(|_| found.size <= LARGEST && !matches!(setup, Some(None)))
                 .map(|sha256| Asset {
                     url: found.browser_download_url.clone(),
                     sha256: sha256.to_ascii_lowercase(),
                     size: found.size,
+                    installer,
                 })
         }
     };
@@ -372,7 +405,7 @@ async fn check(
     let tag = response.headers().get(ETAG).cloned();
     let body = response.bytes().await.map_err(|e| e.to_string())?;
     let wanted = asset_name(std::env::consts::OS, std::env::consts::ARCH);
-    let Some(mut release) = read_release(&body, VERSION, wanted)? else {
+    let Some(mut release) = read_release(&body, VERSION, wanted, by_installer())? else {
         return Ok((None, tag));
     };
     let notes = async {
@@ -456,6 +489,10 @@ async fn install(
     cancel: Arc<AtomicBool>,
     progress: tokio::sync::mpsc::UnboundedSender<UpdateMessage>,
 ) -> Result<(), String> {
+    #[cfg(windows)]
+    if asset.installer {
+        return setup::install(&asset, cancel, progress).await;
+    }
     let new = staged(&program);
     let result = download(&client()?, &asset, &new, &cancel, &progress).await;
     let result = if result.is_ok() {
@@ -593,7 +630,10 @@ pub fn clean_up() {
         }
     }
     #[cfg(windows)]
-    crate::installed::refresh(folder, VERSION);
+    {
+        crate::installed::refresh(folder, VERSION);
+        setup::clean_up();
+    }
 }
 
 /// The new program to start, once this one has closed everything.
@@ -880,6 +920,7 @@ mod tests {
             url,
             size: body.len() as u64,
             sha256: format!("{:x}", Sha256::digest(body.as_bytes())),
+            installer: false,
         };
         let (send, mut recv) = tokio::sync::mpsc::unbounded_channel();
         let cancel = AtomicBool::new(false);
@@ -938,21 +979,25 @@ mod tests {
     fn a_release_is_read() {
         let windows = asset_name("windows", "x86_64");
         let body = release("v0.2.0", r#""sha256:ABCD""#);
-        let found = read_release(&body, "0.1.4", windows).unwrap().unwrap();
+        let found = read_release(&body, "0.1.4", windows, false)
+            .unwrap()
+            .unwrap();
         assert_eq!(found.version, "0.2.0");
         assert_eq!(found.asset.unwrap().sha256, "abcd");
 
         // Without a digest, or on Linux, the page is offered instead.
         let body = release("v0.2.0", "null");
-        let found = read_release(&body, "0.1.4", windows).unwrap().unwrap();
+        let found = read_release(&body, "0.1.4", windows, false)
+            .unwrap()
+            .unwrap();
         assert!(!found.installs_itself());
-        let found = read_release(&body, "0.1.4", None).unwrap().unwrap();
+        let found = read_release(&body, "0.1.4", None, false).unwrap().unwrap();
         assert!(!found.installs_itself());
 
         // Nothing newer, or no program for this computer yet.
-        assert_eq!(read_release(&body, "0.2.0", windows).unwrap(), None);
+        assert_eq!(read_release(&body, "0.2.0", windows, false).unwrap(), None);
         let arm = asset_name("windows", "aarch64");
-        assert_eq!(read_release(&body, "0.1.4", arm).unwrap(), None);
+        assert_eq!(read_release(&body, "0.1.4", arm, false).unwrap(), None);
     }
 
     #[test]
@@ -972,12 +1017,22 @@ mod tests {
             let setup = format!("apple-music-rust-windows-{name}-setup.exe");
             let program = format!("apple-music-rust-windows-{name}.exe");
             let both = release(&[&setup, &program]);
-            let found = read_release(both.as_bytes(), "0.3.0", wanted).unwrap();
+            let found = read_release(both.as_bytes(), "0.3.0", wanted, false).unwrap();
             let asset = found.unwrap().asset.unwrap();
             assert_eq!(asset.url, format!("u/{program}"));
             let only_setup = release(&[&setup]);
-            let found = read_release(only_setup.as_bytes(), "0.3.0", wanted).unwrap();
+            let found = read_release(only_setup.as_bytes(), "0.3.0", wanted, false).unwrap();
             assert_eq!(found, None);
+
+            // Where only an administrator can write, the installer is the one wanted.
+            let found = read_release(both.as_bytes(), "0.3.0", wanted, true).unwrap();
+            let asset = found.unwrap().asset.unwrap();
+            assert!(asset.installer);
+            assert_eq!(asset.url, format!("u/{setup}"));
+            // Without one the page is offered.
+            let only_program = release(&[&program]);
+            let found = read_release(only_program.as_bytes(), "0.3.0", wanted, true).unwrap();
+            assert!(!found.unwrap().installs_itself());
         }
     }
 

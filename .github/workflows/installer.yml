@@ -1,0 +1,48 @@
+name: installer
+
+# Tries the Windows installer when it changes, around the program of the last release:
+# nothing has to be built for it.
+on:
+  pull_request:
+    paths:
+      - "packaging/windows/**"
+      - ".github/workflows/installer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # 0.3.2 is the last one that installed for one user only.
+      - name: Get the release before
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.3.2 --repo cheditx/apple-music-rust --dir before `
+            --pattern apple-music-rust-windows-x64.exe --pattern apple-music-rust-windows-x64-setup.exe
+
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --version=6.7.1 --yes --no-progress
+          }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"$')[0].Matches[0].Groups[1].Value
+          $program = (Resolve-Path before\apple-music-rust-windows-x64.exe).Path
+          & $iscc /DArch=x64 "/DAppVersion=$version" "/DProgram=$program" "/DOutput=$PWD\dist" packaging\windows\installer.iss
+
+      - name: Install, update and remove it
+        timeout-minutes: 10
+        shell: pwsh
+        run: >-
+          ./packaging/windows/test-installer.ps1 dist\apple-music-rust-windows-x64-setup.exe
+          -Old before\apple-music-rust-windows-x64-setup.exe

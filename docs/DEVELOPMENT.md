@@ -83,9 +83,13 @@ Later* (a day; a later version asks again at once). The button in the settings a
 - The download waits beside the program under a name that can't be guessed, and is never written
   over a file already there.
 - `packaging/windows/installer.iss` makes `apple-music-rust-windows-<arch>-setup.exe` with Inno Setup.
-  It installs for one user in `%LOCALAPPDATA%\Programs`, where the program can replace itself. At start
-  `installed.rs` writes the version in *Installed apps* again. The updates look for the exact name of
-  the standalone program, so never give that name to the installer.
+  It runs as administrator and lets you choose the folder, `Program Files` at first. A copy that an
+  installer up to 0.3.2 made for one user is taken over in the folder where it is, and its entry and
+  shortcuts are replaced. `installer.yml` tries all this on GitHub when the packaging changes.
+- A program installed where only an administrator can write doesn't replace itself: `update/setup.rs`
+  downloads the installer of the new version, checks it, and starts it with `/UPDATE=1`. Once Windows
+  has given it the rights the app closes, and the installer opens the new one as the same user.
+  Elsewhere the program is replaced as above. The updates look for the exact names of both files.
 - The workflow attests where the files come from (`gh attestation verify`). The app doesn't check
   it: that, or a signature of ours, still has to be done.
 - Only the program file changes: settings, database, session, logs and downloads are left alone.
@@ -458,6 +462,8 @@ transitions don't apply. The device is given back when the music pauses.
   treated as AAC.
 - Dolby Atmos plays as the two-channel mix made for headphones. Surround files are folded down
   on stereo outputs.
+- The moving sound (`am-audio/src/orbit.rs`) changes the two front channels for headphones, in the
+  mixer and before the reverb. As the other effects, it is not applied to a bit-perfect output.
 - With AutoMix, `Engine::queue_blend` puts the prepared passage in place of the end of the song.
   If it isn't ready in time, a short fade takes over.
 - `cache_track_in_ram` has no size limit and can take a lot of memory with Hi-Res songs.

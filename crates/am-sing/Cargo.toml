@@ -1,0 +1,15 @@
+[package]
+name = "am-sing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Finds the voice of the singer in a song, on this computer."
+
+[dependencies]
+am-audio.workspace = true
+rten = "0.24"
+rten-tensor = "0.24"
+rustfft.workspace = true
+thiserror.workspace = true

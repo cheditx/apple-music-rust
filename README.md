@@ -316,7 +316,7 @@ Take the file for your system from the [latest release](https://github.com/chedi
 
 | System | File | How to start it |
 |---|---|---|
-| **Windows 10 and 11**, with an installer | `windows-x64-setup.exe` | Double-click it. It adds the app to the Start menu and to *Installed apps*, for your user only and without administrator rights. Removing it there leaves your settings and downloads |
+| **Windows 10 and 11**, with an installer | `windows-x64-setup.exe` | Double-click it. Windows asks for administrator rights, and you choose the folder. It adds the app to the Start menu and to *Installed apps*. Removing it there leaves your settings and downloads |
 | **Windows 10 and 11**, one file | `windows-x64.exe` | Double-click it: there is nothing to install. If it doesn't open from Downloads, copy it to another folder and open the copy |
 | **Windows 11 on ARM**, such as Snapdragon laptops | `windows-arm64-setup.exe` or `windows-arm64.exe` | The same |
 | **Ubuntu, Debian, Linux Mint, Pop!_OS** | `linux-x64.deb` | `sudo apt install ./apple-music-rust-linux-x64.deb`, then open it from your apps |

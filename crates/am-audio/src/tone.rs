@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use am_core::equalizer::{Point, PointKind, MOST_POINTS};
-use am_core::SourceQuality;
+use am_core::{SampleKind, SourceQuality};
 
 use crate::error::Result;
 use crate::source::TrackSource;
@@ -542,6 +542,8 @@ pub(crate) struct Voice {
     slowly: f32,
     rate: u32,
     scratch: Vec<u8>,
+    stems: Vec<u8>,
+    floats: Vec<u8>,
 }
 
 impl Voice {
@@ -558,6 +560,8 @@ impl Voice {
             slowly: 0.0,
             rate: 0,
             scratch: Vec::new(),
+            stems: Vec::new(),
+            floats: Vec::new(),
         }
     }
 
@@ -644,6 +648,58 @@ impl Voice {
         let mut room = std::mem::take(&mut self.scratch);
         room.resize(bytes, 0);
         room
+    }
+
+    /// Room for the voices that go with a piece of the song.
+    pub fn stems(&mut self, bytes: usize) -> Vec<u8> {
+        let mut stems = std::mem::take(&mut self.stems);
+        stems.clear();
+        stems.resize(bytes, 0);
+        stems
+    }
+
+    pub fn put_back(&mut self, stems: Vec<u8>) {
+        self.stems = stems;
+    }
+
+    /// Like [`Self::apply`], with `removed` of the voice in `voices` taken out
+    /// first: from the first frame to the last.
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_without(
+        &mut self,
+        sound: Vec<u8>,
+        length: usize,
+        out: &mut [u8],
+        quality: &SourceQuality,
+        tone: &Tone,
+        voices: &[u8],
+        (from, to): (f32, f32),
+    ) {
+        let kind = quality.sample_kind;
+        let channels = usize::from(quality.channels.count()).max(1);
+        // Taken in floats, which the rest of the chain then reads.
+        let frames = length / (kind.bytes() * channels);
+        let mut floats = std::mem::take(&mut self.floats);
+        floats.clear();
+        let samples = sound[..length].chunks_exact(kind.bytes());
+        for (index, sample) in samples.enumerate() {
+            let frame = index / channels;
+            let removed = from + (to - from) * (frame + 1) as f32 / frames.max(1) as f32;
+            let voice = voices
+                .get(frame * 8..frame * 8 + 8)
+                .map_or(0.0, |voice| crate::sing::voice_of(voice, index % channels));
+            let value = am_output::fmt::to_f32(sample, kind) - removed * voice;
+            floats.extend(value.to_le_bytes());
+        }
+        let quality = SourceQuality {
+            sample_kind: SampleKind::F32,
+            ..*quality
+        };
+        let length = floats.len();
+        self.apply(floats, length, out, &quality, tone);
+        // `apply` keeps what it was given: the floats go back, and the room of
+        // the song takes its place again.
+        self.floats = std::mem::replace(&mut self.scratch, sound);
     }
 
     /// Writes the whole frames of `sound` in `out` as 32 bit floats, which can
@@ -789,7 +845,7 @@ impl TrackSource for Ruled {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use am_core::{ChannelLayout, Codec, SampleKind};
+    use am_core::{ChannelLayout, Codec};
 
     fn quality(rate: u32) -> SourceQuality {
         SourceQuality::new(Codec::Alac, SampleKind::F32, rate, ChannelLayout::Mono)

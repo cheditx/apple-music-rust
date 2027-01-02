@@ -10,6 +10,7 @@
 
 pub mod effect;
 pub mod equalizer;
+pub mod orbit;
 
 use std::fmt;
 

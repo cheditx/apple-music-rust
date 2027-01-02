@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::orbit::Orbit;
+
 /// What is done to every song, or to one of them.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -11,6 +13,9 @@ pub struct Effect {
     pub speed: f32,
     /// From none, 0, to a cathedral, 1.
     pub reverb: f32,
+    /// The sound going around the head.
+    #[serde(skip_serializing_if = "Orbit::is_off")]
+    pub orbit: Orbit,
 }
 
 impl Default for Effect {
@@ -23,7 +28,11 @@ impl Effect {
     pub const SPEEDS: (f32, f32) = (0.5, 1.5);
 
     pub const fn new(speed: f32, reverb: f32) -> Self {
-        Self { speed, reverb }
+        Self {
+            speed,
+            reverb,
+            orbit: Orbit::new(crate::orbit::Path::Off, 10.0, 0.8),
+        }
     }
 
     /// Within what can be heard, whatever was read from a file.
@@ -38,6 +47,7 @@ impl Effect {
         Self {
             speed: within(self.speed, Self::SPEEDS, 1.0),
             reverb: within(self.reverb, (0.0, 1.0), 0.0),
+            orbit: self.orbit.sane(),
         }
     }
 

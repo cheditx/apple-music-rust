@@ -17606,3 +17606,188 @@ ko 즐겨찾는 노래가 있는 앨범이 여기에 표시됩니다.
 en-US Albums with a favorite song appear here.
 tr Favori şarkı içeren albümler burada görünür.
 ar تظهر هنا الألبومات التي تحتوي على أغنية مفضلة.
+
+Speed and reverb
+it Velocità e riverbero
+zh-Hans 速度与混响
+zh-Hant 速度與殘響
+ja 速度とリバーブ
+es Velocidad y reverberación
+fr Vitesse et réverbération
+de Tempo und Hall
+ru Скорость и реверберация
+pt Velocidade e reverberação
+ko 속도와 리버브
+tr Hız ve yankı
+ar السرعة والصدى
+
+Moving sound
+it Suono in movimento
+zh-Hans 环绕移动音效
+zh-Hant 環繞移動音效
+ja 動くサウンド
+es Sonido en movimiento
+fr Son en mouvement
+de Bewegter Klang
+ru Движущийся звук
+pt Som em movimento
+ko 움직이는 사운드
+tr Hareketli ses
+ar صوت متحرك
+
+Side to side
+it Destra e sinistra
+zh-Hans 左右
+zh-Hant 左右
+ja 左右
+es De lado a lado
+fr De gauche à droite
+de Hin und her
+ru Из стороны в сторону
+pt De um lado ao outro
+ko 좌우
+tr Sağdan sola
+ar من جانب إلى آخر
+
+Circle
+it Cerchio
+zh-Hans 圆形
+zh-Hant 圓形
+ja 円
+es Círculo
+fr Cercle
+de Kreis
+ru Круг
+pt Círculo
+ko 원형
+tr Daire
+ar دائرة
+
+Figure eight
+it A otto
+zh-Hans 8 字形
+zh-Hant 8 字形
+ja 8の字
+es Ocho
+fr En huit
+de Acht
+ru Восьмёрка
+pt Em oito
+ko 8자
+tr Sekiz
+ar شكل ثمانية
+
+Time for a lap
+it Durata di un giro
+zh-Hans 每圈时间
+zh-Hant 每圈時間
+ja 1周の時間
+es Duración de una vuelta
+fr Durée d’un tour
+de Dauer einer Runde
+ru Время одного круга
+pt Duração de uma volta
+ko 한 바퀴 시간
+tr Bir tur süresi
+ar زمن الدورة
+
+Distance from the head
+it Distanza dalla testa
+zh-Hans 与头部的距离
+zh-Hant 與頭部的距離
+ja 頭からの距離
+es Distancia de la cabeza
+fr Distance à la tête
+de Abstand vom Kopf
+ru Расстояние от головы
+pt Distância da cabeça
+ko 머리와의 거리
+tr Baştan uzaklık
+ar البعد عن الرأس
+
+Even
+it Costante
+zh-Hans 匀速
+zh-Hant 勻速
+ja 一定
+es Constante
+fr Constante
+de Gleichmäßig
+ru Равномерно
+pt Constante
+ko 일정
+tr Sabit
+ar ثابت
+
+Best with headphones
+it Rende al meglio in cuffia
+zh-Hans 佩戴耳机效果最佳
+zh-Hant 佩戴耳機效果最佳
+ja ヘッドフォン推奨
+es Mejor con auriculares
+fr Idéal au casque
+de Am besten mit Kopfhörern
+ru Лучше всего в наушниках
+pt Melhor com fones de ouvido
+ko 헤드폰 권장
+tr En iyisi kulaklıkla
+ar الأفضل مع سماعات الرأس
+
+Speed curve
+it Curva della velocità
+zh-Hans 速度曲线
+zh-Hant 速度曲線
+ja 速度カーブ
+es Curva de velocidad
+fr Courbe de vitesse
+de Geschwindigkeitskurve
+ru Кривая скорости
+pt Curva de velocidade
+ko 속도 곡선
+tr Hız eğrisi
+ar منحنى السرعة
+
+Lower the singer's voice
+it Abbassa la voce del cantante
+zh-Hans 降低人声
+zh-Hant 降低人聲
+ja ボーカルの音量を下げる
+es Bajar la voz del cantante
+fr Baisser la voix du chanteur
+de Gesang leiser stellen
+ru Приглушить голос певца
+pt Baixar a voz do cantor
+ko 보컬 음량 낮추기
+en-US Lower the singer's voice
+tr Şarkıcının sesini kıs
+ar خفض صوت المغني
+
+The voice can't be lowered right now
+it Non è possibile abbassare la voce in questo momento
+zh-Hans 目前无法降低人声
+zh-Hant 目前無法降低人聲
+ja 現在はボーカルの音量を下げられません
+es Ahora no se puede bajar la voz
+fr Impossible de baisser la voix pour le moment
+de Der Gesang kann gerade nicht leiser gestellt werden
+ru Сейчас нельзя приглушить голос
+pt Não é possível baixar a voz agora
+ko 지금은 보컬 음량을 낮출 수 없음
+en-US The voice can't be lowered right now
+tr Ses şu anda kısılamıyor
+ar لا يمكن خفض الصوت الآن
+
+Sing is turning the voice down: the song keeps its sample rate and bit depth, but its samples change.
+it Sing sta abbassando la voce: il brano mantiene frequenza e profondità di bit, ma i campioni cambiano.
+zh-Hans Sing 正在降低人声：歌曲保持原有采样率和位深度，但采样数据会改变。
+zh-Hant Sing 正在降低人聲：歌曲保持原有取樣率和位元深度，但取樣資料會改變。
+ja Sing がボーカルを下げています。サンプルレートとビット深度はそのままですが、サンプルは変化します。
+es Sing está bajando la voz: la canción conserva su frecuencia de muestreo y profundidad de bits, pero las muestras cambian.
+fr Sing baisse la voix : le morceau garde sa fréquence d’échantillonnage et sa résolution, mais les échantillons changent.
+de Sing stellt den Gesang leiser: Abtastrate und Bittiefe bleiben, aber die Samples ändern sich.
+ru Sing приглушает голос: частота дискретизации и разрядность сохраняются, но сэмплы меняются.
+pt O Sing está baixando a voz: a música mantém a taxa de amostragem e a profundidade de bits, mas as amostras mudam.
+ko Sing이 보컬을 낮추는 중입니다. 샘플 레이트와 비트 심도는 유지되지만 샘플은 달라집니다.
+en-US Sing is turning the voice down: the song keeps its sample rate and bit depth, but its samples change.
+tr Sing sesi kısıyor: şarkının örnekleme hızı ve bit derinliği korunur, ancak örnekleri değişir.
+ar يخفض Sing الصوت: تحتفظ الأغنية بمعدل العينة وعمق البت، لكن عيناتها تتغير.
