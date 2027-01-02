@@ -973,7 +973,9 @@ impl GlassApp {
         // The engine counts frames handed to the device; the sound leaves the
         // speakers a buffer later. Without this the words run ahead of the voice.
         let passed = seen.elapsed().as_secs_f64().min(1.0) - OUTPUT_LATENCY_S;
-        (reported as f64 / 1000.0 + passed * f64::from(app.effect().speed)).max(0.0)
+        let least = app.sought.and_then(|sought| sought.floor(reported));
+        (reported as f64 / 1000.0 + passed * f64::from(app.effect().speed))
+            .max(least.unwrap_or(0.0))
     }
 
     fn lyrics_lines(&mut self, ui: &mut Ui, app: &App, view: Rect) {

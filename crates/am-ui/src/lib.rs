@@ -68,6 +68,7 @@ mod sign_in_error;
 mod smart_playlists;
 mod song_sound;
 mod song_tone;
+mod sought;
 mod stations;
 mod sync_refusals;
 mod system_theme;
@@ -1512,6 +1513,7 @@ pub struct App {
     position_ms: u64,
     duration_ms: Option<u64>,
     scrubbing: Option<f32>,
+    sought: Option<sought::Sought>,
     /// The position of the slider; the configuration and the engine have its gain.
     volume: f32,
     /// The volume before the sound was turned off.
@@ -1855,6 +1857,7 @@ impl App {
                 None
             },
             scrubbing: None,
+            sought: None,
             volume: volume::position(config.audio.volume),
             unmuted: volume::position(config.audio.volume),
             debug: config.ui.debug,
@@ -4048,6 +4051,7 @@ impl App {
                 self.cancel_restore();
                 self.scrubbing = None;
                 self.position_ms = f32_to_ms(ms);
+                self.sought = Some(sought::Sought::new(self.position_ms));
                 self.moved_in_song();
                 self.services
                     .engine
@@ -4059,6 +4063,7 @@ impl App {
                     let target = Duration::from_millis(f32_to_ms(ms));
                     // Show the new point immediately; the engine confirms it right after.
                     self.position_ms = f32_to_ms(ms);
+                    self.sought = Some(sought::Sought::new(self.position_ms));
                     self.moved_in_song();
                     self.services.engine.seek(target);
                 }
@@ -5037,6 +5042,12 @@ impl App {
                 position_ms,
                 duration_ms,
             } => {
+                if self
+                    .sought
+                    .is_some_and(|sought| sought.outdates(position_ms))
+                {
+                    return Task::none();
+                }
                 if self.scrubbing.is_none() {
                     self.position_ms = position_ms;
                 }
@@ -5071,6 +5082,7 @@ impl App {
                 if !self.handoffs.prepared(&label) {
                     return Task::none();
                 }
+                self.sought = None;
                 self.listening_time.prepared(&label);
                 self.lastfm.deck_ready(&label);
                 self.path = path;
